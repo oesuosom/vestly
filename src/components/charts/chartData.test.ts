@@ -96,14 +96,14 @@ describe('rangeChange', () => {
       { date: '2026-10-25', totalValue: 800 },
       { date: '2026-11-01', totalValue: 900 },
       { date: TODAY, totalValue: 1000 },
-    ], [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2026-10-25' })
+    ], [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('reports a loss as a negative change', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 1000 },
       { date: TODAY, totalValue: 900 },
-    ], [])).toEqual({ delta: -100, deltaPercent: -10, sinceDate: '2026-10-25' })
+    ], [])).toEqual({ delta: -100, deltaPercent: -10, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('starts at the first point with a value, where the line starts', () => {
@@ -112,7 +112,7 @@ describe('rangeChange', () => {
       { date: '2026-10-26', totalValue: undefined },
       { date: '2026-11-01', totalValue: 500 },
       { date: TODAY, totalValue: 1000 },
-    ], [])).toEqual({ delta: 500, deltaPercent: 100, sinceDate: '2026-11-01' })
+    ], [])).toEqual({ delta: 500, deltaPercent: 100, sinceDate: '2026-11-01', startEstimated: false })
   })
 
   it('is null without two points with a value', () => {
@@ -128,7 +128,7 @@ describe('rangeChange', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 0 },
       { date: TODAY, totalValue: 1000 },
-    ], [])).toEqual({ delta: 1000, deltaPercent: null, sinceDate: '2026-10-25' })
+    ], [])).toEqual({ delta: 1000, deltaPercent: null, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('history imported today, only today\'s snapshot: ALL runs from the first day with data, not today', () => {
@@ -139,7 +139,7 @@ describe('rangeChange', () => {
       transactions: [],
       dateRange: 'ALL',
     })
-    expect(rangeChange(points, [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2023-03-17' })
+    expect(rangeChange(points, [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2023-03-17', startEstimated: true })
   })
 
   it('a range that starts before the history does: since the first day with data', () => {
@@ -186,7 +186,7 @@ describe('rangeChange: money moved in or out', () => {
       { date: '2026-10-25', totalValue: 1000 },
       { date: '2026-11-10', totalValue: 11_000 },
       { date: TODAY, totalValue: 11_000 },
-    ], [flow('2026-11-10', 10_000)])).toEqual({ delta: 0, deltaPercent: 0, sinceDate: '2026-10-25' })
+    ], [flow('2026-11-10', 10_000)])).toEqual({ delta: 0, deltaPercent: 0, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('a withdrawal inside the range with no price change is no change', () => {
@@ -195,7 +195,7 @@ describe('rangeChange: money moved in or out', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 5000 },
       { date: TODAY, totalValue: 4000 },
-    ], [flow('2026-11-15', -1000)])).toEqual({ delta: 0, deltaPercent: 0, sinceDate: '2026-10-25' })
+    ], [flow('2026-11-15', -1000)])).toEqual({ delta: 0, deltaPercent: 0, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('a flow on the start day is already in the start value, so it isn’t taken out again', () => {
@@ -207,33 +207,33 @@ describe('rangeChange: money moved in or out', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 3000 },
       { date: TODAY, totalValue: 3100 },
-    ], txs)).toEqual({ delta: 100, deltaPercent: expect.closeTo(3.333, 2), sinceDate: '2026-10-25' })
+    ], txs)).toEqual({ delta: 100, deltaPercent: expect.closeTo(3.333, 2), sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('a flow before the range is ignored', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 1000 },
       { date: TODAY, totalValue: 1200 },
-    ], [flow('2026-10-01', 1000)])).toEqual({ delta: 200, deltaPercent: 20, sinceDate: '2026-10-25' })
+    ], [flow('2026-10-01', 1000)])).toEqual({ delta: 200, deltaPercent: 20, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('a price move plus a deposit: only the price move counts', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 800 },
       { date: TODAY, totalValue: 6000 },
-    ], [flow('2026-11-18', 5000)])).toEqual({ delta: 200, deltaPercent: expect.closeTo(3.448, 2), sinceDate: '2026-10-25' })
+    ], [flow('2026-11-18', 5000)])).toEqual({ delta: 200, deltaPercent: expect.closeTo(3.448, 2), sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('has no percentage when the start value plus net flows is 0 or less', () => {
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 0 },
       { date: TODAY, totalValue: 0 },
-    ], [])).toEqual({ delta: 0, deltaPercent: null, sinceDate: '2026-10-25' })
+    ], [])).toEqual({ delta: 0, deltaPercent: null, sinceDate: '2026-10-25', startEstimated: false })
     // 500 at the start, 1,000 taken out (more than there was).
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 500 },
       { date: TODAY, totalValue: -400 },
-    ], [flow('2026-11-01', -1000)])).toEqual({ delta: 100, deltaPercent: null, sinceDate: '2026-10-25' })
+    ], [flow('2026-11-01', -1000)])).toEqual({ delta: 100, deltaPercent: null, sinceDate: '2026-10-25', startEstimated: false })
   })
 
   it('only deposits and withdrawals are flows', () => {

@@ -605,10 +605,12 @@ export function AccountDetail() {
               {change && (
                 <div className="flex items-center gap-1 text-sm tracking-[-0.35px] flex-wrap">
                   <span className={changeColor}>
-                    {changeSign}{formatPLN(change.delta)}
+                    {change.startEstimated ? '≈ ' : ''}{changeSign}{formatPLN(change.delta)}
                     {change.deltaPercent !== null && ` (${formatPercent(change.deltaPercent, true, 2)})`}
                   </span>
-                  <span className="text-accent">since {formatDate(change.sinceDate)}</span>
+                  <span className="text-accent">
+                    since {formatDate(change.sinceDate)}{change.startEstimated && ' · estimated start'}
+                  </span>
                 </div>
               )}
             </div>

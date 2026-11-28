@@ -15,6 +15,15 @@ export type ChartPoint = {
    * `rangeChange` needs to know that to leave it out.
    */
   between?: { from: string; to: string; t: number }
+  /**
+   * Set when at least one holding that day was valued by a straight line
+   * rather than a market price (crypto before its price history starts, bonds,
+   * holdings without a ticker or price history). Snapshots and today's live
+   * value are never estimated.
+   */
+  estimated?: true
+  /** On an estimated point: the first day after it whose value isn't estimated. */
+  pricedFrom?: string
 }
 
 export type ChartDataInput = {
@@ -207,20 +216,16 @@ export function buildChartData({
   if (historicalPrices && coverage?.allFailed) return []
   const skip = new Set(coverage?.missing.map((m) => m.holding.id) ?? [])
 
-  // Days on which an open holding has no price (crypto before its price
-  // history starts) have no value: a total without that holding would be
-  // drawn, and measured from, as if it were the whole portfolio. They are
-  // never filled from snapshots or a straight line between anchors either, so
-  // the line starts on the first day everything is priced, with no step there.
-  const unpricedDays = new Set<string>()
-  const dayValue = (
+  // A computed day: its value, marked when it's estimated.
+  const computedPoint = (
     date: string,
     histories: Map<string, HoldingPricePoint[]> | null,
     skipped?: ReadonlySet<string>,
-  ) => {
+  ): ChartPoint | undefined => {
     const day = portfolioDayValue(date, accounts, transactions, histories, today, skipped)
-    if (day.kind === 'unpriced') unpricedDays.add(date)
-    return day
+    if (day.kind === 'empty') return undefined
+    if (!day.estimated) return { date, totalValue: day.value }
+    return { date, totalValue: day.value, estimated: true, ...(day.pricedFrom ? { pricedFrom: day.pricedFrom } : {}) }
   }
 
   let pointAt: (date: string) => ChartPoint
@@ -231,8 +236,7 @@ export function buildChartData({
       .reduce((sum, h) => sum + getHoldingValue(h), 0)
     pointAt = (date) => {
       if (date === todayStr) return { date, totalValue: liveTotal - skippedToday }
-      const day = dayValue(date, historiesMap ?? new Map(), skip)
-      return { date, totalValue: day.kind === 'value' ? day.value : undefined }
+      return computedPoint(date, historiesMap ?? new Map(), skip) ?? { date, totalValue: undefined }
     }
   } else {
     pointAt = (date) => {
@@ -245,9 +249,8 @@ export function buildChartData({
       // sources (e.g. eMakler export FX rate one day, EODHD live prices the next),
       // which produces artificial spikes. Market prices give a consistent curve.
       if (historiesMap) {
-        const day = dayValue(date, historiesMap)
-        if (day.kind === 'value') return { date, totalValue: day.value }
-        if (day.kind === 'unpriced') return { date, totalValue: undefined }
+        const computed = computedPoint(date, historiesMap)
+        if (computed) return computed
       }
 
       // Fallback: stored snapshot (used when no market price data is loaded)
@@ -263,39 +266,35 @@ export function buildChartData({
       }
 
       // Last resort: pre-anchor dates with no market prices
-      const day = dayValue(date, null)
-      return { date, totalValue: day.kind === 'value' ? day.value : undefined }
+      return computedPoint(date, null) ?? { date, totalValue: undefined }
     }
   }
 
   const points = filtered.map(pointAt)
+  if (!points.some((p) => p.estimated)) return points
 
-  // The line starts after the last unpriced day. Before it there is no value
-  // to draw, or only one from before a coin was bought (when its history
-  // starts later still): the chart would otherwise bridge the unpriced days
-  // with a straight line. The change is measured from the same day.
-  let lastUnpriced = -1
-  points.forEach((p, i) => {
-    if (unpricedDays.has(p.date)) lastUnpriced = i
-  })
-  if (lastUnpriced === -1) return points
-  const drawn = points.slice(lastUnpriced + 1)
-  // ALL has monthly ticks: the first fully priced day lies between the last
-  // unpriced tick and the next one. Add it, so the line starts there rather
-  // than at the next 1st of the month.
-  if (dateRange === 'ALL' && drawn.length > 0) {
-    let cursor = addDays(parseISO(points[lastUnpriced].date), 1)
-    const next = parseISO(drawn[0].date)
-    while (cursor < next) {
-      const point = pointAt(format(cursor, 'yyyy-MM-dd'))
-      if (point.totalValue !== undefined) {
-        drawn.unshift(point)
-        break
-      }
-      cursor = addDays(cursor, 1)
+  // ALL has monthly ticks: add the day an estimated stretch ends (when it's
+  // known), so the line turns priced there rather than at the next 1st.
+  if (dateRange === 'ALL') {
+    for (let i = points.length - 2; i >= 0; i--) {
+      const from = points[i].pricedFrom
+      if (!points[i].estimated || points[i + 1].estimated || !from) continue
+      if (from <= points[i].date || from >= points[i + 1].date) continue
+      const boundary = pointAt(from)
+      if (boundary.totalValue !== undefined && !boundary.estimated) points.splice(i + 1, 0, boundary)
     }
   }
-  return drawn
+
+  // Each estimated point says where the priced line starts: the next point
+  // that isn't estimated (today at the latest).
+  let nextPriced: string | undefined
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i]
+    if (p.totalValue === undefined) continue
+    if (!p.estimated) nextPriced = p.date
+    else if (nextPriced) p.pricedFrom = nextPriced
+  }
+  return points
 }
 
 export type RangeChange = {
@@ -308,6 +307,8 @@ export type RangeChange = {
   deltaPercent: number | null
   /** Date of the first point with a value: where the chart's line starts. */
   sinceDate: string
+  /** The start value is an estimate (see `ChartPoint.estimated`). */
+  startEstimated: boolean
 }
 
 /**
@@ -383,5 +384,35 @@ export function rangeChange(points: ChartPoint[], transactions: Transaction[]): 
     delta,
     deltaPercent: base <= 0 ? null : (delta / base) * 100,
     sinceDate: start.date,
+    startEstimated: start.estimated === true,
   }
+}
+
+/** A chart point split into the two lines the chart draws. */
+export type ChartSeriesPoint = ChartPoint & {
+  /** On the priced line: set on points that aren't estimated. */
+  pricedValue?: number
+  /** On the estimated line: estimated points, plus the priced points next to them so the lines meet. */
+  estimatedValue?: number
+}
+
+/**
+ * Splits the points into a priced line and an estimated one (see
+ * `ChartPoint.estimated`). A priced point next to an estimated one is on both
+ * lines, so the two meet there with no gap or jump. Neither line bridges a
+ * point without a value.
+ */
+export function splitEstimated(points: ChartPoint[]): ChartSeriesPoint[] {
+  const valued = (p: ChartPoint | undefined) => p !== undefined && p.totalValue !== undefined
+  return points.map((p, i) => {
+    if (p.totalValue === undefined) return { ...p }
+    const prev = points[i - 1]
+    const next = points[i + 1]
+    const touchesEstimate = (valued(prev) && prev.estimated) || (valued(next) && next.estimated)
+    return {
+      ...p,
+      ...(p.estimated ? {} : { pricedValue: p.totalValue }),
+      ...(p.estimated || touchesEstimate ? { estimatedValue: p.totalValue } : {}),
+    }
+  })
 }

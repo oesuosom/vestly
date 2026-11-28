@@ -126,6 +126,8 @@ export function Overview() {
   const delta = change?.delta ?? 0
   const deltaPercent = change?.deltaPercent ?? null
   const period = change ? `since ${formatDate(change.sinceDate)}` : ''
+  // The chart's line starts on an estimated value (no price data that day).
+  const startEstimated = change?.startEstimated ?? false
 
   // Last updated: find the most recently updated account
   const lastUpdated = useMemo(() => {
@@ -243,10 +245,10 @@ export function Overview() {
           <div className="flex items-center gap-1 text-sm leading-none tracking-[-0.35px]">
             {!isNeutral && (
               <span className={deltaColor}>
-                {delta > 0 ? '+' : ''}{formatPLN(delta)}{deltaPercent !== null && ` (${formatPercent(deltaPercent, true)})`}
+                {startEstimated ? '≈ ' : ''}{delta > 0 ? '+' : ''}{formatPLN(delta)}{deltaPercent !== null && ` (${formatPercent(deltaPercent, true)})`}
               </span>
             )}
-            <span className="text-accent">{period}</span>
+            <span className="text-accent">{period}{startEstimated && ' · estimated start'}</span>
           </div>
         )}
       </div>
