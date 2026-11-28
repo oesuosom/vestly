@@ -1,7 +1,7 @@
 import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Snapshot, Transaction } from '@/types'
+import type { Account, DateRange, HistoricalPricesCache, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
-import { buildHistoriesMap, computePortfolioAt } from '@/domain/portfolioValue'
+import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { todayISO } from '@/utils/today'
 
@@ -206,53 +206,96 @@ export function buildChartData({
   // chart shows its usual empty state.
   if (historicalPrices && coverage?.allFailed) return []
   const skip = new Set(coverage?.missing.map((m) => m.holding.id) ?? [])
+
+  // Days on which an open holding has no price (crypto before its price
+  // history starts) have no value: a total without that holding would be
+  // drawn, and measured from, as if it were the whole portfolio. They are
+  // never filled from snapshots or a straight line between anchors either, so
+  // the line starts on the first day everything is priced, with no step there.
+  const unpricedDays = new Set<string>()
+  const dayValue = (
+    date: string,
+    histories: Map<string, HoldingPricePoint[]> | null,
+    skipped?: ReadonlySet<string>,
+  ) => {
+    const day = portfolioDayValue(date, accounts, transactions, histories, today, skipped)
+    if (day.kind === 'unpriced') unpricedDays.add(date)
+    return day
+  }
+
+  let pointAt: (date: string) => ChartPoint
   if (skip.size > 0) {
     const skippedToday = accounts
       .flatMap((a) => a.holdings)
       .filter((h) => skip.has(h.id))
       .reduce((sum, h) => sum + getHoldingValue(h), 0)
-    return filtered.map((date) => ({
-      date,
-      totalValue: date === todayStr
-        ? liveTotal - skippedToday
-        : computePortfolioAt(date, accounts, transactions, historiesMap ?? new Map(), today, skip),
-    }))
+    pointAt = (date) => {
+      if (date === todayStr) return { date, totalValue: liveTotal - skippedToday }
+      const day = dayValue(date, historiesMap ?? new Map(), skip)
+      return { date, totalValue: day.kind === 'value' ? day.value : undefined }
+    }
+  } else {
+    pointAt = (date) => {
+      if (date === todayStr) {
+        return { date, totalValue: liveTotal }
+      }
+
+      // When market price history is available, prefer computing from prices over
+      // reading stored snapshot values. Snapshots can embed inconsistent price
+      // sources (e.g. eMakler export FX rate one day, EODHD live prices the next),
+      // which produces artificial spikes. Market prices give a consistent curve.
+      if (historiesMap) {
+        const day = dayValue(date, historiesMap)
+        if (day.kind === 'value') return { date, totalValue: day.value }
+        if (day.kind === 'unpriced') return { date, totalValue: undefined }
+      }
+
+      // Fallback: stored snapshot (used when no market price data is loaded)
+      const snapshotValue = snapshotMap.get(date)
+      if (snapshotValue !== undefined) {
+        return { date, totalValue: snapshotValue }
+      }
+
+      // Fallback: linear interpolation between snapshot anchors
+      const interpolated = interpolateAnchors(date, anchors)
+      if (interpolated !== undefined) {
+        return { date, ...interpolated }
+      }
+
+      // Last resort: pre-anchor dates with no market prices
+      const day = dayValue(date, null)
+      return { date, totalValue: day.kind === 'value' ? day.value : undefined }
+    }
   }
 
-  return filtered.map((date) => {
-    if (date === todayStr) {
-      return { date, totalValue: liveTotal }
-    }
+  const points = filtered.map(pointAt)
 
-    // When market price history is available, prefer computing from prices over
-    // reading stored snapshot values. Snapshots can embed inconsistent price
-    // sources (e.g. eMakler export FX rate one day, EODHD live prices the next),
-    // which produces artificial spikes. Market prices give a consistent curve.
-    if (historiesMap) {
-      const computed = computePortfolioAt(date, accounts, transactions, historiesMap, today)
-      if (computed !== undefined) {
-        return { date, totalValue: computed }
-      }
-    }
-
-    // Fallback: stored snapshot (used when no market price data is loaded)
-    const snapshotValue = snapshotMap.get(date)
-    if (snapshotValue !== undefined) {
-      return { date, totalValue: snapshotValue }
-    }
-
-    // Fallback: linear interpolation between snapshot anchors
-    const interpolated = interpolateAnchors(date, anchors)
-    if (interpolated !== undefined) {
-      return { date, ...interpolated }
-    }
-
-    // Last resort: pre-anchor dates with no market prices
-    return {
-      date,
-      totalValue: computePortfolioAt(date, accounts, transactions, null, today),
-    }
+  // The line starts after the last unpriced day. Before it there is no value
+  // to draw, or only one from before a coin was bought (when its history
+  // starts later still): the chart would otherwise bridge the unpriced days
+  // with a straight line. The change is measured from the same day.
+  let lastUnpriced = -1
+  points.forEach((p, i) => {
+    if (unpricedDays.has(p.date)) lastUnpriced = i
   })
+  if (lastUnpriced === -1) return points
+  const drawn = points.slice(lastUnpriced + 1)
+  // ALL has monthly ticks: the first fully priced day lies between the last
+  // unpriced tick and the next one. Add it, so the line starts there rather
+  // than at the next 1st of the month.
+  if (dateRange === 'ALL' && drawn.length > 0) {
+    let cursor = addDays(parseISO(points[lastUnpriced].date), 1)
+    const next = parseISO(drawn[0].date)
+    while (cursor < next) {
+      const point = pointAt(format(cursor, 'yyyy-MM-dd'))
+      if (point.totalValue !== undefined) {
+        drawn.unshift(point)
+        break
+      }
+      cursor = addDays(cursor, 1)
+    }
+  }
+  return drawn
 }
 
 export type RangeChange = {

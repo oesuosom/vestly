@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **No fake jump where crypto prices start** — CoinGecko's price history only goes back a year,
+  so on 1Y and ALL the first days of the chart often had no price for a coin you held. Those days
+  used to be drawn as your portfolio without that coin, a jump that never happened, and "+X PLN
+  (Y%) since …" was measured from there. The chart now starts on the first day from which every
+  coin you held has a price, and so does the change, on 1Y and ALL, on Overview and the account
+  page. Accounts without crypto look as before.
 - **A transaction shows the same day everywhere** — a transaction close to midnight now shows
   on the same day on every screen: the day it is counted on, which for XTB is the day in XTB's
   file. Before, the screen-reader label of Activity's delete button, the XTB confirmation
