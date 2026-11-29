@@ -12,7 +12,7 @@ import type { Account, HistoricalPricesCache, Snapshot, Transaction } from '@/ty
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import type { DateRange } from '@/types'
 import { ChartTooltip } from './ChartTooltip'
-import { buildChartData, emptyChartMessage, isShortRange, type ChartPoint } from './chartData'
+import { buildChartData, emptyChartMessage, isShortRange, splitEstimated, type ChartPoint } from './chartData'
 import { formatChartDate } from '@/utils/formatters'
 import { colors } from '@/utils/tokens'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -84,6 +84,60 @@ function GradientCursor({
   )
 }
 
+/**
+ * The chart's line. With no estimated points it's one area, as it always was.
+ * With some, it's two: estimated stretches in the border colour, priced ones
+ * in the line's own colour, meeting on shared boundary points (splitEstimated).
+ * Neither bridges a point without a value then, or the estimated line would
+ * cross priced stretches. Returned as elements, not a component, so recharts
+ * sees the areas as its direct children.
+ */
+function lineAreas({
+  hasEstimates,
+  stroke,
+  fill,
+  animate,
+  onAnimationEnd,
+}: {
+  hasEstimates: boolean
+  stroke: string
+  fill: string
+  animate: boolean
+  onAnimationEnd: () => void
+}) {
+  const shared = {
+    type: 'monotone' as const,
+    strokeWidth: 1.5,
+    fill,
+    dot: false,
+    isAnimationActive: animate,
+    onAnimationEnd,
+  }
+  if (!hasEstimates) {
+    return [
+      <Area key="line" {...shared} dataKey="totalValue" stroke={stroke} activeDot={{ r: 3, fill: stroke }} connectNulls={true} />,
+    ]
+  }
+  return [
+    <Area
+      key="estimated"
+      {...shared}
+      dataKey="estimatedValue"
+      stroke={colors.border}
+      activeDot={{ r: 3, fill: colors.border }}
+      connectNulls={false}
+    />,
+    <Area
+      key="priced"
+      {...shared}
+      dataKey="pricedValue"
+      stroke={stroke}
+      activeDot={{ r: 3, fill: stroke }}
+      connectNulls={false}
+    />,
+  ]
+}
+
 export function PortfolioAreaChart({
   snapshots,
   accounts,
@@ -99,6 +153,9 @@ export function PortfolioAreaChart({
     () => precomputed ?? buildChartData({ snapshots, accounts, transactions, dateRange, historicalPrices, coverage }),
     [precomputed, snapshots, accounts, transactions, dateRange, historicalPrices, coverage],
   )
+
+  const hasEstimates = useMemo(() => chartData.some((p) => p.estimated && p.totalValue !== undefined), [chartData])
+  const seriesData = useMemo(() => (hasEstimates ? splitEstimated(chartData) : chartData), [hasEstimates, chartData])
 
   // Play the left-to-right reveal once on mount, then disable so window
   // resizes (which re-render the chart at a new width) don't replay it.
@@ -123,25 +180,17 @@ export function PortfolioAreaChart({
   if (minimal) {
     return (
       <ResponsiveContainer width="100%" height={180}>
-        <AreaChart data={chartData} margin={{ top: 4, right: 0, bottom: 4, left: 0 }} accessibilityLayer={false}>
+        <AreaChart data={seriesData} margin={{ top: 4, right: 0, bottom: 4, left: 0 }} accessibilityLayer={false}>
           <YAxis domain={yDomain} hide />
           <Tooltip
             isAnimationActive={false}
             cursor={<GradientCursor color={colors.accent} gradientId="cursorFadeMinimal" />}
             content={<ChartTooltip />}
           />
-          <Area
-            type="monotone"
-            dataKey="totalValue"
-            stroke={colors.positive}
-            strokeWidth={1.5}
-            fill="transparent"
-            dot={false}
-            activeDot={{ r: 3, fill: colors.positive }}
-            connectNulls={true}
-            isAnimationActive={animateOnce}
-            onAnimationEnd={() => setAnimateOnce(false)}
-          />
+          {lineAreas({
+            hasEstimates, stroke: colors.positive, fill: 'transparent',
+            animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
+          })}
         </AreaChart>
       </ResponsiveContainer>
     )
@@ -150,25 +199,17 @@ export function PortfolioAreaChart({
   if (simplified) {
     return (
       <ResponsiveContainer width="100%" height={384}>
-        <AreaChart data={chartData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
+        <AreaChart data={seriesData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
           <YAxis domain={yDomain} hide />
           <Tooltip
             isAnimationActive={false}
             cursor={<GradientCursor color={colors.accent} gradientId="cursorFadeSimplified" />}
             content={<ChartTooltip />}
           />
-          <Area
-            type="monotone"
-            dataKey="totalValue"
-            stroke={colors.foreground}
-            strokeWidth={1.5}
-            fill="transparent"
-            dot={false}
-            activeDot={{ r: 3, fill: colors.foreground }}
-            connectNulls={true}
-            isAnimationActive={animateOnce}
-            onAnimationEnd={() => setAnimateOnce(false)}
-          />
+          {lineAreas({
+            hasEstimates, stroke: colors.foreground, fill: 'transparent',
+            animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
+          })}
         </AreaChart>
       </ResponsiveContainer>
     )
@@ -177,7 +218,7 @@ export function PortfolioAreaChart({
   return (
     <div className="relative">
       <ResponsiveContainer width="100%" height={280}>
-        <AreaChart data={chartData} margin={{ top: 10, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
+        <AreaChart data={seriesData} margin={{ top: 10, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
           <defs>
             <linearGradient id="portfolioFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={colors.accent} stopOpacity={0.15} />
@@ -208,18 +249,10 @@ export function PortfolioAreaChart({
             cursor={<GradientCursor color={colors.accent} gradientId="cursorFadeMain" />}
             content={<ChartTooltip />}
           />
-          <Area
-            type="monotone"
-            dataKey="totalValue"
-            stroke={colors.accent}
-            strokeWidth={1.5}
-            fill="url(#portfolioFill)"
-            dot={false}
-            activeDot={{ r: 3, fill: colors.accent }}
-            connectNulls={true}
-            isAnimationActive={animateOnce}
-            onAnimationEnd={() => setAnimateOnce(false)}
-          />
+          {lineAreas({
+            hasEstimates, stroke: colors.accent, fill: 'url(#portfolioFill)',
+            animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
+          })}
         </AreaChart>
       </ResponsiveContainer>
     </div>

@@ -1,7 +1,7 @@
 import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Snapshot, Transaction } from '@/types'
+import type { Account, DateRange, HistoricalPricesCache, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
-import { buildHistoriesMap, computePortfolioAt } from '@/domain/portfolioValue'
+import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { todayISO } from '@/utils/today'
 
@@ -15,6 +15,16 @@ export type ChartPoint = {
    * `rangeChange` needs to know that to leave it out.
    */
   between?: { from: string; to: string; t: number }
+  /**
+   * Set when a holding that normally has market prices had none that day and
+   * was valued by a straight line (crypto before its price history starts, a
+   * stock whose history is missing or starts later). Bonds and holdings without
+   * a ticker don't count: a straight line is how they're valued. Snapshots and
+   * today's live value are never estimated.
+   */
+  estimated?: true
+  /** On an estimated point: the first day after it whose value isn't estimated. */
+  pricedFrom?: string
 }
 
 export type ChartDataInput = {
@@ -206,53 +216,86 @@ export function buildChartData({
   // chart shows its usual empty state.
   if (historicalPrices && coverage?.allFailed) return []
   const skip = new Set(coverage?.missing.map((m) => m.holding.id) ?? [])
+
+  // A computed day: its value, marked when it's estimated.
+  const computedPoint = (
+    date: string,
+    histories: Map<string, HoldingPricePoint[]> | null,
+    skipped?: ReadonlySet<string>,
+  ): ChartPoint | undefined => {
+    const day = portfolioDayValue(date, accounts, transactions, histories, today, skipped)
+    if (day.kind === 'empty') return undefined
+    if (!day.estimated) return { date, totalValue: day.value }
+    return { date, totalValue: day.value, estimated: true, ...(day.pricedFrom ? { pricedFrom: day.pricedFrom } : {}) }
+  }
+
+  let pointAt: (date: string) => ChartPoint
   if (skip.size > 0) {
     const skippedToday = accounts
       .flatMap((a) => a.holdings)
       .filter((h) => skip.has(h.id))
       .reduce((sum, h) => sum + getHoldingValue(h), 0)
-    return filtered.map((date) => ({
-      date,
-      totalValue: date === todayStr
-        ? liveTotal - skippedToday
-        : computePortfolioAt(date, accounts, transactions, historiesMap ?? new Map(), today, skip),
-    }))
+    pointAt = (date) => {
+      if (date === todayStr) return { date, totalValue: liveTotal - skippedToday }
+      return computedPoint(date, historiesMap ?? new Map(), skip) ?? { date, totalValue: undefined }
+    }
+  } else {
+    pointAt = (date) => {
+      if (date === todayStr) {
+        return { date, totalValue: liveTotal }
+      }
+
+      // When market price history is available, prefer computing from prices over
+      // reading stored snapshot values. Snapshots can embed inconsistent price
+      // sources (e.g. eMakler export FX rate one day, EODHD live prices the next),
+      // which produces artificial spikes. Market prices give a consistent curve.
+      if (historiesMap) {
+        const computed = computedPoint(date, historiesMap)
+        if (computed) return computed
+      }
+
+      // Fallback: stored snapshot (used when no market price data is loaded)
+      const snapshotValue = snapshotMap.get(date)
+      if (snapshotValue !== undefined) {
+        return { date, totalValue: snapshotValue }
+      }
+
+      // Fallback: linear interpolation between snapshot anchors
+      const interpolated = interpolateAnchors(date, anchors)
+      if (interpolated !== undefined) {
+        return { date, ...interpolated }
+      }
+
+      // Last resort: pre-anchor dates with no market prices
+      return computedPoint(date, null) ?? { date, totalValue: undefined }
+    }
   }
 
-  return filtered.map((date) => {
-    if (date === todayStr) {
-      return { date, totalValue: liveTotal }
-    }
+  const points = filtered.map(pointAt)
+  if (!points.some((p) => p.estimated)) return points
 
-    // When market price history is available, prefer computing from prices over
-    // reading stored snapshot values. Snapshots can embed inconsistent price
-    // sources (e.g. eMakler export FX rate one day, EODHD live prices the next),
-    // which produces artificial spikes. Market prices give a consistent curve.
-    if (historiesMap) {
-      const computed = computePortfolioAt(date, accounts, transactions, historiesMap, today)
-      if (computed !== undefined) {
-        return { date, totalValue: computed }
-      }
+  // ALL has monthly ticks: add the day an estimated stretch ends (when it's
+  // known), so the line turns priced there rather than at the next 1st.
+  if (dateRange === 'ALL') {
+    for (let i = points.length - 2; i >= 0; i--) {
+      const from = points[i].pricedFrom
+      if (!points[i].estimated || points[i + 1].estimated || !from) continue
+      if (from <= points[i].date || from >= points[i + 1].date) continue
+      const boundary = pointAt(from)
+      if (boundary.totalValue !== undefined && !boundary.estimated) points.splice(i + 1, 0, boundary)
     }
+  }
 
-    // Fallback: stored snapshot (used when no market price data is loaded)
-    const snapshotValue = snapshotMap.get(date)
-    if (snapshotValue !== undefined) {
-      return { date, totalValue: snapshotValue }
-    }
-
-    // Fallback: linear interpolation between snapshot anchors
-    const interpolated = interpolateAnchors(date, anchors)
-    if (interpolated !== undefined) {
-      return { date, ...interpolated }
-    }
-
-    // Last resort: pre-anchor dates with no market prices
-    return {
-      date,
-      totalValue: computePortfolioAt(date, accounts, transactions, null, today),
-    }
-  })
+  // Each estimated point says where the priced line starts: the next point
+  // that isn't estimated (today at the latest).
+  let nextPriced: string | undefined
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i]
+    if (p.totalValue === undefined) continue
+    if (!p.estimated) nextPriced = p.date
+    else if (nextPriced) p.pricedFrom = nextPriced
+  }
+  return points
 }
 
 export type RangeChange = {
@@ -265,6 +308,8 @@ export type RangeChange = {
   deltaPercent: number | null
   /** Date of the first point with a value: where the chart's line starts. */
   sinceDate: string
+  /** The start value is an estimate (see `ChartPoint.estimated`). */
+  startEstimated: boolean
 }
 
 /**
@@ -340,5 +385,35 @@ export function rangeChange(points: ChartPoint[], transactions: Transaction[]): 
     delta,
     deltaPercent: base <= 0 ? null : (delta / base) * 100,
     sinceDate: start.date,
+    startEstimated: start.estimated === true,
   }
+}
+
+/** A chart point split into the two lines the chart draws. */
+export type ChartSeriesPoint = ChartPoint & {
+  /** On the priced line: set on points that aren't estimated. */
+  pricedValue?: number
+  /** On the estimated line: estimated points, plus the priced points next to them so the lines meet. */
+  estimatedValue?: number
+}
+
+/**
+ * Splits the points into a priced line and an estimated one (see
+ * `ChartPoint.estimated`). A priced point next to an estimated one is on both
+ * lines, so the two meet there with no gap or jump. Neither line bridges a
+ * point without a value.
+ */
+export function splitEstimated(points: ChartPoint[]): ChartSeriesPoint[] {
+  const valued = (p: ChartPoint | undefined) => p !== undefined && p.totalValue !== undefined
+  return points.map((p, i) => {
+    if (p.totalValue === undefined) return { ...p }
+    const prev = points[i - 1]
+    const next = points[i + 1]
+    const touchesEstimate = (valued(prev) && prev.estimated) || (valued(next) && next.estimated)
+    return {
+      ...p,
+      ...(p.estimated ? {} : { pricedValue: p.totalValue }),
+      ...(p.estimated || touchesEstimate ? { estimatedValue: p.totalValue } : {}),
+    }
+  })
 }

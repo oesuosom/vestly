@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Holding, HoldingPricePoint, Transaction } from '@/types'
-import { computePortfolioAt } from './portfolioValue'
+import { computePortfolioAt, portfolioDayValue } from '@/domain/portfolioValue'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 const TODAY = new Date('2026-06-01T12:00:00.000Z')
@@ -61,5 +61,66 @@ describe('computePortfolioAt — skip', () => {
     const without = computePortfolioAt('2026-02-01', [withOpen], [], null, TODAY, new Set(['open']))
     expect(without).toBeUndefined()
     expect(computePortfolioAt('2026-02-01', [withOpen], [], null, TODAY)).toBeGreaterThan(0)
+  })
+})
+
+describe('computePortfolioAt — crypto before its price history starts', () => {
+  // A 1 000 PLN stock with market prices and 1 BTC bought for 1 000 PLN, whose price history starts on 2 Jun.
+  const stock: Holding = {
+    id: 'stock', accountId: 'acc', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity: 10,
+    purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
+  }
+  const btc: Holding = {
+    id: 'btc', accountId: 'acc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
+    purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
+  }
+  const both: Account = { ...account, holdings: [stock, btc], closedHoldings: [] }
+  const histories = new Map([
+    ['stock', [{ date: '2026-01-01', pricePLN: 100 }]],
+    ['btc', [{ date: '2026-06-02', pricePLN: 1000 }]],
+  ])
+  const later = new Date('2026-07-01T12:00:00.000Z')
+
+  it('estimates the coin on 1 Jun rather than leaving it out; 2 Jun is priced', () => {
+    expect(computePortfolioAt('2026-06-01', [both], [], histories, later)).toBe(2000)
+    expect(portfolioDayValue('2026-06-01', [both], [], histories, later))
+      .toEqual({ kind: 'value', value: 2000, estimated: true, pricedFrom: '2026-06-02' })
+    expect(portfolioDayValue('2026-06-02', [both], [], histories, later))
+      .toEqual({ kind: 'value', value: 2000, estimated: false })
+  })
+
+  it('draws a straight line from the purchase price to the first known price', () => {
+    const cheap: Account = { ...both, holdings: [{ ...btc, purchasePrice: 400 }] }
+    // 1 Jan → 2 Jun is 152 days; 1 Apr is day 90: 400 + 600 × 90/152.
+    expect(computePortfolioAt('2026-04-01', [cheap], [], histories, later)).toBeCloseTo(400 + (600 * 90) / 152, 9)
+  })
+
+  it('still counts the rest when the coin is skipped', () => {
+    expect(portfolioDayValue('2026-06-01', [both], [], histories, later, new Set(['btc'])))
+      .toEqual({ kind: 'value', value: 1000, estimated: false })
+  })
+
+  it('marks a stock without cached prices as estimated', () => {
+    const stockOnly: Account = { ...account, holdings: [stock], closedHoldings: [] }
+    expect(portfolioDayValue('2026-06-01', [stockOnly], [], new Map(), later))
+      .toEqual({ kind: 'value', value: 1000, estimated: true })
+  })
+
+  it('tells an empty day apart', () => {
+    expect(portfolioDayValue('2025-12-01', [both], [], histories, later)).toEqual({ kind: 'empty' })
+  })
+})
+
+describe('computePortfolioAt — a crypto holding with no series yet', () => {
+  it('is left out while its history loads, as before', () => {
+    const coin: Holding = {
+      id: 'coin', accountId: 'acc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
+      purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
+    }
+    const stock: Holding = { ...coin, id: 'stock', name: 'Demo Stock', ticker: undefined, category: 'stock' }
+    const both: Account = { ...account, holdings: [stock, coin], closedHoldings: [] }
+    expect(computePortfolioAt('2026-02-01', [both], [], new Map(), TODAY)).toBe(1000)
+    expect(computePortfolioAt('2026-02-01', [both], [], new Map([['coin', []]]), TODAY)).toBe(1000)
+    expect(computePortfolioAt('2026-02-01', [both], [], null, TODAY)).toBe(1000)
   })
 })
