@@ -16,10 +16,11 @@ export type ChartPoint = {
    */
   between?: { from: string; to: string; t: number }
   /**
-   * Set when at least one holding that day was valued by a straight line
-   * rather than a market price (crypto before its price history starts, bonds,
-   * holdings without a ticker or price history). Snapshots and today's live
-   * value are never estimated.
+   * Set when a holding that normally has market prices had none that day and
+   * was valued by a straight line (crypto before its price history starts, a
+   * stock whose history is missing or starts later). Bonds and holdings without
+   * a ticker don't count: a straight line is how they're valued. Snapshots and
+   * today's live value are never estimated.
    */
   estimated?: true
   /** On an estimated point: the first day after it whose value isn't estimated. */

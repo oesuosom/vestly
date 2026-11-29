@@ -60,10 +60,13 @@ const hasMarketPrices = (holding: Holding) =>
 /**
  * What a day is worth:
  * - `empty`: no holdings were active on that day.
- * - `value`: the total. `estimated` when at least one holding was valued by a
- *   straight line rather than a market price: a holding without market prices
- *   (bonds, holdings without a ticker), one whose series is missing or starts
- *   later, or a closed one without cached prices. `pricedFrom` is the latest
+ * - `value`: the total. `estimated` when a holding that normally has market
+ *   prices (crypto, or a ticker) has none that day and was valued by a straight
+ *   line instead: crypto before its price history starts, a stock or ETF whose
+ *   history is missing or starts later, or a closed one without cached prices.
+ *   Bonds and holdings without a ticker are always valued by a straight line,
+ *   which is how Vestly values them, so they never make a day estimated.
+ *   `pricedFrom` is the latest
  *   day an estimated holding's series starts, when every estimated holding has
  *   one: from then on, those holdings have real prices.
  */
@@ -114,14 +117,15 @@ export function portfolioDayValue(
 
     const prices = historiesMap?.get(holding.id)
     const series = prices !== undefined && prices.length > 0 ? prices : undefined
+    // Bonds and holdings without a ticker are always valued by a straight
+    // line: that's how they're valued, not a missing price, so never estimated.
+    const marketPriced = hasMarketPrices(holding)
     let price = series ? getPriceAt(series, date) : undefined
     if (price !== undefined) {
-      // Bonds and holdings without a ticker get a straight-line series in the
-      // cache: a price, but still an estimate.
-      if (!hasMarketPrices(holding)) markEstimated(undefined)
+      // A market price (or a bond's straight-line series): nothing to mark.
     } else if (holding.closedAt) {
       price = getInterpolatedPrice(holding, date, parseISO(holding.closedAt))
-      markEstimated(series?.[0].date)
+      if (marketPriced) markEstimated(series?.[0].date)
     } else if (holding.category === 'crypto') {
       // No series yet (still loading): left out until it arrives.
       if (!series) return
@@ -129,7 +133,7 @@ export function portfolioDayValue(
       markEstimated(series[0].date)
     } else {
       price = getInterpolatedPrice(holding, date, today)
-      markEstimated(hasMarketPrices(holding) ? series?.[0].date : undefined)
+      if (marketPriced) markEstimated(series?.[0].date)
     }
 
     total += price * qty

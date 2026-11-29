@@ -139,7 +139,7 @@ describe('rangeChange', () => {
       transactions: [],
       dateRange: 'ALL',
     })
-    expect(rangeChange(points, [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2023-03-17', startEstimated: true })
+    expect(rangeChange(points, [])).toEqual({ delta: 200, deltaPercent: 25, sinceDate: '2023-03-17', startEstimated: false })
   })
 
   it('a range that starts before the history does: since the first day with data', () => {

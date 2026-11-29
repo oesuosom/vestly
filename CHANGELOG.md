@@ -49,9 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a straight line from what you paid to that first price, so the chart keeps your whole history
   with no jump. Estimated stretches of the line are drawn in a lighter colour, the tooltip shows
   "≈" and when price data starts, and when the change starts on an estimated day it reads
-  "≈ +X PLN (Y%) since … · estimated start". Holdings that were already estimated the same way
-  (bonds, and stocks without price history) now look the same. Accounts whose holdings all have
-  price data look as before.
+  "≈ +X PLN (Y%) since … · estimated start". Stocks and ETFs whose price history is missing or
+  starts later than your purchase are shown the same way. Bonds and holdings without a ticker are
+  valued as before and aren't marked, and accounts whose holdings all have price data look as
+  before.
 - **A transaction shows the same day everywhere** — a transaction close to midnight now shows
   on the same day on every screen: the day it is counted on, which for XTB is the day in XTB's
   file. Before, the screen-reader label of Activity's delete button, the XTB confirmation

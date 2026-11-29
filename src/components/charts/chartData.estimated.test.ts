@@ -182,11 +182,48 @@ describe('buildChartData — other estimated holdings', () => {
     expect(rangeChange(points, [])).toMatchObject({ startEstimated: true })
   })
 
-  it('a bond is estimated even with its straight-line series in the cache', () => {
-    const bond: Holding = { ...stock, id: 'bond', name: 'Demo Bond', ticker: undefined, exchange: undefined, category: 'bond' }
-    const points = chart([broker([bond])], '1M', cache({ bond: dailyPrices(PURCHASE, 100, 100) }))
-    expect(points.slice(0, -1).every((p) => p.estimated)).toBe(true)
-    expect(points.every((p) => p.totalValue === 1000)).toBe(true)
+  it('a closed stock without cached prices is estimated; a closed bond is not', () => {
+    const closedStock: Holding = { ...stock, id: 'cs', closedAt: '2026-05-01' }
+    const closedBond: Holding = { ...bond, id: 'cb', closedAt: '2026-05-01' }
+    expect(chart([broker([], [closedStock])], '1M', cache({}))[0]).toMatchObject({ estimated: true })
+    expect(chart([broker([], [closedBond])], '1M', cache({}))[0].estimated).toBeUndefined()
+  })
+})
+
+const bond: Holding = { ...stock, id: 'bond', name: 'Demo Bond', ticker: undefined, exchange: undefined, category: 'bond' }
+const bondAccount: Account = {
+  id: 'bonds', name: 'Demo Bonds', type: 'brokerage', createdAt: now, lastUpdated: now,
+  holdings: [{ ...bond, accountId: 'bonds' }],
+}
+
+describe('buildChartData — bonds and holdings without a ticker are never estimated', () => {
+  it('a bond-only account: no estimated points, with or without its straight-line series in the cache', () => {
+    for (const prices of [cache({}), cache({ bond: dailyPrices(PURCHASE, 100, 100) })]) {
+      for (const range of ['1M', '1Y', 'ALL'] as const) {
+        const points = chart([bondAccount], range, prices)
+        expect(points.some((p) => p.estimated), range).toBe(false)
+        expect(rangeChange(points, [])?.startEstimated, range).toBe(false)
+      }
+    }
+  })
+
+  it('a stock without a ticker is valued the same way and not estimated', () => {
+    const manual: Holding = { ...stock, id: 'manual', ticker: undefined, exchange: undefined }
+    expect(chart([broker([manual])], '1Y', cache({})).some((p) => p.estimated)).toBe(false)
+  })
+
+  it('Overview: a bond account and a priced stock account have no estimated points', () => {
+    const points = chart([bondAccount, broker([stock])], 'ALL', cache({ stock: stockPrices() }))
+    expect(points.some((p) => p.estimated)).toBe(false)
+    expect(rangeChange(points, [])).toMatchObject({ sinceDate: PURCHASE, startEstimated: false })
+  })
+
+  it('a bond account plus crypto before its history: estimated only on the crypto days', () => {
+    const points = chart([bondAccount, cryptoAccount([btc])], '1Y')
+    expect(points.filter((p) => p.estimated).every((p) => p.date < BTC_START)).toBe(true)
+    expect(at(points, '2025-06-01')).toMatchObject({ estimated: true, pricedFrom: BTC_START })
+    expect(points.filter((p) => p.date >= BTC_START).some((p) => p.estimated)).toBe(false)
+    expect(rangeChange(points, [])).toMatchObject({ startEstimated: true })
   })
 })
 

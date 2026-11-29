@@ -107,9 +107,8 @@ describe.each([
     const scope = await renderPage()
     fireEvent.click(within(scope).getByRole('button', { name: 'ALL' }))
     const label = changeLabel(scope)
-    // A bond is valued by a straight line: the start is an estimate, and says so.
-    expect(label.since).toBe('since 17 Mar 2023 · estimated start')
-    expect(label.change).toMatch(/^≈ \+200 PLN \(\+25,0+%\)$/)
+    expect(label.since).toBe('since 17 Mar 2023')
+    expect(label.change).toMatch(/^\+200 PLN \(\+25,0+%\)$/)
     expect(within(scope).queryByText(/inception/)).toBeNull()
   })
 
@@ -117,22 +116,20 @@ describe.each([
     seed([bond('2026-11-05')], [snapshot(TODAY, 1000)])
     const scope = await renderPage()
     // 1Y is the default range and starts a year ago, long before the purchase.
-    expect(changeLabel(scope).since).toBe('since 5 Nov 2026 · estimated start')
+    expect(changeLabel(scope).since).toBe('since 5 Nov 2026')
   })
 
   it('follows the range picker', async () => {
     seed([bond('2023-03-17')], [snapshot('2026-10-01', 900), snapshot(TODAY, 1000)])
     const scope = await renderPage()
     const seen: Record<string, string | null> = {}
-    // The bond's value is a straight line on every range: each start is estimated.
     for (const [range, date] of [['1M', '25 Oct 2026'], ['1Y', '25 Nov 2025'], ['ALL', '17 Mar 2023']]) {
       fireEvent.click(within(scope).getByRole('button', { name: range }))
       const label = changeLabel(scope)
-      expect(label.since, range).toBe(`since ${date} · estimated start`)
-      expect(label.change, range).toMatch(/^≈ /)
+      expect(label.since, range).toBe(`since ${date}`)
       seen[range] = label.change
     }
-    expect(seen.ALL).toMatch(/^≈ \+200 PLN \(\+25,0+%\)$/)
+    expect(seen.ALL).toMatch(/^\+200 PLN \(\+25,0+%\)$/)
     expect(new Set(Object.values(seen)).size).toBe(3)
   })
 
@@ -157,8 +154,6 @@ describe('money moved in or out isn’t a gain or a loss', () => {
       fireEvent.click(within(scope).getByRole('button', { name: range }))
       expect(overviewChange(scope), range).toBeNull()
       expect(changeLabel(scope).since, range).toMatch(/^since /)
-      // Cash and snapshots aren't estimates.
-      expect(changeLabel(scope).since, range).not.toMatch(/estimated/)
     }
   })
 
@@ -168,7 +163,6 @@ describe('money moved in or out isn’t a gain or a loss', () => {
     for (const range of RANGES) {
       fireEvent.click(within(scope).getByRole('button', { name: range }))
       expect(accountChange(scope), range).toMatch(/^0 PLN \(0,00%\)$/)
-      expect(changeLabel(scope).since, range).not.toMatch(/estimated/)
     }
   })
 
@@ -176,11 +170,11 @@ describe('money moved in or out isn’t a gain or a loss', () => {
     seedAccounts([{ id: 'a1', name: 'Demo Broker', holdings: [bond('2023-03-17')] }], [flow('a1', '2026-11-18', 5000)])
     const overview = await renderOverview()
     fireEvent.click(within(overview).getByRole('button', { name: 'ALL' }))
-    expect(changeLabel(overview).change).toMatch(/^≈ \+200 PLN/)
+    expect(changeLabel(overview).change).toMatch(/^\+200 PLN/)
     cleanup()
     const account = await renderAccount()
     fireEvent.click(within(account).getByRole('button', { name: 'ALL' }))
-    expect(changeLabel(account).change).toMatch(/^≈ \+200 PLN/)
+    expect(changeLabel(account).change).toMatch(/^\+200 PLN/)
   })
 
   describe('a transfer between two accounts on the same day', () => {
@@ -200,7 +194,7 @@ describe('money moved in or out isn’t a gain or a loss', () => {
         seen.push(changeLabel(scope).change)
         cleanup()
       }
-      expect(seen[0]).toMatch(/^≈ \+200 PLN/)
+      expect(seen[0]).toMatch(/^\+200 PLN/)
       expect(seen[1]).toBe(seen[0])
     })
 
