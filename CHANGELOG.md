@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] — 2026-11-30
+
+One statement for all your Revolut crypto, and a change figure that shows only how prices moved.
+Revolut's Crypto Account Statement imports every coin's trades, fees and transfers from one PDF,
+and replaces the per-transaction import. "+X PLN (Y%) since …" now follows the chart's range and
+leaves out money paid in or taken out, coins bought in a crypto account and holdings added without
+cash leaving. Crypto before its price history is estimated and drawn lighter instead of jumping.
+Dates agree everywhere, ALL draws a line as soon as 1M does, and import dialogs scroll instead of
+growing past the screen.
+
 ### Added
 
 - **Import Revolut's Crypto Account Statement** — one PDF from Revolut now imports the buys,
@@ -475,7 +485,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/oesuosom/vestly/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/oesuosom/vestly/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/oesuosom/vestly/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/oesuosom/vestly/releases/tag/v0.0.1
