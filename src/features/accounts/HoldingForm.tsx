@@ -1,4 +1,4 @@
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Input } from '@/components/ui/Input'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,11 @@ type HoldingFormProps = {
   onCancel: () => void
   defaultValues?: Partial<HoldingFormValues>
   transactionBacked?: boolean
+  /**
+   * Tickers the account already holds (uppercase). Adding one of them shows a
+   * hint: the new holding is another lot of that position, sharing its trades.
+   */
+  heldTickers?: ReadonlySet<string>
 }
 
 const CATEGORY_OPTIONS = [
@@ -47,7 +52,7 @@ const EXCHANGE_OPTIONS = exchangeOptions({
  * that floats on the modal's gray `background`, with the action row separated by a
  * top border. Intended to be rendered inside the `card` modal chrome.
  */
-export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBacked }: HoldingFormProps) {
+export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBacked, heldTickers }: HoldingFormProps) {
   const {
     register,
     control,
@@ -65,6 +70,9 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
       purchaseDate: defaultValues?.purchaseDate ?? '',
     },
   })
+
+  const ticker = useWatch({ control, name: 'ticker' })
+  const alreadyHeld = !!heldTickers?.has(ticker.trim().toUpperCase())
 
   function handleFormSubmit(data: HoldingFormValues) {
     onSubmit({
@@ -93,6 +101,11 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
               placeholder="e.g. AAPL"
               {...register('ticker')}
             />
+            {alreadyHeld && (
+              <p className="col-span-2 -mt-2 text-xs text-accent">
+                This account already holds this ticker. Its trades will be shared between the two holdings.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

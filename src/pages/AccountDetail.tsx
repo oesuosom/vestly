@@ -768,7 +768,11 @@ export function AccountDetail() {
       />
 
       <Modal isOpen={addHoldingOpen} onClose={() => setAddHoldingOpen(false)} title="Add Holding" variant="card">
-        <HoldingForm onSubmit={handleAddHolding} onCancel={() => setAddHoldingOpen(false)} />
+        <HoldingForm
+          onSubmit={handleAddHolding}
+          onCancel={() => setAddHoldingOpen(false)}
+          heldTickers={new Set(account.holdings.filter((h) => !h.isSynthetic && h.category !== 'bond' && h.ticker).map((h) => h.ticker!.toUpperCase()))}
+        />
       </Modal>
 
       {editingHolding && (

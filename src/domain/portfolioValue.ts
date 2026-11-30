@@ -1,7 +1,7 @@
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
 import { computeAccountCashBalance } from './calculations'
-import { quantityAtDate } from './historicalQuantity'
+import { accountQuantitiesAtDate } from './historicalQuantity'
 
 function getPriceAt(prices: HoldingPricePoint[], date: string): number | undefined {
   let lo = 0
@@ -81,6 +81,8 @@ export type PortfolioDayValue =
  * straight line from its purchase price to the first price in the series, so
  * the day isn't a total without it. Crypto with no series yet (still loading)
  * is left out until it arrives.
+ * A holding's units on the day come from `accountQuantitiesAtDate`: its rows,
+ * counted once per position even when several lots share a ticker.
  * Closed holdings count on the days before their close date, the same way, except that
  * with no cached prices they are interpolated up to the close date, crypto included:
  * both ends of the line are known.
@@ -107,12 +109,12 @@ export function portfolioDayValue(
     else if (pricedFrom === undefined || seriesStart > pricedFrom) pricedFrom = seriesStart
   }
 
-  function addHolding(account: Account, holding: Holding) {
+  function addHolding(holding: Holding, quantities: Map<string, number>) {
     if (skip?.has(holding.id)) return
     if (date < holding.purchaseDate) return
     if (holding.closedAt && date >= holding.closedAt) return
 
-    const qty = quantityAtDate(holding, account.id, transactions, date)
+    const qty = quantities.get(holding.id) ?? 0
     if (qty === 0) return
 
     const prices = historiesMap?.get(holding.id)
@@ -141,6 +143,8 @@ export function portfolioDayValue(
   }
 
   for (const account of accounts) {
+    // Lots of the same ticker share its rows: counted once, split between them.
+    const quantities = accountQuantitiesAtDate(account, transactions, date)
     for (const holding of account.holdings) {
       // Synthetic cash: derive the balance from transactions up to this date so
       // historical values reflect the actual cash on that day, not the current balance.
@@ -153,9 +157,9 @@ export function portfolioDayValue(
         continue
       }
       if (holding.isSynthetic) continue
-      addHolding(account, holding)
+      addHolding(holding, quantities)
     }
-    for (const holding of account.closedHoldings ?? []) addHolding(account, holding)
+    for (const holding of account.closedHoldings ?? []) addHolding(holding, quantities)
   }
   if (!hasAny) return { kind: 'empty' }
   return estimated
