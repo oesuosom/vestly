@@ -1,7 +1,8 @@
 import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, HoldingPricePoint, Snapshot, Transaction } from '@/types'
+import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
 import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
+import { holdingRows, quantityFromRows, rowQuantityDelta } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
@@ -163,6 +164,14 @@ function interpolateAnchors(
   }
 }
 
+/**
+ * The holdings the chart leaves out of every point because they have no price
+ * history (see `HistoryCoverage.missing`). Pass the same set to `rangeFlows`.
+ */
+export function skippedHoldingIds(coverage: HistoryCoverage | undefined): ReadonlySet<string> {
+  return new Set(coverage?.missing.map((m) => m.holding.id) ?? [])
+}
+
 /** The points PortfolioAreaChart draws, oldest first, ending today. */
 export function buildChartData({
   snapshots,
@@ -217,7 +226,7 @@ export function buildChartData({
   // Every holding's history failed to load (nothing is off): no line, so the
   // chart shows its usual empty state.
   if (historicalPrices && coverage?.allFailed) return []
-  const skip = new Set(coverage?.missing.map((m) => m.holding.id) ?? [])
+  const skip = skippedHoldingIds(coverage)
 
   // A computed day: its value, marked when it's estimated.
   const computedPoint = (
@@ -335,7 +344,11 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  *
  * - An account with a synthetic Cash row: its deposits and withdrawals that
  *   move cash (`affectsCash`), by their signed `amountPLN`. Its buys and sells
- *   only move money between its cash and its holdings, so they aren't flows.
+ *   that move cash only move money between its cash and its holdings, so they
+ *   aren't flows. A buy or sale that doesn't move cash (a bond's buy, eMakler
+ *   trades paid from a bank outside Vestly, a sale Close position doesn't put
+ *   into cash) brings its holding in, or takes it out, from outside: money in
+ *   by what was paid, money out by what the sale brought.
  * - An account without one (crypto accounts): it values its coins only, so
  *   the money paid for coins is money in and the money a sale brought is money
  *   out. A buy is what was paid, its fee included; a sale is what it brought,
@@ -343,27 +356,106 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  *   on the trade's day, so each fee counts once. Fee rows not paired with a
  *   trade and deposits or withdrawals there don't change the value, so they
  *   aren't flows.
+ * - In every account, units the chart values that no row explains (see
+ *   `unexplainedHoldingFlows`): a holding added by hand comes in on its
+ *   purchase date at its purchase price.
  *
  * Sends and receives of coins aren't flows either: coins received from outside
  * count as a gain, coins sent out as a loss. Nor are Revolut statement
  * adjustments (`isAdjustmentRow`), which only correct the coin amounts.
+ *
+ * `skip`: the holdings the chart leaves out (`skippedHoldingIds`), whose units
+ * aren't valued, so neither their arrival nor their rows change the value.
  */
-export function rangeFlows(accounts: Account[], transactions: Transaction[]): MoneyFlow[] {
+export function rangeFlows(
+  accounts: Account[],
+  transactions: Transaction[],
+  skip: ReadonlySet<string> = new Set(),
+): MoneyFlow[] {
   const withCash = new Set(accounts.filter(hasCashRow).map((a) => a.id))
   const tradeFees = pairTradeFees(transactions)
   const flows: MoneyFlow[] = []
   for (const t of transactions) {
+    const trade = (t.type === 'buy' || t.type === 'sell') && !isAdjustmentRow(t)
     if (withCash.has(t.accountId)) {
       if ((t.type === 'deposit' || t.type === 'withdrawal') && affectsCash(t)) flows.push(t)
-    } else if ((t.type === 'buy' || t.type === 'sell') && !isAdjustmentRow(t)) {
+      // Paid or received outside the account: its fee, if any, isn't in cash either.
+      else if (trade && !affectsCash(t)) flows.push({ date: t.date, amountPLN: -t.amountPLN })
+    } else if (trade) {
       // A buy's amountPLN is negative (money paid), a sale's positive (money
       // received): money in is the opposite sign. A fee adds to what was paid
       // and takes from what a sale brought.
       flows.push({ date: t.date, amountPLN: -t.amountPLN + (tradeFees.get(t.id) ?? 0) })
     }
   }
+  for (const account of accounts) {
+    for (const holding of [...account.holdings, ...(account.closedHoldings ?? [])]) {
+      if (holding.isSynthetic) continue
+      flows.push(...unexplainedHoldingFlows(holding, account.id, transactions, skip.has(holding.id)))
+    }
+  }
   return flows
 }
+
+/**
+ * Money in or out for the units of a holding the chart values but no row
+ * explains, so they'd otherwise show up as a gain (or vanish as a loss).
+ *
+ * The chart values a holding (`portfolioDayValue`) from its purchase date up
+ * to the day before it was closed, at `quantityAtDate`: the net units of its
+ * rows (`holdingRows`) dated that day or earlier, or its recorded quantity when
+ * it has no rows yet (or they net below zero). Every unit a row brings in or
+ * takes out is already accounted for: by cash, by the row's own flow, or as a
+ * gain (a receive, a send, a statement adjustment). The rest — what the chart
+ * values less the rows' net units — came from nowhere: a stock added by hand
+ * has all of its units there, an imported holding with its trades none.
+ *
+ * That unexplained quantity is followed day by day (its purchase date, its
+ * close date and each of its rows' days), and each change in it is money in
+ * (or out) at the holding's purchase price — its current price when it isn't
+ * known (0) — so a holding added by hand comes in on its purchase date by
+ * purchase price × quantity, on the day the chart starts valuing it. On its
+ * close date the unexplained units leave at the holding's current price (the
+ * last known before it was sold), as a sale with no row would. A holding the
+ * chart leaves out (`skipped`) values nothing, so its rows' units leave again.
+ */
+export function unexplainedHoldingFlows(
+  holding: Holding,
+  accountId: string,
+  transactions: Transaction[],
+  skipped = false,
+): MoneyFlow[] {
+  const rows = holdingRows(holding, accountId, transactions)
+    .map((t) => ({ t, day: t.date.slice(0, 10) }))
+    .sort((a, b) => a.day.localeCompare(b.day))
+  const days = [...new Set([holding.purchaseDate, ...(holding.closedAt ? [holding.closedAt] : []), ...rows.map((r) => r.day)])].sort()
+
+  const unitPrice = holding.purchasePrice > 0 ? holding.purchasePrice : holding.currentPrice
+  const flows: MoneyFlow[] = []
+  let previous = 0
+  let i = 0
+  let rowUnits = 0
+  const upTo: Transaction[] = []
+  for (const day of days) {
+    for (; i < rows.length && rows[i].day <= day; i++) {
+      upTo.push(rows[i].t)
+      rowUnits += rowQuantityDelta(rows[i].t)
+    }
+    const valued = skipped || day < holding.purchaseDate || (holding.closedAt !== undefined && day >= holding.closedAt)
+      ? 0
+      : quantityFromRows(holding, upTo)
+    const unexplained = valued - rowUnits
+    const change = unexplained - previous
+    previous = unexplained
+    if (Math.abs(change) < QUANTITY_EPSILON) continue
+    const price = day === holding.closedAt ? holding.currentPrice : unitPrice
+    flows.push({ date: day, amountPLN: change * price })
+  }
+  return flows
+}
+
+/** Below this many units a change in quantity is floating-point residue, as in `position.ts`. */
+const QUANTITY_EPSILON = 1e-9
 
 const round2 = (n: number) => Math.round(n * 100) / 100 || 0
 
