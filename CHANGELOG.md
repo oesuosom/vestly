@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A holding added without cash leaving isn't counted as a gain** — in an account with cash,
+  "+X PLN (Y%) since …" only took out deposits and withdrawals, so a bond or stock you added by
+  hand, or the holdings from an eMakler file, showed their whole value as profit on the day they
+  appeared. Now a buy or sale that didn't go through the account's cash (a bond's purchase, eMakler
+  trades, a closed bond's payout) counts as money put in or taken out, and a holding with no
+  transactions behind it counts as money put in on its purchase date, at its purchase price. A
+  holding whose transactions were imported is counted once, by those transactions. Price moves
+  still show as before, and so do deposits, withdrawals, transfers and crypto accounts.
 - **Buying coins in a crypto account isn't counted as a gain** — "+X PLN (Y%) since …" took
   out deposits and withdrawals, but a crypto account has no cash, so money spent on coins was
   never counted as money put in, and every coin bought in the range showed as profit. Now, in an

@@ -17,7 +17,7 @@ import { getHistoryCoverage, missingHistoryMessage } from '@/domain/historyCover
 import { useOpenSettings } from '@/features/settings/openSettings'
 import { AccountInsightPanel, type AiAvailability } from '@/features/accounts/AccountInsightPanel'
 import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed } from '@/components/charts/HistoryNotices'
-import { buildChartData, rangeFlows, emptyChartMessage, rangeChange } from '@/components/charts/chartData'
+import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
 import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
 import { formatPLN, formatPercent, formatDate, slugify, formatQuantity } from '@/utils/formatters'
@@ -255,7 +255,7 @@ export function AccountDetail() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions))),
+      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage)))),
     [chartData, coverage, chartInput],
   )
   // Keep the range picker while another range has a line, so you can switch to it.

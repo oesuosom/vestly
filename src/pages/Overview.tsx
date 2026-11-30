@@ -30,7 +30,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { AccountCard } from '@/features/dashboard/AccountCard'
 import { PortfolioInsightCard } from '@/features/dashboard/PortfolioInsightCard'
 import { PortfolioAreaChart } from '@/components/charts/PortfolioAreaChart'
-import { buildChartData, rangeFlows, rangeChange } from '@/components/charts/chartData'
+import { buildChartData, rangeFlows, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
 import { AccountFormModal } from '@/features/accounts/AccountFormModal'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ProgressiveBlur } from '@/components/ui/ProgressiveBlur'
@@ -120,7 +120,7 @@ export function Overview() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(accounts, transactions))),
+      : rangeChange(chartData, rangeFlows(accounts, transactions, skippedHoldingIds(coverage)))),
     [chartData, coverage, accounts, transactions],
   )
   const delta = change?.delta ?? 0

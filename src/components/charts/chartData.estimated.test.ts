@@ -245,9 +245,10 @@ describe('rangeChange from an estimated start: deposits and withdrawals', () => 
     expect(change.sinceDate).toBe('2025-01-05')
     // Not estimated: on 5 Jan nothing else was held yet.
     expect(change.startEstimated).toBe(false)
-    // Today 1 000 + 2 000 + 1 500 = 4 500, less the 1 000 paid in on 1 Sep: +2 500,
-    // which includes the stock and the coin bought on 10 Jan (no deposit recorded for them).
-    expect(change.delta).toBe(2500)
+    // Today 1 000 + 2 000 + 1 500 = 4 500, less the 1 000 paid in on 1 Sep and
+    // the stock and the coin added by hand on 10 Jan (no rows: money in at their
+    // purchase price, 1 000 each, #87): +500, the coin's rise.
+    expect(change.delta).toBe(500)
 
     const year = chart(accounts, '1Y', fullHistory(), { transactions })
     const yearChange = rangeChange(year, rangeFlows(accounts, transactions))!
