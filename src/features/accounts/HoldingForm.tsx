@@ -103,7 +103,7 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
             />
             {alreadyHeld && (
               <p className="col-span-2 -mt-2 text-xs text-accent">
-                This account already holds this ticker. Its trades will be shared between the two holdings.
+                This account already holds this ticker. Its trades will be split between these holdings.
               </p>
             )}
           </div>
