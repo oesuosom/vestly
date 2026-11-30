@@ -3,6 +3,8 @@ import type { Account, DateRange, HistoricalPricesCache, HoldingPricePoint, Snap
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
 import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
+import { pairTradeFees } from '@/domain/tradeFees'
+import { isAdjustmentRow } from '@/importers/revolutStatementImport'
 import { todayISO } from '@/utils/today'
 
 export type ChartPoint = {
@@ -313,23 +315,54 @@ export type RangeChange = {
 }
 
 /**
- * The calendar day the chart files a transaction under. Matches
- * `computeAccountCashBalance`, which the chart uses for cash on past days:
- * the first 10 characters of `date` (date-only XTB rows are the date itself).
+ * Money that moved into (positive) or out of (negative) what the chart values,
+ * in PLN, on the day of `date` (see `flowDay`).
  */
-const flowDay = (t: Transaction) => t.date.slice(0, 10)
+export type MoneyFlow = { date: string; amountPLN: number }
 
 /**
- * The transactions whose cash the chart's values include: those that move
- * cash (`affectsCash`) in an account with a synthetic cash holding. Accounts
- * without one (crypto accounts) don't count cash at all, so a deposit there
- * doesn't change the value and mustn't be taken out of the change.
+ * The calendar day the chart files a flow under. Matches
+ * `computeAccountCashBalance` and `quantityAtDate`, which the chart uses for
+ * cash and coins on past days: the first 10 characters of `date` (date-only
+ * XTB rows are the date itself).
  */
-export function cashCountedTransactions(accounts: Account[], transactions: Transaction[]): Transaction[] {
-  const withCash = new Set(
-    accounts.filter((a) => a.holdings.some((h) => h.isSynthetic && h.category === 'cash')).map((a) => a.id),
-  )
-  return transactions.filter((t) => withCash.has(t.accountId) && affectsCash(t))
+const flowDay = (t: MoneyFlow) => t.date.slice(0, 10)
+
+const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.category === 'cash')
+
+/**
+ * The money that crossed the edge of what the chart values, per account:
+ *
+ * - An account with a synthetic Cash row: its deposits and withdrawals that
+ *   move cash (`affectsCash`), by their signed `amountPLN`. Its buys and sells
+ *   only move money between its cash and its holdings, so they aren't flows.
+ * - An account without one (crypto accounts): it values its coins only, so
+ *   the money paid for coins is money in and the money a sale brought is money
+ *   out. A buy is what was paid, its fee included; a sale is what it brought,
+ *   less its fee. The fee is its own row (`pairTradeFees`), added to its trade
+ *   on the trade's day, so each fee counts once. Fee rows not paired with a
+ *   trade and deposits or withdrawals there don't change the value, so they
+ *   aren't flows.
+ *
+ * Sends and receives of coins aren't flows either: coins received from outside
+ * count as a gain, coins sent out as a loss. Nor are Revolut statement
+ * adjustments (`isAdjustmentRow`), which only correct the coin amounts.
+ */
+export function rangeFlows(accounts: Account[], transactions: Transaction[]): MoneyFlow[] {
+  const withCash = new Set(accounts.filter(hasCashRow).map((a) => a.id))
+  const tradeFees = pairTradeFees(transactions)
+  const flows: MoneyFlow[] = []
+  for (const t of transactions) {
+    if (withCash.has(t.accountId)) {
+      if ((t.type === 'deposit' || t.type === 'withdrawal') && affectsCash(t)) flows.push(t)
+    } else if ((t.type === 'buy' || t.type === 'sell') && !isAdjustmentRow(t)) {
+      // A buy's amountPLN is negative (money paid), a sale's positive (money
+      // received): money in is the opposite sign. A fee adds to what was paid
+      // and takes from what a sale brought.
+      flows.push({ date: t.date, amountPLN: -t.amountPLN + (tradeFees.get(t.id) ?? 0) })
+    }
+  }
+  return flows
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100 || 0
@@ -340,25 +373,23 @@ const round2 = (n: number) => Math.round(n * 100) / 100 || 0
  * in between, so a deposit or withdrawal isn't a gain or a loss. Null when
  * fewer than two points have a value, i.e. when there's no line to compare along.
  *
- * `transactions` are the ones that apply (all of them on Overview, so a
- * transfer between two of your accounts nets to zero; the account's own on its
- * page). Only `deposit` and `withdrawal` rows are flows, by their signed
- * `amountPLN`; dividends, interest, taxes, fees, buys and sells are part of
- * the performance. Crypto `send` / `receive` aren't flows either: coins
- * received from outside count as a gain, coins sent out as a loss.
+ * `flows` are the money moved in or out of what the values count (see
+ * `rangeFlows`), from the transactions that apply: all of them on Overview, so
+ * a transfer between two of your accounts nets to zero; the account's own on
+ * its page. Dividends, interest, taxes and fees in an account with a Cash row
+ * are part of the performance, and so are sends and receives of coins.
  *
  * Which flows the start point already holds follows how the chart values a day:
- * - Computed days (`computePortfolioAt`) and snapshots hold the cash after
- *   every transaction dated that day or earlier, so a flow on the start day is
+ * - Computed days (`computePortfolioAt`) and snapshots hold the cash and the
+ *   coins after every transaction dated that day or earlier, so a flow on the start day is
  *   already in the start value and isn't counted again.
  * - Today's value is the live total, which holds every transaction.
  * - A day drawn as a straight line between two anchors (`between`) holds the
  *   same share `t` of the flows between those anchors as of their values.
  * The flows held by a point are summed the same way, and the change is
  * (end value − start value) − (flows held at the end − flows held at the start).
- * Pass only transactions the values count (see `cashCountedTransactions`).
  */
-export function rangeChange(points: ChartPoint[], transactions: Transaction[]): RangeChange | null {
+export function rangeChange(points: ChartPoint[], flows: readonly MoneyFlow[]): RangeChange | null {
   const valued = points.filter(
     (p): p is ChartPoint & { totalValue: number } => p.totalValue !== undefined && Number.isFinite(p.totalValue),
   )
@@ -366,7 +397,6 @@ export function rangeChange(points: ChartPoint[], transactions: Transaction[]): 
   const start = valued[0]
   const end = valued[valued.length - 1]
 
-  const flows = transactions.filter((t) => t.type === 'deposit' || t.type === 'withdrawal')
   // Net flows a value on `day` holds: everything up to that day, or every
   // flow on today's (the last point's) live value.
   const heldOn = (day: string) =>

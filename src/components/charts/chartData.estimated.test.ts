@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
-import { buildChartData, cashCountedTransactions, rangeChange, splitEstimated, type ChartPoint } from '@/components/charts/chartData'
+import { buildChartData, rangeFlows, rangeChange, splitEstimated, type ChartPoint } from '@/components/charts/chartData'
 
 // Synthetic data only. "Today" is fixed so the ranges don't depend on the real date.
 const TODAY = '2026-05-15'
@@ -241,7 +241,7 @@ describe('rangeChange from an estimated start: deposits and withdrawals', () => 
     const points = chart(accounts, 'ALL', fullHistory(), { transactions })
     // 5 Jan: the first deposit only.
     expect(points[0]).toEqual({ date: '2025-01-05', totalValue: 1000 })
-    const change = rangeChange(points, cashCountedTransactions(accounts, transactions))!
+    const change = rangeChange(points, rangeFlows(accounts, transactions))!
     expect(change.sinceDate).toBe('2025-01-05')
     // Not estimated: on 5 Jan nothing else was held yet.
     expect(change.startEstimated).toBe(false)
@@ -250,7 +250,7 @@ describe('rangeChange from an estimated start: deposits and withdrawals', () => 
     expect(change.delta).toBe(2500)
 
     const year = chart(accounts, '1Y', fullHistory(), { transactions })
-    const yearChange = rangeChange(year, cashCountedTransactions(accounts, transactions))!
+    const yearChange = rangeChange(year, rangeFlows(accounts, transactions))!
     // From 15 May 2025 (stock 1 000 + cash 1 000 + BTC est. 1 000): +500 after the 1 Sep deposit.
     expect(year[0]).toMatchObject({ date: '2025-05-15', totalValue: 3000, estimated: true })
     expect(yearChange).toMatchObject({ sinceDate: '2025-05-15', startEstimated: true, delta: 500 })

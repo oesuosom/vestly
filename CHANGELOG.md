@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Buying coins in a crypto account isn't counted as a gain** — "+X PLN (Y%) since …" took
+  out deposits and withdrawals, but a crypto account has no cash, so money spent on coins was
+  never counted as money put in, and every coin bought in the range showed as profit. Now, in an
+  account without cash, what you paid for a buy (its fee included) counts as money in and what a
+  sale brought (less its fee) as money out, so the change shows only how prices moved, and the
+  fees. Accounts with cash work as before, and coins sent or received, and the 0 PLN adjustments
+  from a Revolut statement, still count as gains or losses.
 - **No fake jump where crypto prices start** — CoinGecko's price history only goes back a year,
   so on 1Y and ALL the first days of the chart often had no price for a coin you held. Those days
   used to be drawn as your portfolio without that coin, a jump that never happened, and "+X PLN

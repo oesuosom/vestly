@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account, DateRange, Holding, Snapshot, Transaction } from '@/types'
-import { buildChartData, cashCountedTransactions, emptyChartMessage, rangeChange } from '@/components/charts/chartData'
+import { buildChartData, rangeFlows, emptyChartMessage, rangeChange } from '@/components/charts/chartData'
 
 // Synthetic data only. "Today" is fixed so the timeline doesn't depend on the real date.
 const TODAY = '2026-11-25'
@@ -239,10 +239,11 @@ describe('rangeChange: money moved in or out', () => {
   it('only deposits and withdrawals are flows', () => {
     const dividend: Transaction = { ...flow('2026-11-01', 50), type: 'dividend' }
     const fee: Transaction = { ...flow('2026-11-02', -5), type: 'fee' }
+    const txs = [flow('2026-09-01', 1000), dividend, fee]
     expect(rangeChange([
       { date: '2026-10-25', totalValue: 1000 },
       { date: TODAY, totalValue: 1045 },
-    ], [dividend, fee])?.delta).toBe(45)
+    ], rangeFlows([cashAccount(txs)], txs))?.delta).toBe(45)
   })
 
   it('a transfer between two accounts nets to zero across both', () => {
@@ -266,9 +267,9 @@ describe('rangeChange: money moved in or out', () => {
     expect(points[0].between).toMatchObject({ from: '2026-10-01', to: TODAY })
   })
 
-  it('cashCountedTransactions keeps the rows the chart counts as cash', () => {
+  it('rangeFlows keeps the deposits and withdrawals the chart counts as cash', () => {
     const txs = [flow('2026-11-01', 100, 'a1'), flow('2026-11-01', 100, 'crypto'), { ...flow('2026-11-02', 100, 'a1'), source: 'emakler_import' as const }]
     const crypto: Account = { id: 'crypto', name: 'Demo Wallet', type: 'crypto', createdAt: now, lastUpdated: now, holdings: [] }
-    expect(cashCountedTransactions([cashAccount([txs[0]]), crypto], txs)).toEqual([txs[0]])
+    expect(rangeFlows([cashAccount([txs[0]]), crypto], txs)).toEqual([txs[0]])
   })
 })
