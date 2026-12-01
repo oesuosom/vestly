@@ -13,6 +13,8 @@ class MemoryStorage {
   setItem(key: string, value: string): void { this.#data.set(key, String(value)) }
   removeItem(key: string): void { this.#data.delete(key) }
   clear(): void { this.#data.clear() }
+  get length(): number { return this.#data.size }
+  key(index: number): string | null { return [...this.#data.keys()][index] ?? null }
 }
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true })
 

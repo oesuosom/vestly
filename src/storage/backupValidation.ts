@@ -16,7 +16,7 @@
  * back every key it touched if any single write fails.
  */
 import type { AccountType, AssetCategory, CurrencySource, TransactionType } from '@/types'
-import { APP_KEY_PREFIX } from '@/utils/appStorage'
+import { APP_KEY_PREFIX, listAppKeys } from '@/utils/appStorage'
 import { KEYS } from './portfolioStore'
 
 /** Keys a backup may carry, mapped to the localStorage key each restores to. */
@@ -377,27 +377,75 @@ export function validateBackup(file: unknown): ValidationResult {
   return { ok: true, fields: present, backup: parsed }
 }
 
+/** `emptyField`'s answer for a part that stays as it is. */
+const KEEP = Symbol('keep')
+
 /**
- * Write the validated fields, rolling back if any write fails.
+ * What a part missing from the backup is restored as: empty, so no portfolio
+ * data from before the restore survives. `undefined` removes the key — a
+ * backup with no version is stamped and migrated on the next start, like any
+ * unversioned data. Settings are kept: they are preferences and API keys, not
+ * portfolio data, and the recovery screen leaves out settings it can't read
+ * precisely so the current ones survive the restore.
+ */
+function emptyField(field: BackupField): unknown {
+  switch (field) {
+    case 'accounts':
+    case 'transactions':
+    case 'snapshots':
+      return []
+    case 'contributions':
+      return { ike: [], ikze: [], updatedAt: new Date().toISOString() }
+    case 'settings':
+      return KEEP
+    case 'version':
+      return undefined
+  }
+}
+
+/**
+ * Replace everything Vestly stores with the backup, rolling back if any write fails.
+ *
+ * Each part of the store is written: from the backup when it has that part,
+ * otherwise empty (see `emptyField`), so a backup without transactions leaves
+ * none behind. Every other `ft_` key — prices, price history, AI insights,
+ * dividends, news, eMakler order keys — is removed, since it describes the
+ * data being replaced.
  *
  * localStorage has no transactions, so this snapshots the previous value of
  * every key it is about to touch and restores them on failure. Without this a
  * quota error partway through leaves a half-restored store, which is worse
- * than not restoring at all.
+ * than not restoring at all. Removals run first, which also frees space for
+ * the writes.
  */
 export function applyBackup(
   parsed: Record<string, unknown>,
   fields: BackupField[],
   transform?: Partial<Record<BackupField, (value: unknown) => unknown>>,
 ): void {
-  const writes = fields.map((field) => {
-    const raw = transform?.[field] ? transform[field]!(parsed[field]) : parsed[field]
-    return [BACKUP_KEY_MAP[field], JSON.stringify(raw)] as const
-  })
+  const present = new Set(fields)
+  const writes: (readonly [string, string])[] = []
+  const removals: string[] = []
+  for (const field of Object.keys(BACKUP_KEY_MAP) as BackupField[]) {
+    const value = present.has(field) ? parsed[field] : emptyField(field)
+    if (value === KEEP) continue
+    if (value === undefined) {
+      removals.push(BACKUP_KEY_MAP[field])
+      continue
+    }
+    const raw = transform?.[field] ? transform[field]!(value) : value
+    writes.push([BACKUP_KEY_MAP[field], JSON.stringify(raw)])
+  }
 
-  const previous = writes.map(([key]) => [key, localStorage.getItem(key)] as const)
+  const storeKeys = new Set<string>(Object.values(BACKUP_KEY_MAP))
+  for (const key of listAppKeys()) if (!storeKeys.has(key)) removals.push(key)
+
+  const previous = [...removals, ...writes.map(([key]) => key)].map(
+    (key) => [key, localStorage.getItem(key)] as const,
+  )
 
   try {
+    for (const key of removals) localStorage.removeItem(key)
     for (const [key, value] of writes) localStorage.setItem(key, value)
   } catch (err) {
     for (const [key, value] of previous) {

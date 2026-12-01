@@ -13,7 +13,12 @@ export const APP_KEY_PREFIX = 'ft_'
 
 /** Every localStorage key the app owns, snapshotted so callers can mutate safely. */
 export function listAppKeys(): string[] {
-  return Object.keys(localStorage).filter((k) => k.startsWith(APP_KEY_PREFIX))
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (key !== null && key.startsWith(APP_KEY_PREFIX)) keys.push(key)
+  }
+  return keys
 }
 
 /** Remove every key the app owns. Irreversible. */
