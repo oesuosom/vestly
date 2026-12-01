@@ -1,6 +1,5 @@
 import { Badge } from '@/components/ui/Badge'
-import { Dropdown, DropdownItem } from '@/components/ui/Dropdown'
-import { RotateLeft } from '@/generated/icons'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { priceCurrencyFieldState, priceCurrencyOptions, type LearnedCurrency } from './priceCurrencyField'
 
 type PriceCurrencyFieldProps = {
@@ -46,12 +45,13 @@ export function PriceCurrencyField({ exchange, learned, value, onChange }: Price
             <p className="text-xs text-foregroundMuted whitespace-nowrap tracking-[-0.3px]">{state.detail}</p>
           </div>
           {state.resetLabel && (
-            <DropdownItem
-              type="default"
-              icon={<RotateLeft size={16} />}
-              label={state.resetLabel}
+            <button
+              type="button"
               onClick={() => { onChange(''); close() }}
-            />
+              className="flex items-center h-8 w-full px-2 rounded-md text-left cursor-pointer hover:bg-muted"
+            >
+              <span className="flex-1 whitespace-nowrap text-sm text-foreground tracking-[-0.35px]">{state.resetLabel}</span>
+            </button>
           )}
         </>
       )}
