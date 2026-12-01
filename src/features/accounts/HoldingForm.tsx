@@ -6,7 +6,7 @@ import { DateField } from '@/components/ui/DateField'
 import { exchangeOptions } from '@/domain/exchanges'
 import type { AssetCategory } from '@/types'
 import { PriceCurrencyField } from './PriceCurrencyField'
-import type { LearnedCurrency } from './priceCurrencyField'
+import type { LearnedCurrency } from './priceCurrencyFieldState'
 
 export type HoldingFormValues = {
   name: string
