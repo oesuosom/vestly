@@ -1,5 +1,6 @@
 import type { Account, Settings } from '@/types'
 import { saveAccounts } from '@/storage/portfolioStore'
+import { knownPriceCurrency } from '@/domain/priceCurrency'
 import { eodhdProvider } from './eodhd'
 import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
 import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceProvider, PriceResult } from './types'
@@ -159,11 +160,12 @@ export async function fetchAllPrices(
     for (const holding of account.holdings) {
       if (holding.isSynthetic) continue
       if (!holding.ticker || !holding.exchange) continue
+      const currency = knownPriceCurrency(holding)
       tickers.push({
         holdingId: holding.id,
         ticker: holding.ticker,
         exchange: holding.exchange,
-        ...(holding.currency && { currency: holding.currency }),
+        ...(currency && { currency }),
       })
     }
   }

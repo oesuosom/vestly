@@ -1,7 +1,7 @@
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, Holding, HistoricalPricesCache, HoldingPriceHistory, HoldingPricePoint } from '@/types'
 import { toEODHDTicker, toYahooTicker } from './tickerUtils'
-import { currencyFromYahoo, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
+import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
 import { fetchCoinGeckoHistory, getCoinGeckoId } from './coinGecko'
 import { assertProviderOn, isProviderOn, type ProviderSettings } from '@/services/providers'
@@ -112,9 +112,9 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
     }
   }
 
-  // Statement first, then what Yahoo reports, then the market's default.
+  // A hand choice, then the statement, then what Yahoo reports, then the market's default.
   const reportedCurrency = currencyFromYahoo(result.meta?.currency)
-  const currency = holding.currency ?? reportedCurrency ?? holdingPriceCurrency(holding)
+  const currency = knownPriceCurrency(holding) ?? reportedCurrency ?? holdingPriceCurrency(holding)
   const reported = reportedCurrency ? { reportedCurrency } : {}
   if (rawPoints.length === 0) return { prices: [], currency, ...reported }
   return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported }
@@ -221,9 +221,47 @@ function rangeForGap(lastDate: string): string {
  * it was recorded converted with the market's currency as it was then: PLN for
  * Warsaw, EUR for XETRA, USD for everything else.
  */
-function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, holding: Holding): string {
+export function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, holding: Holding): string {
   if (entry?.currency) return entry.currency
   return holding.exchange === 'PL' ? 'PLN' : holding.exchange === 'XETRA' ? 'EUR' : 'USD'
+}
+
+/**
+ * The currency a ticker holding's series should be converted from: the
+ * holding's own (chosen, else learned), else what the price data reported
+ * for the cached series (it counts until it's saved on the holding), else
+ * the market's default.
+ */
+export function expectedSeriesCurrency(holding: Holding, entry: HoldingPriceHistory | undefined): string {
+  return knownPriceCurrency(holding) ?? entry?.reportedCurrency ?? holdingPriceCurrency(holding)
+}
+
+/**
+ * A cached ticker series converted from another currency than the holding's
+ * now (e.g. its price currency was just changed in the holding form), when
+ * that can be put right without a request: GBX ↔ GBP only rescales by 100
+ * (`rescaleFactor`). Undefined when the series is fine or has to be fetched
+ * again.
+ */
+export function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | undefined): HoldingPriceHistory | undefined {
+  if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return undefined
+  const from = cachedSeriesCurrency(entry, holding)
+  const to = expectedSeriesCurrency(holding, entry)
+  if (from === to) return undefined
+  const factor = rescaleFactor(from, to)
+  if (factor === undefined) return undefined
+  return { ...entry, prices: entry.prices.map((p) => ({ ...p, pricePLN: p.pricePLN * factor })), currency: to }
+}
+
+/**
+ * Whether a cached ticker series was converted from another currency than the
+ * holding's now, so the cache has to be built again: rescaled when only the
+ * unit differs (GBX ↔ GBP), fetched again otherwise.
+ */
+export function seriesCurrencyIsStale(holding: Holding, entry: HoldingPriceHistory | undefined): boolean {
+  if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return false
+  if (!holding.ticker || !holding.exchange) return false
+  return cachedSeriesCurrency(entry, holding) !== expectedSeriesCurrency(holding, entry)
 }
 
 /** Which history providers are on — stored with the cache so switching one on refetches. */
@@ -270,6 +308,12 @@ export async function buildHistoricalPricesCache(
       continue
     }
 
+    // A series converted from GBX when the holding is now in GBP (or the other
+    // way round) only needs rescaling: no request, so the chart follows a
+    // currency change at once, even with its provider off.
+    const rescaled = rescaledSeries(holding, reuseMap.get(holding.id))
+    if (rescaled) reuseMap.set(holding.id, rescaled)
+
     const cachedPrices = reuseMap.get(holding.id)?.prices ?? []
     if (!canFetchHistory(holding, settings)) {
       // Its provider is off: no request. Keep what's cached so switching it back
@@ -282,7 +326,7 @@ export async function buildHistoricalPricesCache(
     // The price data's own report counts until it's saved on the holding.
     const cachedEntry = reuseMap.get(holding.id)
     const cachedCurrency = cachedSeriesCurrency(cachedEntry, holding)
-    const expectedCurrency = holding.currency ?? cachedEntry?.reportedCurrency ?? holdingPriceCurrency(holding)
+    const expectedCurrency = expectedSeriesCurrency(holding, cachedEntry)
     if (cachedPrices.length === 0 || (!isCrypto && cachedCurrency !== expectedCurrency)) {
       // New holding, or a previous fetch that failed / was rate-limited — fetch full history.
       fetchTasks.push({ holding, existing: [] })

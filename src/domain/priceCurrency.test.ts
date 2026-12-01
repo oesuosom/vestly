@@ -5,10 +5,14 @@ import {
   currencyFromStatement,
   currencyFromYahoo,
   holdingPriceCurrency,
+  knownPriceCurrency,
+  priceCurrencyOrigin,
   priceToPLN,
+  rescaleFactor,
   rateCurrency,
   unitsPerRateUnit,
   withReportedCurrencies,
+  withLearnedCurrency,
   withReportedCurrency,
 } from './priceCurrency'
 
@@ -98,7 +102,7 @@ describe('currencyFromStatement', () => {
 describe('order: statement, then price data, then the market default', () => {
   it('price data fills a currency only when the holding has none', () => {
     const none = { currency: undefined as string | undefined }
-    expect(withReportedCurrency(none, 'GBX')).toEqual({ currency: 'GBX' })
+    expect(withReportedCurrency(none, 'GBX')).toEqual({ currency: 'GBX', currencySource: 'yahoo' })
     const fromStatement = { currency: 'GBP' }
     expect(withReportedCurrency(fromStatement, 'GBX')).toBe(fromStatement)
     expect(withReportedCurrency(none, undefined)).toBe(none)
@@ -118,5 +122,72 @@ describe('order: statement, then price data, then the market default', () => {
     ])
     expect(next[0].holdings.map((x) => x.currency)).toEqual(['GBX', 'GBP', undefined])
     expect(withReportedCurrencies(next, [{ holdingId: 'a', prices: [], reportedCurrency: 'GBX' }])).toBe(next)
+  })
+})
+
+describe('effective currency: hand choice, then learned, then the market default', () => {
+  it('a hand choice wins over the learned currency and the market', () => {
+    expect(holdingPriceCurrency({ exchange: 'UK', chosenCurrency: 'GBP', currency: 'GBX' })).toBe('GBP')
+    expect(holdingPriceCurrency({ exchange: 'UK', chosenCurrency: 'GBX' })).toBe('GBX')
+  })
+
+  it('the learned currency wins over the market', () => {
+    expect(holdingPriceCurrency({ exchange: 'UK', currency: 'GBX' })).toBe('GBX')
+  })
+
+  it('without either, the market default applies, as before', () => {
+    expect(holdingPriceCurrency({ exchange: 'UK' })).toBe('USD')
+    expect(holdingPriceCurrency({ exchange: 'NL' })).toBe('EUR')
+    expect(knownPriceCurrency({})).toBeUndefined()
+  })
+})
+
+describe('priceCurrencyOrigin', () => {
+  it('names where the currency comes from', () => {
+    expect(priceCurrencyOrigin({ chosenCurrency: 'GBP', currency: 'GBX', currencySource: 'xtb' })).toBe('chosen')
+    expect(priceCurrencyOrigin({ currency: 'GBX', currencySource: 'xtb' })).toBe('xtb')
+    expect(priceCurrencyOrigin({ currency: 'GBX', currencySource: 'emakler' })).toBe('emakler')
+    expect(priceCurrencyOrigin({ currency: 'GBX', currencySource: 'yahoo' })).toBe('yahoo')
+    expect(priceCurrencyOrigin({})).toBe('default')
+  })
+
+  it('a currency saved before sources were recorded was found automatically', () => {
+    expect(priceCurrencyOrigin({ currency: 'GBP' })).toBe('auto')
+    expect(holdingPriceCurrency({ exchange: 'UK', currency: 'GBP' })).toBe('GBP')
+  })
+})
+
+describe('a hand choice survives statements and price data', () => {
+  it('a statement updates the learned currency only', () => {
+    const chosen = { chosenCurrency: 'GBP', currency: 'USD', currencySource: 'yahoo' as const }
+    const next = withLearnedCurrency(chosen, 'GBX', 'xtb')
+    expect(next).toEqual({ chosenCurrency: 'GBP', currency: 'GBX', currencySource: 'xtb' })
+    expect(holdingPriceCurrency({ ...next, exchange: 'UK' })).toBe('GBP')
+    expect(withLearnedCurrency(next, 'GBX', 'xtb')).toBe(next)
+  })
+
+  it('price data fills the learned currency under a hand choice, and the choice still wins', () => {
+    const chosen: Partial<Holding> = { chosenCurrency: 'GBP', exchange: 'UK' }
+    const next = withReportedCurrency(chosen, 'GBX')
+    expect(next).toEqual({ chosenCurrency: 'GBP', exchange: 'UK', currency: 'GBX', currencySource: 'yahoo' })
+    expect(holdingPriceCurrency(next)).toBe('GBP')
+  })
+
+  it('resetting the choice brings the learned currency back', () => {
+    const next = withReportedCurrency<Partial<Holding>>({ chosenCurrency: 'GBP', exchange: 'UK' }, 'GBX')
+    expect(holdingPriceCurrency({ ...next, chosenCurrency: undefined })).toBe('GBX')
+  })
+})
+
+describe('rescaleFactor', () => {
+  it('GBX and GBP differ by 100, with no exchange rate', () => {
+    expect(rescaleFactor('GBX', 'GBP')).toBe(100)
+    expect(rescaleFactor('GBP', 'GBX')).toBe(0.01)
+    expect(rescaleFactor('USD', 'USD')).toBe(1)
+  })
+
+  it('other changes need the price converted again', () => {
+    expect(rescaleFactor('USD', 'GBP')).toBeUndefined()
+    expect(rescaleFactor('GBX', 'EUR')).toBeUndefined()
   })
 })

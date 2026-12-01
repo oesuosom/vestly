@@ -292,6 +292,13 @@ type DropdownProps = {
    * (e.g. import-preview table cells) so the panel is not clipped.
    */
   portal?: boolean
+  /** Shown in the trigger between the value and the chevron (e.g. a small badge). */
+  adornment?: ReactNode
+  /**
+   * A group shown above the options, separated by the menu's divider. Given
+   * `close` so an action in it can close the menu.
+   */
+  header?: (close: () => void) => ReactNode
 }
 
 export function Dropdown({
@@ -306,6 +313,8 @@ export function Dropdown({
   portal = false,
   variant = 'default',
   placeholder,
+  adornment,
+  header,
 }: DropdownProps) {
   const [open, setOpen] = useState(false)
   const [fixedPos, setFixedPos] = useState<{ top: number; left: number; width: number } | null>(null)
@@ -392,6 +401,7 @@ export function Dropdown({
           : { position: 'absolute', top: '100%', marginTop: '4px', left: 0, minWidth: '100%', zIndex: 10 }
       }
     >
+      {header && <DropdownMenuGroup divider>{header(() => setOpen(false))}</DropdownMenuGroup>}
       <DropdownMenuGroup>
         {options.map(opt => {
           const selected = opt.value === value
@@ -441,6 +451,7 @@ export function Dropdown({
         >
           {showPlaceholder ? placeholder : selectedLabel}
         </span>
+        {adornment}
         <ChevronDownSmall
           size={sm || cell ? 16 : 12}
           className={`shrink-0 ${cell ? 'transition-[transform,color] text-accent group-hover:text-foreground' : 'transition-transform'} ${open ? 'rotate-180' : ''}`}

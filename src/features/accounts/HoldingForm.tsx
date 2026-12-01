@@ -5,8 +5,10 @@ import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
 import { exchangeOptions } from '@/domain/exchanges'
 import type { AssetCategory } from '@/types'
+import { PriceCurrencyField } from './PriceCurrencyField'
+import type { LearnedCurrency } from './priceCurrencyField'
 
-type HoldingFormValues = {
+export type HoldingFormValues = {
   name: string
   ticker: string
   exchange: string
@@ -15,6 +17,8 @@ type HoldingFormValues = {
   purchasePrice: number
   currentPrice: number
   purchaseDate: string
+  /** The price currency chosen by hand, or '' to follow what was learned (or the market default). */
+  chosenCurrency: string
 }
 
 type HoldingFormProps = {
@@ -27,6 +31,8 @@ type HoldingFormProps = {
    * hint: the new holding is another lot of that position, sharing its trades.
    */
   heldTickers?: ReadonlySet<string>
+  /** The price currency Vestly learned for the holding (statement, file or price data), if any. */
+  learnedCurrency?: LearnedCurrency
 }
 
 const CATEGORY_OPTIONS = [
@@ -38,11 +44,11 @@ const CATEGORY_OPTIONS = [
 ]
 
 const EXCHANGE_OPTIONS = exchangeOptions({
-  US: 'US (NYSE / NASDAQ)',
-  PL: 'PL (Warsaw / GPW)',
-  UK: 'UK (London / LSE)',
+  US: 'NYSE / NASDAQ (New York)',
+  PL: 'GPW (Warsaw)',
+  UK: 'LSE (London)',
   XETRA: 'XETRA (Frankfurt)',
-  NL: 'NL (Euronext Amsterdam)',
+  NL: 'Euronext (Amsterdam)',
 }, 'None')
 
 /**
@@ -52,7 +58,7 @@ const EXCHANGE_OPTIONS = exchangeOptions({
  * that floats on the modal's gray `background`, with the action row separated by a
  * top border. Intended to be rendered inside the `card` modal chrome.
  */
-export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBacked, heldTickers }: HoldingFormProps) {
+export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBacked, heldTickers, learnedCurrency }: HoldingFormProps) {
   const {
     register,
     control,
@@ -68,10 +74,12 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
       purchasePrice: defaultValues?.purchasePrice ?? undefined,
       currentPrice: defaultValues?.currentPrice ?? undefined,
       purchaseDate: defaultValues?.purchaseDate ?? '',
+      chosenCurrency: defaultValues?.chosenCurrency ?? '',
     },
   })
 
   const ticker = useWatch({ control, name: 'ticker' })
+  const exchange = useWatch({ control, name: 'exchange' })
   const alreadyHeld = !!heldTickers?.has(ticker.trim().toUpperCase())
 
   function handleFormSubmit(data: HoldingFormValues) {
@@ -122,6 +130,21 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
                 />
               )}
             />
+            <Input
+              label="Quantity"
+              type="number"
+              step="any"
+              placeholder="0"
+              error={errors.quantity?.message}
+              {...register('quantity', {
+                required: 'Required',
+                min: { value: 0, message: 'Min 0' },
+                valueAsNumber: true,
+              })}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <Controller
               control={control}
               name="exchange"
@@ -135,21 +158,21 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
                 />
               )}
             />
+            <Controller
+              control={control}
+              name="chosenCurrency"
+              render={({ field }) => (
+                <PriceCurrencyField
+                  exchange={exchange}
+                  learned={learnedCurrency}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <Input
-              label="Quantity"
-              type="number"
-              step="any"
-              placeholder="0"
-              error={errors.quantity?.message}
-              {...register('quantity', {
-                required: 'Required',
-                min: { value: 0, message: 'Min 0' },
-                valueAsNumber: true,
-              })}
-            />
+          <div className="grid grid-cols-2 gap-4">
             <Input
               label="Avg. Cost (PLN)"
               type="number"

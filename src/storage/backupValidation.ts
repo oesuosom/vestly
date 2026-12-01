@@ -15,7 +15,7 @@
  * `validateBackup` addresses 1 and 2; `applyBackup` addresses 3 by rolling
  * back every key it touched if any single write fails.
  */
-import type { AccountType, AssetCategory, TransactionType } from '@/types'
+import type { AccountType, AssetCategory, CurrencySource, TransactionType } from '@/types'
 import { APP_KEY_PREFIX } from '@/utils/appStorage'
 import { KEYS } from './portfolioStore'
 
@@ -144,6 +144,12 @@ const TRANSACTION_TYPES: Record<TransactionType, true> = {
   receive: true,
 }
 
+const CURRENCY_SOURCES: Record<CurrencySource, true> = {
+  xtb: true,
+  emakler: true,
+  yahoo: true,
+}
+
 function oneOf(known: Record<string, true>): (v: unknown) => boolean {
   return (v) => isText(v) && Object.hasOwn(known, v)
 }
@@ -183,6 +189,15 @@ const HOLDING_RULES: FieldRule[] = [
 // A closed holding is also read for its close date (Closed positions, chart).
 const CLOSED_HOLDING_RULES: FieldRule[] = [...HOLDING_RULES, ['closedAt', 'close date', isText]]
 
+// Optional: a holding's price currency, where it was learned, and the one
+// chosen by hand. Older backups lack them; when present they must be usable,
+// since prices are converted from them.
+const OPTIONAL_HOLDING_RULES: FieldRule[] = [
+  ['currency', 'price currency', isText],
+  ['currencySource', 'price currency source', oneOf(CURRENCY_SOURCES), 'unknown'],
+  ['chosenCurrency', 'chosen price currency', isText],
+]
+
 // `id` is not required: snapshots are looked up by date, and older stores
 // carry legacy `yyyy-MM` dates and a `realEstate` allocation key that startup
 // migrates, so only the containers and the total are checked.
@@ -201,11 +216,17 @@ const TRANSACTION_RULES: FieldRule[] = [
   ['amountPLN', 'amount', isAmount],
 ]
 
-/** First rule `record` breaks, phrased to follow its name ("… has no quantity."). */
-function findProblem(record: Record<string, unknown>, rules: FieldRule[]): string | null {
+/**
+ * First rule `record` breaks, phrased to follow its name ("… has no quantity.").
+ * With `optional`, a missing field passes and only a present one is checked.
+ */
+function findProblem(record: Record<string, unknown>, rules: FieldRule[], optional = false): string | null {
   for (const [key, label, check, failure] of rules) {
     const value = record[key]
-    if (value === undefined || value === null) return `has no ${label}`
+    if (value === undefined || value === null) {
+      if (optional) continue
+      return `has no ${label}`
+    }
     if (check(value)) continue
     if (failure === 'unknown') return `has an unknown ${label}${isText(value) ? ` “${value}”` : ''}`
     return `has an invalid ${label}`
@@ -236,7 +257,7 @@ function checkAccounts(accounts: unknown[]): string | null {
     for (const [j, holding] of account.holdings.entries()) {
       if (!isPlainObject(holding)) return `Holding ${j + 1} in “${account.name}” is not a valid holding.`
       const holdingLabel = `Holding ${j + 1}${quoted(holding.name)} in “${account.name}”`
-      const holdingProblem = findProblem(holding, HOLDING_RULES)
+      const holdingProblem = findProblem(holding, HOLDING_RULES) ?? findProblem(holding, OPTIONAL_HOLDING_RULES, true)
       if (holdingProblem) return `${holdingLabel} ${holdingProblem}.`
     }
 
@@ -247,7 +268,7 @@ function checkAccounts(accounts: unknown[]): string | null {
     for (const [j, holding] of account.closedHoldings.entries()) {
       if (!isPlainObject(holding)) return `Closed position ${j + 1} in “${account.name}” is not a valid holding.`
       const holdingLabel = `Closed position ${j + 1}${quoted(holding.name)} in “${account.name}”`
-      const holdingProblem = findProblem(holding, CLOSED_HOLDING_RULES)
+      const holdingProblem = findProblem(holding, CLOSED_HOLDING_RULES) ?? findProblem(holding, OPTIONAL_HOLDING_RULES, true)
       if (holdingProblem) return `${holdingLabel} ${holdingProblem}.`
     }
   }

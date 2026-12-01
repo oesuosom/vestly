@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { AssetCategory, Holding, Transaction, TransactionType } from '@/types'
+import type { Holding, Transaction, TransactionType } from '@/types'
 import {
   getHoldingValue,
   getHoldingPnL,
@@ -13,13 +13,14 @@ import { findHoldingTransactions } from '@/domain/holdingDeletion'
 import { formatDate, formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
-import { fetchAllPrices } from '@/services/market-data/priceFetcher'
+import { fetchAllPrices, invalidatePriceCache } from '@/services/market-data/priceFetcher'
 import { isProviderOn, isProviderSwitchedOn, PROVIDER_NAMES, type ProviderId } from '@/services/providers'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { readCloseDuration } from '@/components/ui/panelTiming'
-import { HoldingForm } from './HoldingForm'
+import { HoldingForm, type HoldingFormValues } from './HoldingForm'
+import { holdingEditFromForm } from './holdingFormSubmit'
 import { DeleteHoldingDialog } from './DeleteHoldingDialog'
 import { ClosePositionDialog } from './ClosePositionDialog'
 import { CashDetails } from './CashDetails'
@@ -330,36 +331,22 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   const reopenBlockedBy    = isClosed && account ? findSharedPositionHolding(holding, account) : undefined
 
   // ── Handlers ─────────────────────────
-  async function handleEdit(data: {
-    name: string
-    ticker: string
-    exchange: string
-    category: AssetCategory
-    quantity: number
-    purchasePrice: number
-    currentPrice: number
-    purchaseDate: string
-  }) {
-    updateHolding(holding!.id, {
-      name: data.name,
-      ticker: data.ticker || undefined,
-      exchange: data.exchange || undefined,
-      category: data.category,
-      quantity: data.quantity,
-      purchasePrice: data.purchasePrice,
-      currentPrice: data.currentPrice,
-      purchaseDate: data.purchaseDate,
-    })
+  async function handleEdit(data: HoldingFormValues) {
+    const edit = holdingEditFromForm(holding!, data)
+    // Prices cached before were converted from the old currency.
+    if (edit.currencyChanged) invalidatePriceCache()
+    updateHolding(holding!.id, edit.patch)
     setEditOpen(false)
 
-    // Auto-refresh price when a ticker+exchange is set and the price is unknown (0)
-    // or the ticker/exchange was just added or changed.
+    // Auto-refresh price when a ticker+exchange is set and the price is unknown (0),
+    // the ticker/exchange was just added or changed, or the price currency changed
+    // in a way a rescale can't follow.
     const prevTicker    = holding!.ticker   ?? ''
     const prevExchange  = holding!.exchange ?? ''
     const tickerChanged = data.ticker !== prevTicker || data.exchange !== prevExchange
     const hasTicker     = !!(data.ticker && data.exchange)
 
-    if (hasTicker && (data.currentPrice === 0 || tickerChanged)) {
+    if (hasTicker && (data.currentPrice === 0 || tickerChanged || edit.needsPriceRefresh)) {
       // Guard: the holding's price provider must be on. When it's off the panel
       // already says so, and nothing is requested.
       const provider = priceProviderFor({ category: data.category, ticker: data.ticker, exchange: data.exchange })
@@ -373,17 +360,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
 
       // Build the updated holding+accounts in memory — React state from updateHolding
       // hasn't flushed yet, so we need to construct the updated snapshot ourselves.
-      const updatedHolding: Holding = {
-        ...holding!,
-        name:          data.name,
-        ticker:        data.ticker || undefined,
-        exchange:      data.exchange || undefined,
-        category:      data.category,
-        quantity:      data.quantity,
-        purchasePrice: data.purchasePrice,
-        currentPrice:  data.currentPrice,
-        purchaseDate:  data.purchaseDate,
-      }
+      const updatedHolding: Holding = { ...holding!, ...edit.patch }
       const patchedAccounts = accounts.map((account) => ({
         ...account,
         holdings: account.holdings.map((h) =>
@@ -783,7 +760,9 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
             purchasePrice: holding.purchasePrice,
             currentPrice:  holding.currentPrice,
             purchaseDate:  holding.purchaseDate,
+            chosenCurrency: holding.chosenCurrency ?? '',
           }}
+          learnedCurrency={holding.currency ? { currency: holding.currency, source: holding.currencySource } : undefined}
           transactionBacked={buyLots.length > 0}
           onSubmit={handleEdit}
           onCancel={() => setEditOpen(false)}

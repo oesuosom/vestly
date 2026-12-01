@@ -303,7 +303,7 @@ export function EMaklerImportFlow({
           existingId: row.existingHolding.id,
           quantity: h.quantity,
           currentPrice: h.currentPrice,
-          ...(h.currency && { currency: h.currency }),
+          ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
         })
       } else {
         const ticker = tickerInputs[i]?.trim().toUpperCase() || undefined
@@ -313,7 +313,7 @@ export function EMaklerImportFlow({
             name: h.name,
             ticker,
             exchange: h.exchange,
-            ...(h.currency && { currency: h.currency }),
+            ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
             category,
             quantity: h.quantity,
             purchasePrice: purchasePricePLN,

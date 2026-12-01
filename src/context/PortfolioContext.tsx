@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { v4 as uuidv4 } from 'uuid'
-import type { Account, Holding, ImportUndoData, Snapshot, Transaction } from '@/types'
+import type { Account, CurrencySource, Holding, ImportUndoData, Snapshot, Transaction } from '@/types'
 import { upsertTodaySnapshot } from '@/domain/snapshots'
 import {
   KEYS,
@@ -46,8 +46,13 @@ export type ImportAction =
       quantity: number
       currentPrice: number
       purchasePrice?: number
-      /** The file's price currency; replaces what price data reported, as a statement does. */
+      /**
+       * The file's price currency; replaces what price data reported, as a
+       * statement does. A currency chosen by hand stays, and wins.
+       */
       currency?: string
+      /** Where `currency` comes from. */
+      currencySource?: CurrencySource
     }
   | { type: 'add'; holding: Omit<Holding, 'id' | 'accountId' | 'createdAt' | 'updatedAt'> }
 
@@ -661,7 +666,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
                     quantity: action.quantity,
                     currentPrice: action.currentPrice,
                     ...(action.purchasePrice !== undefined && { purchasePrice: action.purchasePrice }),
-                    ...(action.currency && { currency: action.currency }),
+                    ...(action.currency && { currency: action.currency, currencySource: action.currencySource }),
                     updatedAt: now,
                   }
                 : h

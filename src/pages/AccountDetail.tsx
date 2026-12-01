@@ -21,7 +21,7 @@ import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHold
 import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
 import { formatPLN, formatPercent, formatDate, slugify, formatQuantity } from '@/utils/formatters'
-import { fetchAllPrices } from '@/services/market-data/priceFetcher'
+import { fetchAllPrices, invalidatePriceCache } from '@/services/market-data/priceFetcher'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -35,7 +35,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { DropdownMenu, DropdownMenuGroup, DropdownItem, DropdownPopover } from '@/components/ui/Dropdown'
 import { PortfolioAreaChart } from '@/components/charts/PortfolioAreaChart'
 import { AccountFormModal } from '@/features/accounts/AccountFormModal'
-import { HoldingForm } from '@/features/accounts/HoldingForm'
+import { HoldingForm, type HoldingFormValues } from '@/features/accounts/HoldingForm'
+import { holdingFieldsFromForm, holdingEditFromForm } from '@/features/accounts/holdingFormSubmit'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
 import { DeleteHoldingDialog } from '@/features/accounts/DeleteHoldingDialog'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
@@ -440,14 +441,14 @@ export function AccountDetail() {
   // ── Handlers ───────────────────────────
   const refreshingRef = useRef(false)
 
-  async function handleRefreshPrices() {
-    if (!account || refreshingRef.current) return
+  async function handleRefreshPrices(target = account) {
+    if (!target || refreshingRef.current) return
     refreshingRef.current = true
     setIsRefreshing(true)
     try {
       // skipPersist: fetchAllPrices would write this single-account array over
       // ft_accounts; replaceAccounts below persists the full merged list instead.
-      const result = await fetchAllPrices([account], settings, { forceRefresh: true, skipPersist: true })
+      const result = await fetchAllPrices([target], settings, { forceRefresh: true, skipPersist: true })
       if (result.updatedAccounts) {
         // Merge the refreshed account back into the full accounts list
         const updatedAccount = result.updatedAccounts[0]
@@ -471,40 +472,27 @@ export function AccountDetail() {
     setEditAccountOpen(false)
   }
 
-  function handleAddHolding(data: {
-    name: string; ticker: string; exchange: string; category: AssetCategory
-    quantity: number; purchasePrice: number; currentPrice: number; purchaseDate: string
-  }) {
+  function handleAddHolding(data: HoldingFormValues) {
     if (!account) return
-    addHolding(account.id, {
-      name: data.name,
-      ticker: data.ticker || undefined,
-      exchange: data.exchange || undefined,
-      category: data.category,
-      quantity: data.quantity,
-      purchasePrice: data.purchasePrice,
-      currentPrice: data.currentPrice,
-      purchaseDate: data.purchaseDate,
-    })
+    const { chosenCurrency, ...fields } = holdingFieldsFromForm(data)
+    addHolding(account.id, { ...fields, ...(chosenCurrency && { chosenCurrency }) })
     setAddHoldingOpen(false)
   }
 
-  function handleEditHolding(data: {
-    name: string; ticker: string; exchange: string; category: AssetCategory
-    quantity: number; purchasePrice: number; currentPrice: number; purchaseDate: string
-  }) {
-    if (!editingHolding) return
-    updateHolding(editingHolding.id, {
-      name: data.name,
-      ticker: data.ticker || undefined,
-      exchange: data.exchange || undefined,
-      category: data.category,
-      quantity: data.quantity,
-      purchasePrice: data.purchasePrice,
-      currentPrice: data.currentPrice,
-      purchaseDate: data.purchaseDate,
-    })
+  function handleEditHolding(data: HoldingFormValues) {
+    if (!editingHolding || !account) return
+    const edit = holdingEditFromForm(editingHolding, data)
+    // Prices cached before were converted from the old currency.
+    if (edit.currencyChanged) invalidatePriceCache()
+    updateHolding(editingHolding.id, edit.patch)
     setEditingHolding(null)
+    // A currency change a rescale can't follow (e.g. USD → GBP): fetch the price again.
+    if (edit.needsPriceRefresh) {
+      void handleRefreshPrices({
+        ...account,
+        holdings: account.holdings.map((h) => (h.id === editingHolding.id ? { ...h, ...edit.patch } : h)),
+      })
+    }
   }
 
   function handleDeleteAccount() {
@@ -616,7 +604,7 @@ export function AccountDetail() {
             </div>
             <button
               className={`flex items-center justify-center size-9 rounded-full text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0 ${isRefreshing ? '[&_svg]:animate-spin' : ''}`}
-              onClick={handleRefreshPrices}
+              onClick={() => void handleRefreshPrices()}
               disabled={isRefreshing}
               aria-label="Refresh prices"
               title="Refresh prices"
@@ -767,7 +755,7 @@ export function AccountDetail() {
         iconId={account.iconId}
       />
 
-      <Modal isOpen={addHoldingOpen} onClose={() => setAddHoldingOpen(false)} title="Add Holding" variant="card">
+      <Modal isOpen={addHoldingOpen} onClose={() => setAddHoldingOpen(false)} title="Add Holding" size="md" variant="card">
         <HoldingForm
           onSubmit={handleAddHolding}
           onCancel={() => setAddHoldingOpen(false)}
@@ -776,7 +764,7 @@ export function AccountDetail() {
       </Modal>
 
       {editingHolding && (
-        <Modal isOpen onClose={() => setEditingHolding(null)} title="Edit Holding" variant="card">
+        <Modal isOpen onClose={() => setEditingHolding(null)} title="Edit Holding" size="md" variant="card">
           <HoldingForm
             onSubmit={handleEditHolding}
             onCancel={() => setEditingHolding(null)}
@@ -789,7 +777,9 @@ export function AccountDetail() {
               purchasePrice: editingHolding.purchasePrice,
               currentPrice: editingHolding.currentPrice,
               purchaseDate: editingHolding.purchaseDate,
+              chosenCurrency: editingHolding.chosenCurrency ?? '',
             }}
+            learnedCurrency={editingHolding.currency ? { currency: editingHolding.currency, source: editingHolding.currencySource } : undefined}
           />
         </Modal>
       )}

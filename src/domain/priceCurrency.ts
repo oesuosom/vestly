@@ -1,4 +1,4 @@
-import type { Account, HoldingPriceHistory, Holding } from '@/types'
+import type { Account, CurrencySource, HoldingPriceHistory, Holding } from '@/types'
 import { currencyForExchange } from '@/services/market-data/tickerUtils'
 import { currencyForRate } from './holdingsCheck'
 
@@ -7,22 +7,79 @@ import { currencyForRate } from './holdingsCheck'
  *
  * A market alone can't tell the currency: London lists in USD, GBP and pence,
  * and an XTB ".UK" ETF can be priced in USD. So each holding can carry its own
- * `currency` (an ISO code, or `GBX` for pence), filled from, in this order:
+ * currency (an ISO code, or `GBX` for pence). The one that applies is, in order:
  *
- *   1. the broker's statement (XTB's Open Positions: Value ÷ (Volume × Current price)),
- *   2. the price data itself (Yahoo's chart response reports it),
+ *   1. the currency the person chose in the holding form (`chosenCurrency`),
+ *   2. the currency Vestly learned (`currency`, with `currencySource`), from
+ *      the broker's statement or file (XTB's Open Positions: Value ÷ (Volume ×
+ *      Current price); eMakler's "Waluta" column), else from the price data
+ *      itself (Yahoo's chart response reports it),
  *   3. otherwise the market's default (`currencyForExchange`), as before.
  *
- * The first two write `Holding.currency`; a statement overwrites what price
- * data found, never the other way round (see {@link withReportedCurrency}).
+ * Statements and price data write only the learned currency, never the hand
+ * choice, so a choice stays until the person resets it and the form can
+ * offer the learned one back. A statement overwrites what price data found,
+ * never the other way round (see {@link withReportedCurrency}).
  */
 
 /** Pence sterling: prices quoted in pence are converted at the GBP rate ÷ 100. */
 export const PENCE = 'GBX'
 
-/** The currency to convert a holding's price from. */
-export function holdingPriceCurrency(holding: Pick<Holding, 'currency' | 'exchange'>): string {
-  return holding.currency ?? currencyForExchange(holding.exchange ?? 'US')
+type CurrencyFields = Pick<Holding, 'currency' | 'chosenCurrency'>
+
+/** The currency known for a holding, chosen or learned; undefined when the market default applies. */
+export function knownPriceCurrency(holding: CurrencyFields): string | undefined {
+  return holding.chosenCurrency ?? holding.currency
+}
+
+/** The currency a market quotes in by default: PLN for Warsaw, EUR for XETRA and Amsterdam, else USD. */
+export function marketDefaultCurrency(exchange: string | undefined): string {
+  return currencyForExchange(exchange || 'US')
+}
+
+/** The currency to convert a holding's price from: chosen, else learned, else the market's default. */
+export function holdingPriceCurrency(holding: CurrencyFields & Pick<Holding, 'exchange'>): string {
+  return knownPriceCurrency(holding) ?? marketDefaultCurrency(holding.exchange)
+}
+
+/**
+ * Where a holding's price currency comes from: chosen by hand, learned from a
+ * source, found automatically before sources were recorded ('auto'), or the
+ * market's default.
+ */
+export type PriceCurrencyOrigin = 'chosen' | CurrencySource | 'auto' | 'default'
+
+export function priceCurrencyOrigin(holding: CurrencyFields & Pick<Holding, 'currencySource'>): PriceCurrencyOrigin {
+  if (holding.chosenCurrency) return 'chosen'
+  if (holding.currency) return holding.currencySource ?? 'auto'
+  return 'default'
+}
+
+/**
+ * A holding with a currency learned from `source`. Only the learned currency
+ * changes: a hand choice stays, and wins. Returns the same object when
+ * nothing changes.
+ */
+export function withLearnedCurrency<H extends Pick<Holding, 'currency' | 'currencySource'>>(
+  holding: H,
+  currency: string,
+  source: CurrencySource,
+): H {
+  if (holding.currency === currency && holding.currencySource === source) return holding
+  return { ...holding, currency, currencySource: source }
+}
+
+/**
+ * What a PLN price converted from `from` becomes when it was in `to` all
+ * along, when that needs no exchange rate: both convert at the same rate
+ * (GBX and GBP at the GBP rate), so 1 000 GBX at 50 PLN is 1 000 GBP at
+ * 5 000 PLN. Undefined when the rates differ: the price has to be converted
+ * again from the source.
+ */
+export function rescaleFactor(from: string, to: string): number | undefined {
+  if (from === to) return 1
+  if (rateCurrency(from) !== rateCurrency(to)) return undefined
+  return unitsPerRateUnit(from) / unitsPerRateUnit(to)
 }
 
 /** The currency whose PLN rate converts a price in `currency`: GBX → GBP. */
@@ -79,14 +136,15 @@ export function currencyFromStatement(rateToPLN: number | undefined, table: Read
 }
 
 /**
- * A holding with the currency its price data reported, when it has none yet.
- * A currency already set (from a statement, or earlier price data) stays: the
- * statement comes first, and price data never overrides it. Returns the same
- * object when nothing changes.
+ * A holding with the currency its price data reported, when it has no learned
+ * one yet. A currency already learned (from a statement, or earlier price
+ * data) stays: the statement comes first, and price data never overrides it.
+ * A hand choice doesn't stop it: the learned currency is kept for when the
+ * choice is reset. Returns the same object when nothing changes.
  */
-export function withReportedCurrency<H extends Pick<Holding, 'currency'>>(holding: H, reported: string | undefined): H {
+export function withReportedCurrency<H extends Pick<Holding, 'currency' | 'currencySource'>>(holding: H, reported: string | undefined): H {
   if (!reported || holding.currency) return holding
-  return { ...holding, currency: reported }
+  return withLearnedCurrency(holding, reported, 'yahoo')
 }
 
 /**

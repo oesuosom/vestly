@@ -232,7 +232,7 @@ export async function applyHoldingsCheck({
           name: s.name,
           ticker: s.ticker,
           exchange: s.exchange,
-          ...(s.currency && { currency: s.currency }),
+          ...(s.currency && { currency: s.currency, currencySource: 'xtb' as const }),
           category: s.category ?? 'stock',
           quantity: round8(position.quantity),
           purchasePrice: position.averageCostPLN,
