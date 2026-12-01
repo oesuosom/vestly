@@ -161,6 +161,7 @@ export function AccountDetail() {
     snapshots,
     transactions,
     replaceAccounts,
+    applyPrices,
     updateAccount,
     deleteAccount,
     addHolding,
@@ -446,16 +447,8 @@ export function AccountDetail() {
     refreshingRef.current = true
     setIsRefreshing(true)
     try {
-      // skipPersist: fetchAllPrices would write this single-account array over
-      // ft_accounts; replaceAccounts below persists the full merged list instead.
-      const result = await fetchAllPrices([target], settings, { forceRefresh: true, skipPersist: true })
-      if (result.updatedAccounts) {
-        // Merge the refreshed account back into the full accounts list
-        const updatedAccount = result.updatedAccounts[0]
-        if (updatedAccount) {
-          replaceAccounts(accounts.map((a) => a.id === updatedAccount.id ? updatedAccount : a))
-        }
-      }
+      const result = await fetchAllPrices([target], settings, { forceRefresh: true })
+      if (result.updates) applyPrices(result.updates)
     } finally {
       refreshingRef.current = false
       setIsRefreshing(false)

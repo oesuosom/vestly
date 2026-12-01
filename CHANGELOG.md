@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accounts, and cached prices, price history, AI insights, dividends and news from before stayed.
   Now anything the backup lacks is restored as empty and every cache is cleared, so you see only
   what the backup holds. Settings the file doesn't include are kept, as before.
+- **A price refresh no longer undoes changes made while it runs** — a refresh (on opening
+  Overview, Update in Market Data, or a holding's or account's refresh) used to save the accounts
+  as they were when it started, so a holding added, edited or deleted, or an account edited, while
+  prices were loading was lost. Now only the new prices are written, onto the accounts as they are
+  when the prices arrive. A holding whose ticker, exchange, price currency or price you changed in
+  the meantime keeps what you set.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so

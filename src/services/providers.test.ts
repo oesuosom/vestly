@@ -115,7 +115,7 @@ describe('Anthropic', () => {
 
 describe('EODHD', () => {
   it('gets no price, rate or dividend request while off, even with a key saved', async () => {
-    await fetchAllPrices([account([usStock])], allOff, { forceRefresh: true, skipPersist: true })
+    await fetchAllPrices([account([usStock])], allOff, { forceRefresh: true })
     expect(await fetchUpcomingDividends([usStock], allOff)).toEqual([])
     await expect(eodhdProvider.fetchPrices([{ holdingId: 'h-us', ticker: 'EXMP', exchange: 'US' }], allOff))
       .rejects.toThrow(ProviderOffError)
@@ -130,7 +130,7 @@ describe('EODHD', () => {
 
   it('is asked for prices and dividends once switched on', async () => {
     const on = only({ priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true } })
-    await fetchAllPrices([account([plStock])], on, { forceRefresh: true, skipPersist: true })
+    await fetchAllPrices([account([plStock])], on, { forceRefresh: true })
     await fetchUpcomingDividends([plStock], on)
     expect(called('/api/eodhd/real-time/PRZK')).toHaveLength(1)
     expect(called('/api/eodhd/div/PRZK')).toHaveLength(1)
@@ -194,7 +194,7 @@ describe('NBP', () => {
 
 describe('CoinGecko', () => {
   it('gets no price or history request while off, even with a key saved', async () => {
-    await fetchAllPrices([account([coin])], allOff, { forceRefresh: true, skipPersist: true })
+    await fetchAllPrices([account([coin])], allOff, { forceRefresh: true })
     await buildHistoricalPricesCache([account([coin])], allOff, null)
     await expect(fetchCoinGeckoSpotPrices(['BTC'], allOff)).rejects.toThrow(ProviderOffError)
     await expect(fetchCoinGeckoHistory('BTC', allOff)).rejects.toThrow(ProviderOffError)
@@ -202,14 +202,14 @@ describe('CoinGecko', () => {
   })
 
   it('is asked once switched on, key or not', async () => {
-    await fetchAllPrices([account([coin])], only({ coinGeckoEnabled: true, coinGeckoApiKey: '' }), { forceRefresh: true, skipPersist: true })
+    await fetchAllPrices([account([coin])], only({ coinGeckoEnabled: true, coinGeckoApiKey: '' }), { forceRefresh: true })
     expect(called('/api/coingecko/api/v3/simple/price')).toHaveLength(1)
   })
 })
 
 describe('fetchAllPrices', () => {
   it('says which switches to turn on when every price provider is off', async () => {
-    const result = await fetchAllPrices([account([usStock, coin])], allOff, { forceRefresh: true, skipPersist: true })
+    const result = await fetchAllPrices([account([usStock, coin])], allOff, { forceRefresh: true })
     expect(result.warnings).toContain('EODHD and CoinGecko are off, so no prices were updated. Switch them on in Settings › Market Data.')
   })
 })
