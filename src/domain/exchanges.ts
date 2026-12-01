@@ -10,6 +10,20 @@ export const EXCHANGE_CODES = ['US', 'PL', 'UK', 'XETRA', 'NL'] as const
 
 export type ExchangeCode = typeof EXCHANGE_CODES[number]
 
+/** The city each exchange is in, for labels such as "Default for London". */
+export const EXCHANGE_CITIES: Record<ExchangeCode, string> = {
+  US: 'New York',
+  PL: 'Warsaw',
+  UK: 'London',
+  XETRA: 'Frankfurt',
+  NL: 'Amsterdam',
+}
+
+/** The city of an exchange code, or undefined for none, 'Other' or a code we don't know. */
+export function exchangeCity(exchange: string | undefined): string | undefined {
+  return exchange && Object.hasOwn(EXCHANGE_CITIES, exchange) ? EXCHANGE_CITIES[exchange as ExchangeCode] : undefined
+}
+
 /**
  * XTB's market suffix ("ACME.DE" → "DE") → our exchange code. XTB writes
  * "DE" for XETRA and "NL" for Euronext Amsterdam; the rest are ours already.

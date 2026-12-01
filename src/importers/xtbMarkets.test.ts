@@ -105,8 +105,22 @@ describe('saving the statement’s currency on holdings', () => {
 
   it('returns the same accounts when nothing changes', async () => {
     const statement = await withStatementCurrencies((await parseMixed()).openPositions!, fakeRates())
-    const before = accounts([holding('GBPS', 'UK', { currency: 'GBP' })])
+    const before = accounts([holding('GBPS', 'UK', { currency: 'GBP', currencySource: 'xtb' })])
     expect(applyStatementCurrencies(before, 'xtb', statement)).toBe(before)
+  })
+
+  it('records the statement as the source of a currency found before sources were kept', async () => {
+    const statement = await withStatementCurrencies((await parseMixed()).openPositions!, fakeRates())
+    const before = accounts([holding('GBPS', 'UK', { currency: 'GBP' })])
+    const after = applyStatementCurrencies(before, 'xtb', statement)
+    expect(after[0].holdings[0]).toMatchObject({ currency: 'GBP', currencySource: 'xtb' })
+  })
+
+  it('never changes a currency chosen by hand, only the learned one kept for Reset', async () => {
+    const statement = await withStatementCurrencies((await parseMixed()).openPositions!, fakeRates())
+    const before = accounts([holding('PNCE', 'UK', { chosenCurrency: 'GBP', currency: 'USD', currencySource: 'yahoo' })])
+    const after = applyStatementCurrencies(before, 'xtb', statement)
+    expect(after[0].holdings[0]).toMatchObject({ chosenCurrency: 'GBP', currency: 'GBX', currencySource: 'xtb' })
   })
 })
 

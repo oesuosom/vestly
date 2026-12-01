@@ -15,6 +15,11 @@ type BadgeVariant =
 
 type BadgeProps = {
   variant?: BadgeVariant
+  /**
+   * 'md' (default) — 24px tall.
+   * 'sm' — 20px tall, to sit inside a form field without making it taller.
+   */
+  size?: 'md' | 'sm'
   children: ReactNode
   showDot?: boolean
   dotColor?: BadgeVariant
@@ -48,10 +53,11 @@ const dotColorClasses: Record<BadgeVariant, string> = {
   ghost:    'bg-foreground',
 }
 
-export function Badge({ variant = 'neutral', children, showDot = false, dotColor }: BadgeProps) {
+export function Badge({ variant = 'neutral', size = 'md', children, showDot = false, dotColor }: BadgeProps) {
+  const sizeClasses = size === 'sm' ? 'px-1.5 py-1' : 'px-2 py-1.5'
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full text-xs leading-none font-medium ${variantClasses[variant]}`}
+      className={`inline-flex items-center gap-1.5 ${sizeClasses} rounded-full text-xs leading-none font-medium ${variantClasses[variant]}`}
     >
       {showDot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor ? dotColorClasses[dotColor] : 'bg-current'}`} />}
       {children}

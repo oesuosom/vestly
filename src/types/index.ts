@@ -52,6 +52,9 @@ export type AssetCategory =
 
 export type BondSubType = 'government' | 'corporate'
 
+/** Where a holding's price currency was learned: an XTB statement, an eMakler file, or Yahoo's price data. */
+export type CurrencySource = 'xtb' | 'emakler' | 'yahoo'
+
 export type Holding = {
   id: string
   accountId: string
@@ -59,11 +62,23 @@ export type Holding = {
   ticker?: string
   exchange?: string        // e.g. 'US', 'PL', 'XETRA', 'NL' — used for price fetching
   /**
-   * The currency the price is quoted in: an ISO code, or 'GBX' for pence.
-   * From the broker's statement or the price data; absent when unknown, and
-   * the market's default applies (see domain/priceCurrency.ts).
+   * The currency the price is quoted in as Vestly learned it: an ISO code, or
+   * 'GBX' for pence. From the broker's statement or the price data; absent
+   * when unknown. A hand choice (`chosenCurrency`) wins over it, and the
+   * market's default applies when both are absent (see domain/priceCurrency.ts).
    */
   currency?: string
+  /**
+   * Where `currency` was learned. Absent on holdings saved before it was
+   * recorded: the currency was then found automatically, source unknown.
+   */
+  currencySource?: CurrencySource
+  /**
+   * The price currency the person chose in the holding form. Wins over
+   * `currency`; imports and price data never change it. Absent until chosen,
+   * and cleared by the form's reset.
+   */
+  chosenCurrency?: string
   category: AssetCategory
   bondSubType?: BondSubType // only relevant when category === 'bond'
   quantity: number

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache } from '@/types'
-import { buildHistoricalPricesCache, historyProviderSignature } from '@/services/market-data/yahooHistorical'
+import { buildHistoricalPricesCache, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
 import { invalidatePriceCache } from '@/services/market-data/priceFetcher'
-import { withReportedCurrencies } from '@/domain/priceCurrency'
+import { holdingPriceCurrency, withReportedCurrencies } from '@/domain/priceCurrency'
 import type { ProviderSettings } from '@/services/providers'
 import {
   HISTORICAL_PRICES_STORAGE_KEY,
@@ -53,12 +53,24 @@ function cacheDataIsBehind(cache: HistoricalPricesCache | null, accounts: Accoun
 }
 
 /**
+ * True when a holding's cached series was converted from another currency
+ * than the holding's now — its price currency was changed in the holding form,
+ * or learned since. The build rescales it (GBX ↔ GBP) or fetches it again.
+ */
+function cacheCurrencyIsStale(cache: HistoricalPricesCache | null, accounts: Account[]): boolean {
+  if (!cache) return false
+  const byId = new Map(cache.histories.map((h) => [h.holdingId, h]))
+  return accounts.some((a) => a.holdings.some((h) => seriesCurrencyIsStale(h, byId.get(h.id))))
+}
+
+/**
  * Manages historical price data lifecycle:
  * - Loads from localStorage cache on mount
- * - Fetches fresh data when cache is stale or holdings are added/removed
+ * - Fetches fresh data when cache is stale, holdings are added/removed, or a
+ *   holding's price currency changes
  * - Saves to localStorage on successful fetch
  *
- * NOTE: Only reruns when holding *IDs* change, not on currentPrice updates.
+ * NOTE: Only reruns when holding *IDs* or price currencies change, not on currentPrice updates.
  * This prevents a cascade of Yahoo requests every time "Refresh All Prices" fires.
  */
 export function useHistoricalPrices(
@@ -108,20 +120,30 @@ export function useHistoricalPrices(
   // Guard: prevent concurrent fetches (e.g. rapid accounts updates mid-fetch)
   const isFetchingRef = useRef(false)
 
-  // Stable string that only changes when holdings are added/removed — NOT on price updates
-  const holdingIds = useMemo(
-    () => accounts.flatMap((a) => a.holdings.map((h) => h.id)).sort().join(','),
+  // Stable string that only changes when holdings are added/removed or a ticker
+  // holding's price currency changes — NOT on price updates. A currency changed
+  // in the holding form then reaches the chart without a reload.
+  const holdingsKey = useMemo(
+    () => accounts
+      .flatMap((a) => a.holdings.map((h) => (h.ticker && h.exchange ? `${h.id}:${holdingPriceCurrency(h)}` : h.id)))
+      .sort()
+      .join(','),
     [accounts],
   )
+  // The key as it is now, so a build that finishes can tell it changed meanwhile.
+  const holdingsKeyRef = useRef(holdingsKey)
+  useEffect(() => {
+    holdingsKeyRef.current = holdingsKey
+  })
 
   useEffect(() => {
-    if (!holdingIds) return
+    if (!holdingsKey) return
     if (isFetchingRef.current) return // already in-flight, skip
 
     const cache = loadHistoricalPricesCache()
 
     // Check if every current holding is covered by the existing cache
-    const allIds = holdingIds.split(',').filter(Boolean)
+    const allIds = accounts.flatMap((a) => a.holdings.map((h) => h.id))
     const cachedIds = new Set(cache?.histories.map((h) => h.holdingId) ?? [])
     const cacheCoversAll = allIds.every((id) => cachedIds.has(id))
 
@@ -143,7 +165,10 @@ export function useHistoricalPrices(
     // Try again was pressed: refetch the series that came back empty.
     const retryRequested = retryToken !== handledRetryRef.current
 
-    const shouldRebuild = cacheIsStale || !cacheCoversAll || cacheIsFromPreviousDay || cacheIsBehind || providerSwitchedOn || retryRequested
+    // A holding's price currency changed since its series was converted.
+    const currencyChanged = cacheCurrencyIsStale(cache, accounts)
+
+    const shouldRebuild = cacheIsStale || !cacheCoversAll || cacheIsFromPreviousDay || cacheIsBehind || providerSwitchedOn || retryRequested || currencyChanged
 
     // No rebuild: state already matches the cache — it's initialised from it,
     // and every later write is picked up by the listeners below.
@@ -158,6 +183,7 @@ export function useHistoricalPrices(
     // A fully stale cache is discarded so all holdings get a fresh fetch.
     const cacheToReuse = cacheIsStale ? null : cache
     const builtWith = historyProviderSignature(settingsRef.current)
+    const builtFor = holdingsKey
     buildHistoricalPricesCache(accounts, settingsRef.current, cacheToReuse)
       .then((newCache) => {
         saveHistoricalPricesCache(newCache)
@@ -177,12 +203,17 @@ export function useHistoricalPrices(
       .finally(() => {
         isFetchingRef.current = false
         if (handledRetryRef.current === retryTokenRef.current) setIsRetrying(false)
-        // Providers changed, or Try again was pressed, while this build ran: run once more.
-        if (historyProviderSignature(settingsRef.current) !== builtWith || handledRetryRef.current !== retryTokenRef.current) {
+        // Providers or holdings (a price currency, say) changed, or Try again
+        // was pressed, while this build ran: run once more.
+        if (
+          historyProviderSignature(settingsRef.current) !== builtWith ||
+          holdingsKeyRef.current !== builtFor ||
+          handledRetryRef.current !== retryTokenRef.current
+        ) {
           setRerun((n) => n + 1)
         }
       })
-  }, [holdingIds, providers, keys, rerun, retryToken]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [holdingsKey, providers, keys, rerun, retryToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pick up cache writes made elsewhere in the tree (e.g. the "Rebuild" button in the
   // settings overlay, which stays mounted alongside this hook) without a page reload,

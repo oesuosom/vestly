@@ -478,3 +478,41 @@ describe('applyBackup — atomicity', () => {
     expect(localStorage.getItem(BACKUP_KEY_MAP.accounts)).toBeNull()
   })
 })
+
+describe('validateBackup — a holding’s price currency (#69)', () => {
+  const withHolding = (h: unknown) => ({ accounts: [{ ...account, name: 'Broker', holdings: [h] }] })
+  const learnedAndChosen = { ...holding, currency: 'GBX', currencySource: 'xtb', chosenCurrency: 'GBP' }
+
+  it('accepts a backup from before the fields existed', () => {
+    expect(validateBackup(withHolding(holding)).ok).toBe(true)
+    // A currency saved before its source was recorded.
+    expect(validateBackup(withHolding({ ...holding, currency: 'GBP' })).ok).toBe(true)
+  })
+
+  it('accepts the learned currency, its source and a hand choice, open or closed', () => {
+    expect(validateBackup(withHolding(learnedAndChosen)).ok).toBe(true)
+    for (const currencySource of ['xtb', 'emakler', 'yahoo']) {
+      expect(validateBackup(withHolding({ ...learnedAndChosen, currencySource })).ok).toBe(true)
+    }
+    const closed = { ...learnedAndChosen, closedAt: '2026-02-01' }
+    expect(validateBackup({ accounts: [{ ...account, holdings: [], closedHoldings: [closed] }] }).ok).toBe(true)
+  })
+
+  it('rejects an unknown source, or a currency that isn’t text', () => {
+    expect(errorFor(withHolding({ ...learnedAndChosen, currencySource: 'broker' })))
+      .toBe('Holding 1 (“Example Corp”) in “Broker” has an unknown price currency source “broker”.')
+    expect(errorFor(withHolding({ ...learnedAndChosen, chosenCurrency: 100 })))
+      .toBe('Holding 1 (“Example Corp”) in “Broker” has an invalid chosen price currency.')
+    expect(errorFor(withHolding({ ...holding, currency: 5 })))
+      .toBe('Holding 1 (“Example Corp”) in “Broker” has an invalid price currency.')
+  })
+
+  it('restores the fields as they were', () => {
+    localStorage.clear()
+    const r = validateBackup(withHolding(learnedAndChosen))
+    if (!r.ok) throw new Error(r.error)
+    applyBackup(r.backup, r.fields)
+    const restored = JSON.parse(localStorage.getItem('ft_accounts')!)[0].holdings[0]
+    expect(restored).toMatchObject({ currency: 'GBX', currencySource: 'xtb', chosenCurrency: 'GBP' })
+  })
+})

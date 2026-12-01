@@ -266,7 +266,8 @@ export function applyStatementPrices(accounts: Account[], accountId: string, mat
 /**
  * The accounts with each instrument's price currency from the statement saved
  * on the account's holdings of it: the statement knows the currency better
- * than the market or the price data does, so it overwrites what's there.
+ * than the market or the price data does, so it overwrites what was learned
+ * before. A currency chosen by hand is left alone.
  * Every holding of an instrument in the statement gets it, whether its
  * quantity matches or not. Returns `accounts` itself when nothing changes.
  */
@@ -281,9 +282,12 @@ export function applyStatementCurrencies(accounts: Account[], accountId: string,
     const holdings = a.holdings.map((h) => {
       if (h.isSynthetic || h.category === 'bond') return h
       const currency = byKey.get(holdingPositionKey(h))
-      if (!currency || h.currency === currency) return h
+      if (!currency) return h
+      if (h.currency === currency && h.currencySource === 'xtb') return h
       touched = true
-      return { ...h, currency }
+      // The learned currency only (as `withLearnedCurrency` in priceCurrency.ts,
+      // which imports this module): a currency chosen by hand stays, and wins.
+      return { ...h, currency, currencySource: 'xtb' as const }
     })
     if (!touched) return a
     changed = true

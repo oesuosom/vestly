@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Choose a holding's price currency** — Add and Edit Holding have a "Price currency" field next to
+  the exchange: USD, EUR, GBP, GBX (pence) or PLN. A badge says where the currency comes from:
+  Default (the exchange's market, e.g. USD for London), XTB or eMakler (from your statement or
+  file), Yahoo (from price data), Auto (found before Vestly recorded where from) or You. A
+  currency you pick wins: later statements and price data still note what they found, but don't
+  change it, and the menu offers it back ("Use GBX (pence) from XTB"). Prices and the chart follow
+  the change straight away, without a reload; switching between GBP and pence needs no request.
+  Holdings you never set a currency for are valued as before, and backups keep the new fields.
+
+### Changed
+
+- **Holding form layout** — the fields sit two to a row (Name and Ticker, Category and Quantity,
+  Exchange and Price currency, Avg. Cost and Current Price, then the purchase date), and
+  exchanges read "Exchange (City)", e.g. "LSE (London)".
+
 ### Fixed
 
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
