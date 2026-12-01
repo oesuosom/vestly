@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/Badge'
 import { Dropdown } from '@/components/ui/Dropdown'
-import { priceCurrencyFieldState, priceCurrencyOptions, type LearnedCurrency } from './priceCurrencyField'
+import { priceCurrencyFieldState, priceCurrencyOptions, type LearnedCurrency } from './priceCurrencyFieldState'
 
 type PriceCurrencyFieldProps = {
   /** The exchange picked in the form: its market's default applies when nothing else is known. */

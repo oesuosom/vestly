@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HoldingForm, type HoldingFormValues } from './HoldingForm'
-import type { LearnedCurrency } from './priceCurrencyField'
+import type { LearnedCurrency } from './priceCurrencyFieldState'
 
 // Issue #69. Made-up holding only.
 
