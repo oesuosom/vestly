@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Restoring a backup replaces everything** — Restore Backup used to overwrite only the parts the
+  file contained, so a backup without transactions kept your current ones next to the restored
+  accounts, and cached prices, price history, AI insights, dividends and news from before stayed.
+  Now anything the backup lacks is restored as empty and every cache is cleared, so you see only
+  what the backup holds. Settings the file doesn't include are kept, as before.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so

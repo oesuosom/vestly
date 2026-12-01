@@ -12,6 +12,8 @@ class MemoryStorage {
   setItem(key: string, value: string): void { this.#data.set(key, String(value)) }
   removeItem(key: string): void { this.#data.delete(key) }
   clear(): void { this.#data.clear() }
+  get length(): number { return this.#data.size }
+  key(index: number): string | null { return [...this.#data.keys()][index] ?? null }
 }
 Object.defineProperty(globalThis, 'Storage', { value: MemoryStorage, configurable: true })
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true })
@@ -476,6 +478,83 @@ describe('applyBackup — atomicity', () => {
 
     vi.restoreAllMocks()
     expect(localStorage.getItem(BACKUP_KEY_MAP.accounts)).toBeNull()
+  })
+})
+
+describe('applyBackup — replaces everything (#95)', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
+
+  const OLD = 'from before the restore'
+  const CACHES = [
+    'ft_price_cache_v3',
+    'ft_historical_prices_v6',
+    'ft_insight_cache',
+    'ft_account_insight_a1',
+    'ft_dividend_calendar_cache',
+    'ft_news_cache',
+    'ft_no_div_cache',
+    'ft_emakler_order_keys',
+  ]
+
+  /** A store with every part and every cache filled. */
+  function seedEverything() {
+    for (const key of Object.values(BACKUP_KEY_MAP)) localStorage.setItem(key, JSON.stringify(OLD))
+    for (const key of CACHES) localStorage.setItem(key, JSON.stringify(OLD))
+    localStorage.setItem('other_app_key', 'kept')
+  }
+
+  const read = (key: string) => JSON.parse(localStorage.getItem(key)!)
+
+  it('empties every part a backup with only accounts lacks', () => {
+    seedEverything()
+    const backup = { accounts: [account] }
+    const r = validateBackup(backup)
+    if (!r.ok) throw new Error(r.error)
+    applyBackup(r.backup, r.fields)
+
+    expect(read(BACKUP_KEY_MAP.accounts)).toEqual([account])
+    expect(read(BACKUP_KEY_MAP.transactions)).toEqual([])
+    expect(read(BACKUP_KEY_MAP.snapshots)).toEqual([])
+    expect(read(BACKUP_KEY_MAP.contributions)).toMatchObject({ ike: [], ikze: [] })
+    // No version: the next start stamps and migrates it.
+    expect(localStorage.getItem(BACKUP_KEY_MAP.version)).toBeNull()
+  })
+
+  it('keeps the current settings when the backup has none', () => {
+    seedEverything()
+    const r = validateBackup({ accounts: [account] })
+    if (!r.ok) throw new Error(r.error)
+    applyBackup(r.backup, r.fields)
+
+    expect(read(BACKUP_KEY_MAP.settings)).toBe(OLD)
+  })
+
+  it('removes every cache, and leaves keys that aren’t Vestly’s', () => {
+    seedEverything()
+    const r = validateBackup(goodBackup)
+    if (!r.ok) throw new Error(r.error)
+    applyBackup(r.backup, r.fields)
+
+    for (const key of CACHES) expect(localStorage.getItem(key), key).toBeNull()
+    expect(localStorage.getItem('other_app_key')).toBe('kept')
+  })
+
+  it('puts back removed caches and emptied parts when a write fails', () => {
+    seedEverything()
+    let calls = 0
+    const real = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (++calls === 3) throw new DOMException('quota', 'QuotaExceededError')
+      return real.call(this, k, v)
+    })
+
+    const r = validateBackup({ accounts: [account] })
+    if (!r.ok) throw new Error(r.error)
+    expect(() => applyBackup(r.backup, r.fields)).toThrow()
+
+    vi.restoreAllMocks()
+    for (const key of [...Object.values(BACKUP_KEY_MAP), ...CACHES]) expect(read(key), key).toBe(OLD)
   })
 })
 
