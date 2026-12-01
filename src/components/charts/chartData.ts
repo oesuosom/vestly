@@ -2,7 +2,7 @@ import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'd
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
 import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
-import { holdingRows, quantityFromRows, rowQuantityDelta } from '@/domain/historicalQuantity'
+import { accountPositionLots, isLotActive, lotQuantities, lotRows, rowQuantityDelta } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
@@ -389,50 +389,69 @@ export function rangeFlows(
     }
   }
   for (const account of accounts) {
-    for (const holding of [...account.holdings, ...(account.closedHoldings ?? [])]) {
-      if (holding.isSynthetic) continue
-      flows.push(...unexplainedHoldingFlows(holding, account.id, transactions, skip.has(holding.id)))
+    for (const { holdings, rows } of accountPositionLots(account, transactions)) {
+      flows.push(...positionFlowsFromRows(holdings, rows, skip))
     }
   }
   return flows
 }
 
-/**
- * Money in or out for the units of a holding the chart values but no row
- * explains, so they'd otherwise show up as a gain (or vanish as a loss).
- *
- * The chart values a holding (`portfolioDayValue`) from its purchase date up
- * to the day before it was closed, at `quantityAtDate`: the net units of its
- * rows (`holdingRows`) dated that day or earlier, or its recorded quantity when
- * it has no rows yet (or they net below zero). Every unit a row brings in or
- * takes out is already accounted for: by cash, by the row's own flow, or as a
- * gain (a receive, a send, a statement adjustment). The rest — what the chart
- * values less the rows' net units — came from nowhere: a stock added by hand
- * has all of its units there, an imported holding with its trades none.
- *
- * That unexplained quantity is followed day by day (its purchase date, its
- * close date and each of its rows' days), and each change in it is money in
- * (or out) at the holding's purchase price — its current price when it isn't
- * known (0) — so a holding added by hand comes in on its purchase date by
- * purchase price × quantity, on the day the chart starts valuing it. On its
- * close date the unexplained units leave at the holding's current price (the
- * last known before it was sold), as a sale with no row would. A holding the
- * chart leaves out (`skipped`) values nothing, so its rows' units leave again.
- */
+/** `unexplainedPositionFlows` for a single holding. */
 export function unexplainedHoldingFlows(
   holding: Holding,
   accountId: string,
   transactions: Transaction[],
   skipped = false,
 ): MoneyFlow[] {
-  const rows = holdingRows(holding, accountId, transactions)
-    .map((t) => ({ t, day: t.date.slice(0, 10) }))
-    .sort((a, b) => a.day.localeCompare(b.day))
-  const days = [...new Set([holding.purchaseDate, ...(holding.closedAt ? [holding.closedAt] : []), ...rows.map((r) => r.day)])].sort()
+  return unexplainedPositionFlows([holding], accountId, transactions, skipped ? new Set([holding.id]) : new Set())
+}
 
-  const unitPrice = holding.purchasePrice > 0 ? holding.purchasePrice : holding.currentPrice
+/**
+ * Money in or out for the units of a position the chart values but no row
+ * explains, so they'd otherwise show up as a gain (or vanish as a loss).
+ * `holdings` are the position's lots in one account (see `accountPositionLots`):
+ * usually one holding, or several of the same ticker that share its rows.
+ *
+ * The chart values each lot (`portfolioDayValue`) from its purchase date up
+ * to the day before it was closed, at its quantity from `lotQuantities`: the
+ * net units of the position's rows (`lotRows`) dated that day or earlier, split
+ * between the lots valued that day, or a lot's recorded quantity when there are
+ * no rows yet (or they net below zero). Every unit a row brings in or takes out
+ * is already accounted for: by cash, by the row's own flow, or as a gain (a
+ * receive, a send, a statement adjustment). The rest — what the chart values
+ * less the rows' net units — came from nowhere: a stock added by hand has all
+ * of its units there, an imported holding with its trades none. With several
+ * lots, each stands for its share of the rows' units (`rowShare`), so the rows
+ * are counted once between them.
+ *
+ * That unexplained quantity is followed per lot day by day (the lots' purchase
+ * and close dates and each row's day), and each change in it is money in (or
+ * out) at the lot's purchase price — its current price when it isn't known
+ * (0) — so a holding added by hand comes in on its purchase date by purchase
+ * price × quantity, on the day the chart starts valuing it. On its close date
+ * the unexplained units leave at the lot's current price (the last known
+ * before it was sold), as a sale with no row would. A lot the chart leaves out
+ * (in `skip`) values nothing, so its share of the rows' units leaves again.
+ */
+export function unexplainedPositionFlows(
+  holdings: Holding[],
+  accountId: string,
+  transactions: Transaction[],
+  skip: ReadonlySet<string> = new Set(),
+): MoneyFlow[] {
+  return positionFlowsFromRows(holdings, lotRows(holdings, accountId, transactions), skip)
+}
+
+/** `unexplainedPositionFlows` with the position's rows already found, oldest first. */
+function positionFlowsFromRows(holdings: Holding[], sortedRows: Transaction[], skip: ReadonlySet<string>): MoneyFlow[] {
+  const rows = sortedRows.map((t) => ({ t, day: t.date.slice(0, 10) }))
+  const days = [...new Set([
+    ...holdings.flatMap((h) => [h.purchaseDate, ...(h.closedAt ? [h.closedAt] : [])]),
+    ...rows.map((r) => r.day),
+  ])].sort()
+
   const flows: MoneyFlow[] = []
-  let previous = 0
+  const previous = new Map<string, number>()
   let i = 0
   let rowUnits = 0
   const upTo: Transaction[] = []
@@ -441,15 +460,18 @@ export function unexplainedHoldingFlows(
       upTo.push(rows[i].t)
       rowUnits += rowQuantityDelta(rows[i].t)
     }
-    const valued = skipped || day < holding.purchaseDate || (holding.closedAt !== undefined && day >= holding.closedAt)
-      ? 0
-      : quantityFromRows(holding, upTo)
-    const unexplained = valued - rowUnits
-    const change = unexplained - previous
-    previous = unexplained
-    if (Math.abs(change) < QUANTITY_EPSILON) continue
-    const price = day === holding.closedAt ? holding.currentPrice : unitPrice
-    flows.push({ date: day, amountPLN: change * price })
+    const lots = lotQuantities(holdings, upTo, day)
+    for (const holding of holdings) {
+      const { quantity, rowShare } = lots.get(holding.id)!
+      const valued = skip.has(holding.id) || !isLotActive(holding, day) ? 0 : quantity
+      const unexplained = valued - rowUnits * rowShare
+      const change = unexplained - (previous.get(holding.id) ?? 0)
+      previous.set(holding.id, unexplained)
+      if (Math.abs(change) < QUANTITY_EPSILON) continue
+      const unitPrice = holding.purchasePrice > 0 ? holding.purchasePrice : holding.currentPrice
+      const price = day === holding.closedAt ? holding.currentPrice : unitPrice
+      flows.push({ date: day, amountPLN: change * price })
+    }
   }
   return flows
 }

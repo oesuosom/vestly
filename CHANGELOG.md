@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two holdings of the same stock in one account aren't counted twice** — when an account had
+  two open holdings with the same ticker (for example two lots added by hand at different prices)
+  and that stock's trades were imported, the chart counted every trade towards each holding, so
+  that part of the history showed twice its value, and "+X PLN (Y%) since …" was off with it. Now
+  the trades are counted once and the units they say you held are split between the holdings in
+  proportion to their quantities, each at its own purchase price; a holding gets no share before
+  its purchase date. One holding per ticker, bonds and holdings without trades are valued as
+  before. Adding a holding whose ticker the account already holds now says so under the ticker.
+
 ## [0.0.4] — 2026-11-30
 
 One statement for all your Revolut crypto, and a change figure that shows only how prices moved.
