@@ -37,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prices were loading was lost. Now only the new prices are written, onto the accounts as they are
   when the prices arrive. A holding whose ticker, exchange, price currency or price you changed in
   the meantime keeps what you set.
+- **Renaming an account keeps you on its page** — an account's page address comes from its name,
+  so renaming it on its page used to leave you on the old address with "Account not found". Now the
+  page moves to the new address. A name another account already has (ignoring case, spaces and
+  punctuation, so "IKE PKO" and "ike-pko" count as the same) can't be used when adding or renaming
+  an account. Letters like "ł", "ß" and "æ" now become "l", "ss" and "ae" in the address instead of
+  being dropped ("Złote" → "zlote"), and accounts that already share a name, e.g. from a restored
+  backup, each open their own page.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so

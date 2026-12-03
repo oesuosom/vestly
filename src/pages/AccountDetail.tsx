@@ -20,7 +20,8 @@ import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFaile
 import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
 import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
-import { formatPLN, formatPercent, formatDate, slugify, formatQuantity } from '@/utils/formatters'
+import { formatPLN, formatPercent, formatDate, formatQuantity } from '@/utils/formatters'
+import { accountNameTaken, accountPath, findAccountBySlug } from '@/domain/accountSlugs'
 import { fetchAllPrices, invalidatePriceCache } from '@/services/market-data/priceFetcher'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -172,7 +173,7 @@ export function AccountDetail() {
   const openSettings = useOpenSettings()
   const { historicalPrices, retry: retryHistory, isRetrying } = useHistoricalPrices(accounts, settings, replaceAccounts)
 
-  const account = accounts.find((a) => slugify(a.name) === accountSlug)
+  const account = findAccountBySlug(accounts, accountSlug)
   const accountId = account?.id
 
   // Which holdings the chart can draw with the providers that are on.
@@ -463,6 +464,11 @@ export function AccountDetail() {
       notes: data.notes || undefined,
     })
     setEditAccountOpen(false)
+    // The page's address comes from the name: follow a rename to the new one,
+    // replacing the old address so Back doesn't lead to "Account not found".
+    const renamed = { ...account, name: data.name }
+    const path = accountPath(renamed, accounts.map((a) => (a.id === account.id ? renamed : a)))
+    if (path !== `/accounts/${accountSlug}`) navigate(path, { replace: true })
   }
 
   function handleAddHolding(data: HoldingFormValues) {
@@ -744,6 +750,7 @@ export function AccountDetail() {
         onClose={() => setEditAccountOpen(false)}
         title="Edit Account"
         onSubmit={handleEditAccount}
+        nameTaken={(name) => accountNameTaken(name, accounts, account.id)}
         defaultValues={{ name: account.name, type: account.type, notes: account.notes ?? '' }}
         iconId={account.iconId}
       />

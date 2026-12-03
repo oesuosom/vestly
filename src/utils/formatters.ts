@@ -41,12 +41,24 @@ export function formatQuantity(value: number, maxDecimals = 4): string {
   return trimmedDec ? `${intFormatted},${trimmedDec}` : intFormatted
 }
 
-/** Convert an account name to a URL-safe slug, e.g. "IKE PKO" → "ike-pko". */
+/**
+ * Latin letters that are letters of their own rather than accented ones, so
+ * `normalize('NFD')` leaves them whole and the slug would drop them.
+ */
+const LATIN_LETTERS: Record<string, string> = {
+  ł: 'l', đ: 'd', ð: 'd', ø: 'o', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th', ı: 'i', ħ: 'h', ŀ: 'l', ŧ: 't',
+}
+
+/**
+ * Convert a name to a URL-safe slug, e.g. "IKE PKO" → "ike-pko", "Złote" → "zlote".
+ * Empty when the name has no Latin letters or digits.
+ */
 export function slugify(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/[łđðøßæœþıħŀŧ]/g, (c) => LATIN_LETTERS[c])
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9-]/g, '')
     .replace(/-+/g, '-')
