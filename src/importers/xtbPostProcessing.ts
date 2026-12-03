@@ -1,8 +1,8 @@
 import { calculateAverageCostBasis } from '@/domain/calculations'
 import type { Account, AssetCategory, InstrumentAlias, Transaction, TransactionType } from '@/types'
 import { staticLookupInstrument } from '@/domain/instrumentLookup'
-import { walkPosition } from '@/domain/position'
-import { pairTradeFees, type TradeFees } from '@/domain/tradeFees'
+import { openPosition } from '@/domain/position'
+import { pairTradeFees } from '@/domain/tradeFees'
 
 // ─────────────────────────────────────────
 // Cost-basis diff computation
@@ -82,32 +82,6 @@ type UnmatchedResult = {
 
 /** Rows that move units, and so make up a position. */
 const TRADE_TYPES: ReadonlySet<TransactionType> = new Set(['buy', 'sell', 'send', 'receive'])
-
-/**
- * What is still held of one instrument's trades: the position walk's quantity
- * and average cost (see `walkPosition`), and the day of the first buy since
- * the position last went to zero — the purchase date of the units left.
- * Null when nothing is held, e.g. everything was sold or the holding was closed.
- */
-function stillHeld(
-  rows: Transaction[],
-  tradeFees: TradeFees,
-): { quantity: number; averageCostPLN: number; earliestDate: string } | null {
-  const { quantity, averageCostPLN } = walkPosition(rows, tradeFees)
-  if (quantity === 0) return null
-
-  // The latest day the position stood at zero; the units held now were bought after it.
-  const days = [...new Set(rows.map((t) => t.date.slice(0, 10)))].sort()
-  let resetDay = ''
-  for (const day of days) {
-    if (walkPosition(rows.filter((t) => t.date.slice(0, 10) <= day), tradeFees).quantity === 0) resetDay = day
-  }
-  const inflowDays = rows
-    .filter((t) => (t.type === 'buy' || t.type === 'receive') && t.date.slice(0, 10) > resetDay)
-    .map((t) => t.date.slice(0, 10))
-    .sort()
-  return { quantity, averageCostPLN, earliestDate: inflowDays[0] ?? days[0] }
-}
 
 /** Resolve an instrument name via user aliases then static lookup. */
 function resolveInstrumentName(
@@ -231,7 +205,7 @@ export function computeUnmatchedInstruments(
 
   const matched: UnmatchedRow[] = []
   for (const [ticker, group] of byTicker) {
-    const held = stillHeld(group.rows, tradeFees)
+    const held = openPosition(group.rows, tradeFees)
     if (!held) continue
     matched.push({
       instrument: group.instrument,
@@ -239,20 +213,20 @@ export function computeUnmatchedInstruments(
       exchange: group.exchange,
       totalQuantity: held.quantity,
       avgCostPLN: held.averageCostPLN,
-      earliestDate: held.earliestDate,
+      earliestDate: held.openedOn,
       suggestedCategory: group.suggestedCategory,
     })
   }
 
   const unresolved: UnresolvedRow[] = []
   for (const group of byInstrument.values()) {
-    const held = stillHeld(group.rows, tradeFees)
+    const held = openPosition(group.rows, tradeFees)
     if (!held) continue
     unresolved.push({
       instrument: group.instrument,
       totalQuantity: held.quantity,
       avgCostPLN: held.averageCostPLN,
-      earliestDate: held.earliestDate,
+      earliestDate: held.openedOn,
     })
   }
 

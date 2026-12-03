@@ -43,9 +43,12 @@ function splitSemi(line: string): string[] {
   return line.split(';').map((s) => s.trim())
 }
 
-/** Normalise decimal separator: comma → period, then parse. */
-function toFloat(raw: string): number {
-  return parseFloat(raw.replace(',', '.').trim())
+/**
+ * Read a number as eMakler writes it: a comma for decimals and a space
+ * (often a non-breaking one) between thousands, e.g. "1 234,50" → 1234.5.
+ */
+export function parseEMaklerNumber(raw: string): number {
+  return parseFloat(raw.replace(/\s/g, '').replace(',', '.'))
 }
 
 /** Parse 'DD.MM.YYYY HH:mm:ss' → ISO 8601, or null if invalid. */
@@ -174,9 +177,9 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
 
     if (!name) continue
 
-    const quantity     = toFloat(rawQty)
-    const currentPrice = toFloat(rawPrice)
-    const totalValuePLN = toFloat(rawVal)
+    const quantity     = parseEMaklerNumber(rawQty)
+    const currentPrice = parseEMaklerNumber(rawPrice)
+    const totalValuePLN = parseEMaklerNumber(rawVal)
 
     if (isNaN(quantity) || isNaN(currentPrice)) continue
 
@@ -267,9 +270,9 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
     if (!name) continue
 
     const side: 'buy' | 'sell' = ks === 'K' ? 'buy' : 'sell'
-    const quantityOrdered   = toFloat(rawQtyOrdered)
-    const quantityExecuted  = toFloat(rawQtyExec)
-    const price             = toFloat(rawPrice)
+    const quantityOrdered   = parseEMaklerNumber(rawQtyOrdered)
+    const quantityExecuted  = parseEMaklerNumber(rawQtyExec)
+    const price             = parseEMaklerNumber(rawPrice)
     const date              = parseDDMMYYYY(rawDate)
 
     if (isNaN(quantityExecuted) || isNaN(price) || !date) continue

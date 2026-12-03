@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EMaklerHoldingResult, EMaklerImportResult, EMaklerTransactionData } from '@/importers/eMaklerImport'
 import type { Account, Holding } from '@/types'
-import { planEMaklerPreview } from './eMaklerPreview'
+import { costHint, planEMaklerPreview } from './eMaklerPreview'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 
@@ -15,7 +15,7 @@ function holding(name: string, fields: Partial<Holding> = {}): Holding {
 function imported(name: string, quantity = 10): EMaklerHoldingResult {
   return {
     name, exchange: 'PL', quantity, currentPrice: 55, purchasePrice: 50, purchaseDate: '2026-02-03', priceCurrency: 'PLN',
-    originalPurchasePrice: 50, nbpRateUsed: 1, status: 'complete', category: 'stock',
+    originalPurchasePrice: 50, nbpRateUsed: 1, buyCount: 1, status: 'complete', category: 'stock',
   }
 }
 
@@ -96,5 +96,24 @@ describe('planEMaklerPreview — portfolio file', () => {
     const plan = planEMaklerPreview(result([imported('DELTA')]), false, account, [])
     expect(plan.rows.map((r) => r.action)).toEqual(['add'])
     expect(plan).toMatchObject({ missing: [], noOverlap: true })
+  })
+})
+
+describe('costHint (#101)', () => {
+  const usd = (fields: Partial<EMaklerHoldingResult>): EMaklerHoldingResult =>
+    ({ ...imported('SAMPLE'), priceCurrency: 'USD', originalPurchasePrice: 125, nbpRateUsed: 3.88, purchaseDate: '2026-01-05', ...fields })
+
+  it('shows one buy’s price, rate and day', () => {
+    expect(costHint(usd({ buyCount: 1, originalPurchasePrice: 178.1, nbpRateUsed: 4 })))
+      .toBe('178,10 USD @ NBP 4,0000 (2026-01-05)')
+  })
+
+  it('shows the average and since when for several buys', () => {
+    expect(costHint(usd({ buyCount: 2 }))).toBe('avg 125,00 USD from 2 buys since 2026-01-05')
+  })
+
+  it('shows nothing for PLN or without a rate', () => {
+    expect(costHint(imported('PLAIN'))).toBeUndefined()
+    expect(costHint(usd({ nbpRateUsed: 0 }))).toBeUndefined()
   })
 })

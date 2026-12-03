@@ -131,6 +131,7 @@ function eMaklerHolding(p: Partial<EMaklerHoldingResult> & Pick<EMaklerHoldingRe
     priceCurrency: 'USD',
     originalPurchasePrice: 0,
     nbpRateUsed: 4.0,
+    buyCount: 1,
     status: 'complete',
     category: 'stock',
     ...p,

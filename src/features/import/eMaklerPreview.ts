@@ -121,3 +121,20 @@ export function planEMaklerPreview(
   }
   return { rows, missing: stillMissing, noOverlap }
 }
+
+/** A number the way the preview writes it, e.g. 125,00. */
+function decimal(value: number, places: number): string {
+  return value.toFixed(places).replace('.', ',')
+}
+
+/**
+ * The hint on a foreign holding's purchase price in the preview: one buy shows
+ * its price, rate and day; several show their average and since when, as they
+ * were bought at different rates (#101). None for PLN or without a rate.
+ */
+export function costHint(h: EMaklerHoldingResult): string | undefined {
+  if (h.priceCurrency === 'PLN' || h.nbpRateUsed <= 0) return undefined
+  const price = `${decimal(h.originalPurchasePrice, 2)} ${h.priceCurrency}`
+  if (h.buyCount > 1) return `avg ${price} from ${h.buyCount} buys since ${h.purchaseDate}`
+  return `${price} @ NBP ${decimal(h.nbpRateUsed, 4)} (${h.purchaseDate})`
+}
