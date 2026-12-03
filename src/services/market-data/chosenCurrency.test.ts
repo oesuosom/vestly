@@ -60,7 +60,7 @@ afterEach(() => {
 describe('a currency chosen by hand', () => {
   it('prices convert from it, over the learned currency', async () => {
     const h: Holding = { ...base, chosenCurrency: 'GBX', currency: 'GBP', currencySource: 'xtb' }
-    const r = await fetchAllPrices([account([h])], eodhd, { forceRefresh: true, skipPersist: true })
+    const r = await fetchAllPrices([account([h])], eodhd, { forceRefresh: true })
     // 1 000 pence at a GBP rate of 5 is 50 PLN (as GBP it would be 5 000).
     expect(r.results[0]).toMatchObject({ price: 50, currency: 'GBX' })
   })

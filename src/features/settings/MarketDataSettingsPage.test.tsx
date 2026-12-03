@@ -15,7 +15,7 @@ const settings = {
   updateCoinGeckoApiKey: vi.fn(),
 }
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
-vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => ({ accounts: [], replaceAccounts: vi.fn() }) }))
+vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => ({ accounts: [], applyPrices: vi.fn() }) }))
 
 afterEach(() => {
   cleanup()

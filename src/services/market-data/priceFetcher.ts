@@ -1,6 +1,6 @@
 import type { Account, Settings } from '@/types'
-import { saveAccounts } from '@/storage/portfolioStore'
 import { knownPriceCurrency } from '@/domain/priceCurrency'
+import { priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
 import { eodhdProvider } from './eodhd'
 import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
 import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceProvider, PriceResult } from './types'
@@ -118,8 +118,12 @@ export type FetchAllPricesResult = {
   warnings: string[]
   fromCache: boolean
   cachedAt: string | null
-  /** Accounts array with updated currentPrice values. Undefined when results came from cache. */
-  updatedAccounts?: Account[]
+  /**
+   * The new prices, for `applyPriceUpdates` (`domain/priceUpdates`). Undefined when results came from
+   * cache. Nothing is saved here: the request takes time, and the accounts it
+   * was handed may have changed by the time it returns.
+   */
+  updates?: PriceUpdate[]
 }
 
 // ─────────────────────────────────────────
@@ -131,13 +135,13 @@ export type FetchAllPricesResult = {
  *
  * Eligible: holding.ticker && holding.exchange set, isSynthetic !== true.
  *
- * On success: updates holding.currentPrice and holding.updatedAt in-memory
- * and persists to localStorage. Results are cached for 23 hours.
+ * On success: returns the new prices as `updates`, for the caller to apply to
+ * the current accounts with `applyPriceUpdates`. Results are cached for 23 hours.
  */
 export async function fetchAllPrices(
   accounts: Account[],
   settings: Settings,
-  options: { forceRefresh?: boolean; skipPersist?: boolean } = {}
+  options: { forceRefresh?: boolean } = {}
 ): Promise<FetchAllPricesResult> {
   const warnings: string[] = []
 
@@ -156,11 +160,13 @@ export async function fetchAllPrices(
 
   // Build list of eligible tickers
   const tickers: NormalizedTicker[] = []
+  const basisByHolding = new Map<string, string>()
   for (const account of accounts) {
     for (const holding of account.holdings) {
       if (holding.isSynthetic) continue
       if (!holding.ticker || !holding.exchange) continue
       const currency = knownPriceCurrency(holding)
+      basisByHolding.set(holding.id, priceBasis(holding))
       tickers.push({
         holdingId: holding.id,
         ticker: holding.ticker,
@@ -247,27 +253,12 @@ export async function fetchAllPrices(
     }
   }
 
-  // Update holdings in accounts
-  const now = new Date().toISOString()
-  const priceMap = new Map(results.filter((r) => !r.error).map((r) => [r.holdingId, r.price]))
-
-  const updatedAccounts = accounts.map((account) => ({
-    ...account,
-    holdings: account.holdings.map((holding) => {
-      const newPrice = priceMap.get(holding.id)
-      if (newPrice === undefined) return holding
-      return {
-        ...holding,
-        currentPrice: newPrice,
-        updatedAt: now,
-      }
-    }),
-  }))
-
-  // Persist updated accounts to localStorage (skip when caller manages persistence itself)
-  if (!options.skipPersist) {
-    saveAccounts(updatedAccounts)
-  }
+  const updates: PriceUpdate[] = results
+    .filter((r) => !r.error)
+    .flatMap((r) => {
+      const basis = basisByHolding.get(r.holdingId)
+      return basis === undefined ? [] : [{ holdingId: r.holdingId, price: r.price, basis }]
+    })
 
   // Write cache
   const cacheEntries: PriceCacheEntry[] = results
@@ -285,6 +276,6 @@ export async function fetchAllPrices(
     warnings,
     fromCache: false,
     cachedAt: written.cachedAt,
-    updatedAccounts,
+    updates,
   }
 }

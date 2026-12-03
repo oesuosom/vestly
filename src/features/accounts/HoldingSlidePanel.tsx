@@ -263,7 +263,7 @@ function PriceNotUpdatedNote({ provider }: { provider: ProviderId }) {
 // ─────────────────────────────────────────
 
 export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: HoldingSlidePanelProps) {
-  const { accounts, transactions, updateHolding, replaceAccounts, reopenPosition } = usePortfolio()
+  const { accounts, transactions, updateHolding, applyPrices, reopenPosition } = usePortfolio()
   const settings = useSettings()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -370,17 +370,11 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
 
       try {
         const result = await fetchAllPrices(patchedAccounts, settings, { forceRefresh: true })
-        if (result.updatedAccounts) {
+        if (result.updates) {
           // Check whether our specific holding received a price update
-          const updated = result.updatedAccounts
-            .flatMap((a) => a.holdings)
-            .find((h) => h.id === holding!.id)
-          if (updated && updated.currentPrice > 0) {
-            setPriceStatus('ok')
-          } else {
-            setPriceStatus('error')
-          }
-          replaceAccounts(result.updatedAccounts)
+          const updated = result.updates.find((u) => u.holdingId === holding!.id)
+          setPriceStatus(updated && updated.price > 0 ? 'ok' : 'error')
+          applyPrices(result.updates)
         } else {
           setPriceStatus('error')
         }
@@ -398,16 +392,11 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
       .map((a) => ({ ...a, holdings: a.holdings.filter((h) => h.id === holding!.id) }))
       .filter((a) => a.holdings.length > 0)
     try {
-      const result = await fetchAllPrices(singleHoldingAccounts, settings, { forceRefresh: true, skipPersist: true })
-      if (result.updatedAccounts) {
-        const updatedPrice = result.updatedAccounts.flatMap((a) => a.holdings).find((h) => h.id === holding!.id)?.currentPrice
-        if (updatedPrice && updatedPrice > 0) {
-          replaceAccounts(accounts.map((a) => ({
-            ...a,
-            holdings: a.holdings.map((h) =>
-              h.id === holding!.id ? { ...h, currentPrice: updatedPrice, updatedAt: new Date().toISOString() } : h,
-            ),
-          })))
+      const result = await fetchAllPrices(singleHoldingAccounts, settings, { forceRefresh: true })
+      if (result.updates) {
+        const updated = result.updates.find((u) => u.holdingId === holding!.id)
+        if (updated && updated.price > 0) {
+          applyPrices([updated])
           setPriceStatus('ok')
         } else {
           setPriceStatus('error')

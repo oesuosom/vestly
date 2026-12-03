@@ -7,6 +7,7 @@ import { SettingsProvider } from '@/context/SettingsContext'
 import { StorageErrorBanner } from '@/components/layout/StorageErrorBanner'
 import { KEYS } from '@/storage/portfolioStore'
 import type { Account, Holding, Transaction } from '@/types'
+import { priceBasis } from '@/domain/priceUpdates'
 
 type Ctx = ReturnType<typeof usePortfolio>
 
@@ -437,5 +438,46 @@ describe('PortfolioProvider — closing and reopening positions', () => {
     expect(ctx.transactions.map((t) => t.id)).toEqual(['deposit', 'buy'])
     expect(xtb().closedHoldings).toEqual([])
     expect(cash()).toBe(500)
+  })
+})
+
+describe('PortfolioProvider — prices arriving after changes (#97)', () => {
+  const then = '2026-01-01T00:00:00.000Z'
+  const stock = (id: string, ticker: string): Holding => ({
+    id, accountId: 'acc', name: `Example ${ticker}`, ticker, exchange: 'US', category: 'stock', quantity: 1,
+    purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-10', createdAt: then, updatedAt: then,
+  })
+
+  it('applies prices to the accounts as they are now, keeping what changed meanwhile', () => {
+    seedValidStore()
+    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([
+      { id: 'acc', name: 'Sample Broker', type: 'brokerage', createdAt: then, lastUpdated: then, holdings: [stock('a', 'AAA'), stock('b', 'BBB')] },
+    ]))
+    renderProvider()
+
+    // The refresh starts: it sees the holdings as they are now.
+    const before = ctx.accounts[0].holdings
+    const updates = before.filter((h) => !h.isSynthetic).map((h) => ({ holdingId: h.id, price: 150, basis: priceBasis(h) }))
+
+    // While it runs: rename the account, rename one holding, delete the other, add a new one.
+    act(() => ctx.updateAccount('acc', { name: 'Renamed Broker' }))
+    act(() => ctx.updateHolding('a', { name: 'Example AAA renamed' }))
+    act(() => ctx.deleteHolding('b'))
+    const { id: _id, accountId: _acc, createdAt: _c, updatedAt: _u, ...newHolding } = stock('c', 'CCC')
+    act(() => ctx.addHolding('acc', newHolding))
+
+    act(() => ctx.applyPrices(updates))
+
+    const acc = ctx.accounts[0]
+    expect(acc.name).toBe('Renamed Broker')
+    const open = acc.holdings.filter((h) => !h.isSynthetic)
+    expect(open.map((h) => h.ticker)).toEqual(['AAA', 'CCC'])
+    expect(open[0]).toMatchObject({ name: 'Example AAA renamed', currentPrice: 150 })
+    expect(open[1].currentPrice).toBe(100)
+    // And it is what gets saved.
+    const stored: Account[] = JSON.parse(localStorage.getItem(KEYS.ACCOUNTS)!)
+    expect(stored[0].name).toBe('Renamed Broker')
+    expect(stored[0].holdings.find((h) => h.id === 'a')?.currentPrice).toBe(150)
+    expect(stored[0].holdings.some((h) => h.id === 'b')).toBe(false)
   })
 })

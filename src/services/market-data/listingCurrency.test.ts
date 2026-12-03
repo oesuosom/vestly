@@ -56,7 +56,7 @@ afterEach(() => {
 })
 
 async function pricesFor(holdings: Holding[]) {
-  const r = await fetchAllPrices([account(holdings)], settings, { forceRefresh: true, skipPersist: true })
+  const r = await fetchAllPrices([account(holdings)], settings, { forceRefresh: true })
   return new Map(r.results.map((p) => [p.holdingId, p]))
 }
 
@@ -205,7 +205,7 @@ describe('provider switches still hold', () => {
 
   it('with EODHD off, no price is requested for any listing', async () => {
     const eodhdOff: Settings = { ...settings, priceProvider: { ...settings.priceProvider, enabled: false } }
-    const r = await fetchAllPrices([account([{ ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX' }])], eodhdOff, { forceRefresh: true, skipPersist: true })
+    const r = await fetchAllPrices([account([{ ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX' }])], eodhdOff, { forceRefresh: true })
     expect(r.results).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
   })

@@ -136,7 +136,7 @@ export function MarketDataSettingsPage() {
     updateCoinGeckoApiKey,
   } = settings
 
-  const { accounts, replaceAccounts } = usePortfolio()
+  const { accounts, applyPrices } = usePortfolio()
 
   const [expandedProviders, setExpandedProviders] = useState<Set<'eodhd' | 'coingecko'>>(new Set())
   const [isUpdating, setIsUpdating] = useState(false)
@@ -161,8 +161,8 @@ export function MarketDataSettingsPage() {
     setFailure(null)
     try {
       const result = await fetchAllPrices(accounts, settings, { forceRefresh: true })
-      if (result.updatedAccounts) {
-        replaceAccounts(result.updatedAccounts)
+      if (result.updates) {
+        applyPrices(result.updates)
         // Network and provider errors don't throw — they come back per ticker
         // as `results[].error`, with that holding's price left unchanged.
         const failed = result.results.filter((r) => r.error).length

@@ -47,7 +47,7 @@ function getGreeting(name?: string): string {
 }
 
 export function Overview() {
-  const { accounts, snapshots, transactions, isLoading, replaceAccounts, addAccount } = usePortfolio()
+  const { accounts, snapshots, transactions, isLoading, replaceAccounts, applyPrices, addAccount } = usePortfolio()
   const settings = useSettings()
   const navigate = useNavigate()
   const [dateRange, setDateRange] = useState<DateRange>('1Y')
@@ -67,9 +67,7 @@ export function Overview() {
     if (!eodhdOn) return
     autoFetchDoneRef.current = true
     void fetchAllPrices(accounts, settings).then((result) => {
-      if (result.updatedAccounts) {
-        replaceAccounts(result.updatedAccounts)
-      }
+      if (result.updates) applyPrices(result.updates)
     })
   }, [isLoading, eodhdOn]) // eslint-disable-line react-hooks/exhaustive-deps
 

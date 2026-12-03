@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom'
 import { v4 as uuidv4 } from 'uuid'
 import type { Account, CurrencySource, Holding, ImportUndoData, Snapshot, Transaction } from '@/types'
 import { upsertTodaySnapshot } from '@/domain/snapshots'
+import { applyPriceUpdates, type PriceUpdate } from '@/domain/priceUpdates'
 import {
   KEYS,
   initializeStore,
@@ -140,6 +141,12 @@ type PortfolioActions = {
    * updated purchase prices from the cost-basis recalculation modal.
    */
   replaceAccounts: (accounts: Account[]) => void
+  /**
+   * Write fetched prices onto the current accounts (see `applyPriceUpdates`).
+   * Use this, not `replaceAccounts`, when prices come back from a request:
+   * the accounts may have changed while it ran.
+   */
+  applyPrices: (updates: PriceUpdate[]) => void
   /**
    * Re-run resolveDividendLinks against current accounts and transactions,
    * then persist the result. Call this after any holding is created or edited
@@ -921,6 +928,17 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [refreshSnapshot]
   )
 
+  const applyPrices = useCallback(
+    (updates: PriceUpdate[]) => {
+      setAccounts((prev) => {
+        const next = applyPriceUpdates(prev, updates)
+        if (next !== prev) refreshSnapshot(next)
+        return next
+      })
+    },
+    [refreshSnapshot]
+  )
+
   const relinkDividends = useCallback(() => {
     const linked = resolveDividendLinks(transactionsRef.current, accountsRef.current)
     setTransactionsState(linked)
@@ -976,6 +994,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         setTransactions,
         importTransactions,
         replaceAccounts,
+        applyPrices,
         relinkDividends,
       }}
     >

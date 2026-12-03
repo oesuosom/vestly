@@ -10,7 +10,7 @@ const portfolio = {
   transactions: [] as Transaction[],
   updateHolding: vi.fn(),
   deleteHolding: vi.fn(),
-  replaceAccounts: vi.fn(),
+  applyPrices: vi.fn(),
   reopenPosition: vi.fn(),
   closePosition: vi.fn(),
 }
