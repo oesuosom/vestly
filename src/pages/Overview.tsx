@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { slugify, formatDate, formatPLN, formatPercent, getDateRangeLabel } from '@/utils/formatters'
+import { formatDate, formatPLN, formatPercent, getDateRangeLabel } from '@/utils/formatters'
+import { accountNameTaken, accountPath } from '@/domain/accountSlugs'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
@@ -210,6 +211,7 @@ export function Overview() {
           onClose={() => setAddModalOpen(false)}
           title="Add Account"
           submitLabel="Add"
+          nameTaken={(name) => accountNameTaken(name, accounts)}
           onSubmit={handleAddAccount}
         />
       </div>
@@ -315,7 +317,7 @@ export function Overview() {
               key={account.id}
               account={account}
               transactions={transactions}
-              onClick={() => navigate(`/accounts/${slugify(account.name)}`)}
+              onClick={() => navigate(accountPath(account, accounts))}
             />
           ))}
         </div>
@@ -340,6 +342,7 @@ export function Overview() {
         onClose={() => setAddModalOpen(false)}
         title="Add Account"
         submitLabel="Add"
+        nameTaken={(name) => accountNameTaken(name, accounts)}
         onSubmit={handleAddAccount}
       />
     </div>

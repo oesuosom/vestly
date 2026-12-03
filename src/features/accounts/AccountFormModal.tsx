@@ -23,6 +23,8 @@ type AccountFormModalProps = {
   defaultValues?: Partial<AccountFormValues>
   /** Existing account's custom icon (edit) — honoured in the preview alongside the type. */
   iconId?: string
+  /** Whether another account already has this name; the form refuses it if so. */
+  nameTaken?: (name: string) => boolean
   onSubmit: (data: AccountFormValues) => void
 }
 
@@ -66,6 +68,7 @@ export function AccountFormModal({
   submitLabel = 'Save',
   defaultValues,
   iconId,
+  nameTaken,
   onSubmit,
 }: AccountFormModalProps) {
   const {
@@ -109,7 +112,10 @@ export function AccountFormModal({
               label="Account Name"
               placeholder="Account Name"
               error={errors.name?.message}
-              {...register('name', { required: 'Name is required' })}
+              {...register('name', {
+                required: 'Name is required',
+                validate: (name) => !nameTaken?.(name) || 'You already have an account with this name',
+              })}
               onInput={triggerPulse}
             />
             <Controller

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountDetail } from '@/pages/AccountDetail'
 import type { Account, Holding } from '@/types'
@@ -107,5 +107,66 @@ describe('AccountDetail — icon-only buttons are named', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Example Corp' }))
     expect(document.querySelector('[data-dropdown-popover]')).not.toBeNull()
+  })
+})
+
+describe('AccountDetail — renaming the account (#99)', () => {
+  /** Shows where the router is, so a test can see the page move. */
+  function Location() {
+    return <output data-testid="location">{useLocation().pathname}</output>
+  }
+
+  function renderAt(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/accounts/:accountSlug" element={<><AccountDetail /><Location /></>} />
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+
+  function rename(to: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Account Name'), { target: { value: to } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  }
+
+  const original = portfolio.accounts
+  afterEach(() => {
+    portfolio.accounts = original
+  })
+
+  it('moves to the new address and keeps showing the account', async () => {
+    // Stand-in for the context: the rename lands in the accounts the page reads.
+    portfolio.updateAccount.mockImplementationOnce((id: string, data: Partial<Account>) => {
+      portfolio.accounts = portfolio.accounts.map((a) => (a.id === id ? { ...a, ...data } : a))
+    })
+    renderAt('/accounts/test-broker')
+
+    rename('Złote Konto')
+
+    expect(await screen.findByText('/accounts/zlote-konto')).toBeTruthy()
+    expect(portfolio.updateAccount).toHaveBeenCalledWith('a1', expect.objectContaining({ name: 'Złote Konto' }))
+    expect(screen.queryByText('Account not found')).toBeNull()
+  })
+
+  it('refuses a name another account already has, and saves nothing', async () => {
+    portfolio.accounts = [account, { ...account, id: 'a2', name: 'IKE PKO', holdings: [] }]
+    renderAt('/accounts/test-broker')
+
+    rename('ike pko')
+
+    expect(await screen.findByText('You already have an account with this name')).toBeTruthy()
+    expect(portfolio.updateAccount).not.toHaveBeenCalled()
+    expect(screen.getByTestId('location').textContent).toBe('/accounts/test-broker')
+  })
+
+  it('opens the second of two same-name accounts at its own address', () => {
+    portfolio.accounts = [account, { ...account, id: 'a2', name: 'test broker', holdings: [] }]
+    renderAt('/accounts/test-broker-2')
+    expect(screen.queryByText('Account not found')).toBeNull()
+    expect(screen.getAllByText('test broker').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Example Corp')).toBeNull()
   })
 })
