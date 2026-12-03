@@ -24,6 +24,7 @@ const portfolio = {
   snapshots: [],
   transactions: [],
   replaceAccounts: vi.fn(),
+  applyPrices: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
   addHolding: vi.fn(),
