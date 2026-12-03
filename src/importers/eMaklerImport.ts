@@ -8,6 +8,8 @@ import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import { EXCHANGE_CODES } from '@/domain/exchanges'
 import { currencyCode } from '@/domain/priceCurrency'
 import { todayISO } from '@/utils/today'
+import { openPosition } from '@/domain/position'
+import type { Transaction } from '@/types'
 
 // ─────────────────────────────────────────
 // localStorage helpers for order deduplication
@@ -45,8 +47,9 @@ export type EMaklerHoldingResult = {
   purchasePrice: number         // PLN — 0 if no order match / rate unavailable
   purchaseDate: string          // ISO date (YYYY-MM-DD) — today if no order match
   priceCurrency: string         // original currency of the instrument
-  originalPurchasePrice: number // price in priceCurrency — 0 if no order match
-  nbpRateUsed: number           // FX rate applied — 1 if PLN, 0 if unknown
+  originalPurchasePrice: number // average cost in priceCurrency — 0 if no order match
+  nbpRateUsed: number           // FX rate applied, weighted over the buys — 1 if PLN, 0 if unknown
+  buyCount: number              // buys the cost averages — 0 if no order match
   status: 'complete' | 'missing_cost_basis'
   category: 'stock' | 'etf'    // default 'stock'; user can change in modal
   /**
@@ -189,9 +192,11 @@ async function resolveNbpRate(
  * Build the full import result by matching portfolio rows against order rows.
  *
  * Scenarios:
- *   portfolio + orders → full data; purchasePrice from most-recent buy order
+ *   portfolio + orders → full data; purchasePrice is the average cost of the units
+ *                        the orders leave held (`costFromOrders`)
  *   portfolio only    → all holdings get status = 'missing_cost_basis'
- *   orders only       → holdings built from buy orders; currentPrice = purchasePrice (placeholder)
+ *   orders only       → holdings for the instruments the file buys anew, at the
+ *                        quantity and average cost the orders leave; currentPrice 0
  *
  * @param portfolioRows         Parsed portfolio snapshot rows (may be empty)
  * @param orderRows             Parsed order-history rows (may be empty)
@@ -242,61 +247,38 @@ export async function buildEMaklerImport(
     return true
   })
 
-  // ── Build lookup maps: "name|exchange" → orders ──────────────────────────
-  // Cost basis is derived from buys only — that is deliberate, not an oversight:
-  // a sale tells you nothing about what the position cost. Sells are tracked
-  // separately because they still have to net out the quantity on the
-  // orders-only path below, where there is no portfolio snapshot to trust.
-  const buyMap = new Map<string, EMaklerOrderRow[]>()
-  const sellQtyMap = new Map<string, number>()
-  for (const order of freshOrderRows) {
-    const key = `${order.name}|${order.exchange}`
-    if (order.side === 'buy') {
-      const arr = buyMap.get(key) ?? []
-      arr.push(order)
-      buyMap.set(key, arr)
-    } else {
-      sellQtyMap.set(key, (sellQtyMap.get(key) ?? 0) + order.quantityExecuted)
-    }
+  // ── Group every order in the file by instrument ─────────────────────────
+  // Cost comes from all of the file's orders, the ones imported before
+  // included, so importing the same file again gives the same cost (#101).
+  const ordersByKey = new Map<string, EMaklerOrderRow[]>()
+  for (const order of orderRows) {
+    const key = holdingKey(order)
+    const arr = ordersByKey.get(key) ?? []
+    arr.push(order)
+    ordersByKey.set(key, arr)
   }
 
   // ── Case: orders only — no portfolio snapshot ────────────────────────────
   if (portfolioRows.length === 0) {
     const holdings: EMaklerHoldingResult[] = []
+    // The instruments the file bought anew; their quantity comes from the
+    // orders too, net of anything sold, as there is no snapshot to trust.
+    const bought = new Set(freshOrderRows.filter((o) => o.side === 'buy').map(holdingKey))
 
-    for (const [key, orders] of buyMap) {
-      // No portfolio snapshot here, so quantity has to be reconstructed from the
-      // order history — net of anything sold, or a closed position would come
-      // back as if it were still held.
-      const bought = orders.reduce((s, o) => s + o.quantityExecuted, 0)
-      const quantity = bought - (sellQtyMap.get(key) ?? 0)
-      if (quantity <= 0) continue
-      const mostRecent = orders.reduce((a, b) => (a.date > b.date ? a : b))
-      const purchaseDateISO = mostRecent.date.slice(0, 10)
-
-      const { rate, resolved } = await resolveRate(mostRecent.currency, purchaseDateISO, settings)
-
-      if (!resolved) {
-        warnings.push(
-          `Could not resolve ${mostRecent.currency}/PLN rate for ${mostRecent.name} on ${purchaseDateISO}. Enter purchase price manually.`,
-        )
-      }
-
-      const pricePLN = resolved ? mostRecent.price * rate : 0
-
+    for (const key of bought) {
+      const cost = await costFromOrders(ordersByKey.get(key) ?? [], settings)
+      if (!cost) continue // sold out
+      const { latestBuy } = cost
+      warnings.push(...missingRateWarnings(cost, latestBuy.name))
       holdings.push({
-        name: mostRecent.name,
-        exchange: mostRecent.exchange,
-        quantity,
+        name: latestBuy.name,
+        exchange: latestBuy.exchange,
+        quantity: cost.quantity,
         currentPrice: 0, // unknown — no portfolio snapshot; will be set by price refresh
-        purchasePrice: pricePLN,
-        purchaseDate: purchaseDateISO,
-        priceCurrency: mostRecent.currency,
-        ...withCurrency(mostRecent.currency),
-        originalPurchasePrice: mostRecent.price,
-        nbpRateUsed: rate,
-        status: resolved ? 'complete' : 'missing_cost_basis',
-        category: inferCategory(mostRecent.name),
+        priceCurrency: latestBuy.currency,
+        ...withCurrency(latestBuy.currency),
+        ...costFields(cost),
+        category: inferCategory(latestBuy.name),
       })
     }
 
@@ -308,9 +290,6 @@ export async function buildEMaklerImport(
   const holdings: EMaklerHoldingResult[] = []
 
   for (const row of portfolioRows) {
-    const matchKey = `${row.name}|${row.exchange}`
-    const buyOrders = buyMap.get(matchKey) ?? []
-
     // Current price in PLN — use totalValuePLN / quantity if foreign currency
     const currentPricePLN =
       row.priceCurrency === 'PLN'
@@ -319,8 +298,10 @@ export async function buildEMaklerImport(
           ? row.totalValuePLN / row.quantity
           : 0
 
-    if (buyOrders.length === 0) {
-      // Portfolio-only — no order history to derive cost basis
+    const cost = await costFromOrders(ordersByKey.get(holdingKey(row)) ?? [], settings)
+    if (!cost) {
+      // No buys in the file, or the file sells everything it buys: the cost
+      // of the units held is unknown.
       holdings.push({
         name: row.name,
         exchange: row.exchange,
@@ -332,44 +313,121 @@ export async function buildEMaklerImport(
         ...withCurrency(row.priceCurrency),
         originalPurchasePrice: 0,
         nbpRateUsed: row.priceCurrency === 'PLN' ? 1 : 0,
+        buyCount: 0,
         status: 'missing_cost_basis',
         category: inferCategory(row.name),
       })
       continue
     }
 
-    // Use the most recent buy order for cost basis
-    const mostRecent = buyOrders.reduce((a, b) => (a.date > b.date ? a : b))
-    const purchaseDateISO = mostRecent.date.slice(0, 10)
-
-    const { rate, resolved } = await resolveRate(mostRecent.currency, purchaseDateISO, settings)
-
-    if (!resolved) {
-      warnings.push(
-        `Could not resolve ${mostRecent.currency}/PLN rate for ${row.name} on ${purchaseDateISO}. Enter purchase price manually.`,
-      )
-    }
-
-    const purchasePricePLN = resolved ? mostRecent.price * rate : 0
-
+    warnings.push(...missingRateWarnings(cost, row.name))
     holdings.push({
       name: row.name,
       exchange: row.exchange,
       quantity: row.quantity,
       currentPrice: currentPricePLN,
-      purchasePrice: purchasePricePLN,
-      purchaseDate: purchaseDateISO,
-      priceCurrency: mostRecent.currency,
+      priceCurrency: cost.latestBuy.currency,
       ...withCurrency(row.priceCurrency),
-      originalPurchasePrice: mostRecent.price,
-      nbpRateUsed: rate,
-      status: resolved ? 'complete' : 'missing_cost_basis',
+      ...costFields(cost),
       category: inferCategory(row.name),
     })
   }
 
   const transactions = await buildTransactionData(freshOrderRows, settings)
   return { holdings, transactions, duplicatesSkipped, warnings }
+}
+
+// ─────────────────────────────────────────
+// Cost from the order history
+// ─────────────────────────────────────────
+
+function holdingKey(row: { name: string; exchange: string }): string {
+  return `${row.name}|${row.exchange}`
+}
+
+/** What one instrument's orders say is still held, and what it cost: see `costFromOrders`. */
+type OrdersCost = {
+  quantity: number
+  /** Average cost per unit in PLN, each buy converted at its own day's rate. Not usable while `missingRates` has any. */
+  averageCostPLN: number
+  /** The same average in the instrument's own currency. */
+  averageCostOriginal: number
+  /** YYYY-MM-DD of the first buy since the position was last at zero. */
+  openedOn: string
+  /** Buys since then. */
+  buys: number
+  latestBuy: EMaklerOrderRow
+  /** Days of buys whose exchange rate couldn't be found. */
+  missingRates: string[]
+}
+
+/**
+ * The units one instrument's orders leave held and their average cost, by the
+ * app's one average-cost rule (`openPosition`, as for XTB and Revolut): every
+ * buy converted to PLN at its own day's rate, sales taking units out at the
+ * average without changing it, and a position sold to zero starting again
+ * from its next buy. Null when nothing is held or nothing was bought.
+ */
+async function costFromOrders(orders: EMaklerOrderRow[], settings?: ProviderSettings): Promise<OrdersCost | null> {
+  const buys = orders.filter((o) => o.side === 'buy')
+  if (buys.length === 0) return null
+
+  const inPLN: Transaction[] = []
+  const inOriginal: Transaction[] = []
+  const missingRates = new Set<string>()
+  for (const [i, o] of orders.entries()) {
+    const day = o.date.slice(0, 10)
+    // A sale's amount plays no part in the cost, so only buys need a rate.
+    let rate = 0
+    if (o.side === 'buy') {
+      const resolved = await resolveRate(o.currency, day, settings)
+      if (!resolved.resolved) missingRates.add(day)
+      rate = resolved.rate
+    }
+    const gross = o.side === 'buy' ? o.price * o.quantityExecuted : 0
+    const row = {
+      id: String(i), accountId: '', type: o.side, date: o.date, quantity: o.quantityExecuted,
+      externalId: o.deduplicationKey, source: 'emakler_import' as const, createdAt: o.date,
+    }
+    inPLN.push({ ...row, amountPLN: -gross * rate })
+    inOriginal.push({ ...row, amountPLN: -gross })
+  }
+
+  const held = openPosition(inPLN)
+  const heldOriginal = openPosition(inOriginal)
+  if (!held || !heldOriginal) return null
+  return {
+    quantity: held.quantity,
+    averageCostPLN: held.averageCostPLN,
+    averageCostOriginal: heldOriginal.averageCostPLN,
+    openedOn: held.openedOn,
+    buys: held.inflows,
+    latestBuy: buys.reduce((a, b) => (a.date > b.date ? a : b)),
+    missingRates: [...missingRates].sort(),
+  }
+}
+
+/** The holding's cost fields from `costFromOrders`; no cost while a buy's rate is missing. */
+function costFields(cost: OrdersCost): Pick<
+  EMaklerHoldingResult,
+  'purchasePrice' | 'purchaseDate' | 'originalPurchasePrice' | 'nbpRateUsed' | 'buyCount' | 'status'
+> {
+  const complete = cost.missingRates.length === 0
+  return {
+    purchasePrice: complete ? cost.averageCostPLN : 0,
+    purchaseDate: cost.openedOn,
+    originalPurchasePrice: cost.averageCostOriginal,
+    nbpRateUsed: complete && cost.averageCostOriginal > 0 ? cost.averageCostPLN / cost.averageCostOriginal : 0,
+    buyCount: cost.buys,
+    status: complete ? 'complete' : 'missing_cost_basis',
+  }
+}
+
+function missingRateWarnings(cost: OrdersCost, name: string): string[] {
+  if (cost.missingRates.length === 0) return []
+  return [
+    `Could not resolve ${cost.latestBuy.currency}/PLN rate for ${name} on ${cost.missingRates.join(', ')}. Enter purchase price manually.`,
+  ]
 }
 
 // ─────────────────────────────────────────

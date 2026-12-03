@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
-import { walkClosingSales, walkPosition, walkSales } from './position'
+import { openPosition, walkClosingSales, walkPosition, walkSales } from './position'
 import type { TradeFees } from './tradeFees'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -523,5 +523,39 @@ describe('walkClosingSales', () => {
     const closes = walkClosingSales([...first, ...second])
     expect([...closes.keys()]).toEqual([first[1].id])
     expect(closes.get(first[1].id)!.profitPLN).toBe(100)
+  })
+})
+
+describe('openPosition', () => {
+  it('gives the units held, their average cost, the first buy’s day and the buy count', () => {
+    const held = openPosition([
+      tx('buy', '2026-01-05', 10, -1000),
+      tx('buy', '2026-02-02', 10, -1500),
+      tx('sell', '2026-02-03', 5, 900),
+    ])
+    expect(held).toEqual({ quantity: 15, averageCostPLN: 125, openedOn: '2026-01-05', inflows: 2 })
+  })
+
+  it('dates a position sold out and bought again from the new buy', () => {
+    const held = openPosition([
+      tx('buy', '2026-01-05', 10, -1000),
+      tx('sell', '2026-01-20', 10, 1200),
+      tx('buy', '2026-02-02', 4, -600),
+    ])
+    expect(held).toEqual({ quantity: 4, averageCostPLN: 150, openedOn: '2026-02-02', inflows: 1 })
+  })
+
+  it('starts again after a sell-out earlier the same day', () => {
+    const held = openPosition([
+      tx('buy', '2026-01-05T10:00:00.000Z', 10, -1000),
+      tx('sell', '2026-02-02T10:00:00.000Z', 10, 1200),
+      tx('buy', '2026-02-02T14:00:00.000Z', 4, -600),
+    ])
+    expect(held).toMatchObject({ openedOn: '2026-02-02', inflows: 1 })
+  })
+
+  it('is null when nothing is held', () => {
+    expect(openPosition([])).toBeNull()
+    expect(openPosition([tx('buy', '2026-01-05', 10, -1000), tx('sell', '2026-01-20', 10, 1200)])).toBeNull()
   })
 })

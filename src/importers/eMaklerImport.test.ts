@@ -1,6 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { DEFAULT_SETTINGS } from '@/types'
 import { buildEMaklerImport } from './eMaklerImport'
-import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
+import { parseEMaklerNumber, type EMaklerOrderRow, type EMaklerPortfolioRow } from './eMaklerParser'
+
+// Made-up USD/PLN rates by day. Days missing here have no rate at all.
+const USD_RATES: Record<string, number> = { '2026-01-05': 4.0, '2026-01-20': 3.9, '2026-02-02': 3.8 }
+vi.mock('@/services/nbp', () => ({
+  getNBPRate: async (_currency: string, date: string) => {
+    const rate = USD_RATES[date.slice(0, 10)]
+    if (!rate) throw new Error('no rate')
+    return rate
+  },
+  getNBPRateRange: async () => { throw new Error('no rate') },
+  getNBPRateToday: async () => { throw new Error('no rate') },
+}))
 
 // PLN-only fixtures: resolveRate short-circuits to 1 without touching the NBP API,
 // so these stay hermetic.
@@ -127,5 +140,83 @@ describe('buildEMaklerImport — re-import safety', () => {
 
     expect(transactions).toHaveLength(0)
     expect(duplicatesSkipped).toBe(1)
+  })
+})
+
+describe('buildEMaklerImport — cost is the average of the buys (#101)', () => {
+  const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', ...o })
+  const usdPortfolio = (quantity: number) =>
+    portfolio({ name: 'SAMPLE CORP', exchange: 'US', quantity, currentPrice: 160, priceCurrency: 'USD', totalValuePLN: quantity * 600 })
+  const twoBuys = [
+    usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
+    usd({ quantityExecuted: 10, price: 150, date: '2026-02-02T10:00:00.000Z' }),
+  ]
+
+  it('averages every buy, each converted at its own day’s rate, with a portfolio file', async () => {
+    const { holdings, warnings } = await buildEMaklerImport([usdPortfolio(20)], twoBuys, new Set(), DEFAULT_SETTINGS)
+
+    // (10 × 100 × 4.0 + 10 × 150 × 3.8) / 20 = 485 PLN; 125 USD in the file's currency
+    expect(holdings[0]).toMatchObject({ quantity: 20, purchaseDate: '2026-01-05', buyCount: 2, status: 'complete' })
+    expect(holdings[0].purchasePrice).toBeCloseTo(485)
+    expect(holdings[0].originalPurchasePrice).toBeCloseTo(125)
+    expect(warnings).toEqual([])
+  })
+
+  it('averages every buy with the order history alone', async () => {
+    const { holdings } = await buildEMaklerImport([], twoBuys, new Set(), DEFAULT_SETTINGS)
+
+    expect(holdings[0]).toMatchObject({ quantity: 20, purchaseDate: '2026-01-05', buyCount: 2, status: 'complete' })
+    expect(holdings[0].purchasePrice).toBeCloseTo(485)
+  })
+
+  it('keeps the average through a sale', async () => {
+    const orders = [...twoBuys, usd({ side: 'sell', quantityExecuted: 5, price: 999, date: '2026-02-03T10:00:00.000Z' })]
+    const { holdings } = await buildEMaklerImport([], orders, new Set(), DEFAULT_SETTINGS)
+
+    expect(holdings[0].quantity).toBe(15)
+    expect(holdings[0].purchasePrice).toBeCloseTo(485)
+  })
+
+  it('starts again from the next buy after the position was sold out', async () => {
+    const orders = [
+      usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
+      usd({ side: 'sell', quantityExecuted: 10, price: 120, date: '2026-01-20T10:00:00.000Z' }),
+      usd({ quantityExecuted: 4, price: 150, date: '2026-02-02T10:00:00.000Z' }),
+    ]
+    const { holdings } = await buildEMaklerImport([usdPortfolio(4)], orders, new Set(), DEFAULT_SETTINGS)
+
+    expect(holdings[0]).toMatchObject({ purchaseDate: '2026-02-02', buyCount: 1 })
+    expect(holdings[0].purchasePrice).toBeCloseTo(150 * 3.8)
+    expect(holdings[0].nbpRateUsed).toBeCloseTo(3.8)
+  })
+
+  it('gives the same cost when the same file is imported again', async () => {
+    const keys = new Set(twoBuys.map((o) => o.deduplicationKey))
+    const { holdings, transactions } = await buildEMaklerImport([usdPortfolio(20)], twoBuys, keys, DEFAULT_SETTINGS)
+
+    expect(transactions).toHaveLength(0)
+    expect(holdings[0].purchasePrice).toBeCloseTo(485)
+  })
+
+  it('leaves the cost to be entered when a buy’s rate is missing', async () => {
+    const orders = [...twoBuys, usd({ quantityExecuted: 1, price: 150, date: '2026-03-09T10:00:00.000Z' })]
+    const { holdings, warnings } = await buildEMaklerImport([usdPortfolio(21)], orders, new Set(), DEFAULT_SETTINGS)
+
+    expect(holdings[0]).toMatchObject({ purchasePrice: 0, status: 'missing_cost_basis' })
+    expect(warnings).toEqual(['Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.'])
+  })
+})
+
+describe('parseEMaklerNumber (#101)', () => {
+  it('reads thousands written with a space or a non-breaking space', () => {
+    expect(parseEMaklerNumber('1 234,50')).toBe(1234.5)
+    expect(parseEMaklerNumber('1\u00a0234,50')).toBe(1234.5)
+    expect(parseEMaklerNumber('12\u202f345 678,9')).toBe(12345678.9)
+  })
+
+  it('reads plain numbers as before', () => {
+    expect(parseEMaklerNumber('12,5')).toBe(12.5)
+    expect(parseEMaklerNumber(' 400 ')).toBe(400)
+    expect(parseEMaklerNumber('0,0001')).toBe(0.0001)
   })
 })

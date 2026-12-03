@@ -44,6 +44,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an account. Letters like "ł", "ß" and "æ" now become "l", "ss" and "ae" in the address instead of
   being dropped ("Złote" → "zlote"), and accounts that already share a name, e.g. from a restored
   backup, each open their own page.
+- **eMakler imports use the average of your buys as the cost** — a holding added from eMakler
+  files used to get the price and date of its most recent buy only, so 10 shares at 100 USD and
+  10 at 150 USD cost 150 USD each instead of 125. Now the cost is the average of the buys, each
+  converted to PLN at its own day's NBP rate, the same way as for XTB and Revolut: a sale doesn't
+  change it, a position sold out and bought again starts from the new buy, and the purchase date
+  is the first buy of the shares you hold. Importing the same file again gives the same cost. In
+  the preview, a holding bought more than once shows "avg 125,00 USD from 2 buys since …" when you
+  point at its price. Numbers written with a space between thousands ("1 234,50") are read in
+  full instead of as 1.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so

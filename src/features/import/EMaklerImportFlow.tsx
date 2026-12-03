@@ -36,6 +36,7 @@ import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard } from './ImportCard
 import { NotInFile, WrongAccountNote } from './NotInFile'
 import { soldChoiceCloses, soldChoiceErrors, type SoldChoices } from './soldChoices'
 import {
+  costHint,
   eMaklerTransactions,
   holdingKey,
   planEMaklerPreview,
@@ -459,10 +460,7 @@ export function EMaklerImportFlow({
                   <tbody>
                     {previewRows.map((row, i) => {
                       const h = row.importHolding
-                      const fxTitle =
-                        h && h.priceCurrency !== 'PLN' && h.nbpRateUsed > 0
-                          ? `${h.originalPurchasePrice.toFixed(2).replace('.', ',')} ${h.priceCurrency} @ NBP ${h.nbpRateUsed.toFixed(4).replace('.', ',')} (${h.purchaseDate})`
-                          : undefined
+                      const fxTitle = h ? costHint(h) : undefined
                       // Sold and kept rows show the holding as it stands, read as
                       // disabled: dim every cell but the status badge.
                       const fromExisting = row.action === 'sold' || row.action === 'kept'

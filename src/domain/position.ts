@@ -223,6 +223,44 @@ export function lastClosedCycle(transactions: Transaction[], tradeFees: TradeFee
   return position.quantity === 0 ? last : null
 }
 
+/** What is still held of a position: see {@link openPosition}. */
+export type OpenPosition = {
+  /** Units still held. Above zero. */
+  quantity: number
+  /** Their average cost, per unit, in PLN. */
+  averageCostPLN: number
+  /** YYYY-MM-DD of the first buy or receive since the position last stood empty: when the units held were bought. */
+  openedOn: string
+  /** How many buys and receives came in since then. */
+  inflows: number
+}
+
+/**
+ * The same walk again, for what is still held: the units, their average cost,
+ * and the day of the first inflow since the position last stood empty (a
+ * position sold out and bought again dates from the new buy). Null when
+ * nothing is held. Takes the same input as {@link walkPosition}. Used to turn a
+ * broker's trade history into a holding (XTB, eMakler).
+ */
+export function openPosition(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): OpenPosition | null {
+  const round: { openedBy: Transaction | null; inflows: number } = { openedBy: null, inflows: 0 }
+  const { quantity, averageCostPLN } = walk(
+    transactions,
+    tradeFees,
+    undefined,
+    () => {
+      round.openedBy = null
+      round.inflows = 0
+    },
+    (t) => {
+      round.openedBy ??= t
+      round.inflows++
+    },
+  )
+  if (quantity === 0 || !round.openedBy) return null
+  return { quantity, averageCostPLN, openedOn: round.openedBy.date.slice(0, 10), inflows: round.inflows }
+}
+
 function walk(
   transactions: Transaction[],
   tradeFees: TradeFees,
