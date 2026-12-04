@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { StrictMode, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { SettingsProvider, useSettings } from '@/context/SettingsContext'
 import { StorageErrorBanner } from '@/components/layout/StorageErrorBanner'
 import { KEYS } from '@/storage/portfolioStore'
 import type { Account, Holding, Transaction } from '@/types'
@@ -11,14 +11,22 @@ import { priceBasis } from '@/domain/priceUpdates'
 
 type Ctx = ReturnType<typeof usePortfolio>
 
-/** Captures the live context value so tests can call actions directly. */
+/** Captures the live context values so tests can call actions directly. */
 let ctx: Ctx
+let settingsCtx: ReturnType<typeof useSettings>
 function Probe() {
   const value = usePortfolio()
   useEffect(() => {
     ctx = value
   })
   return <p>portfolio children</p>
+}
+function SettingsProbe() {
+  const value = useSettings()
+  useEffect(() => {
+    settingsCtx = value
+  })
+  return null
 }
 
 function renderProvider() {
@@ -29,6 +37,7 @@ function renderProvider() {
       <SettingsProvider>
         <StorageErrorBanner />
         <Probe />
+        <SettingsProbe />
       </SettingsProvider>
     </PortfolioProvider>
   )
@@ -136,8 +145,7 @@ describe('PortfolioProvider — failed saves', () => {
 
   it('keeps the app running with a save error when storage is full at startup', () => {
     seedValidStore()
-    // Portfolio keys only: SettingsProvider's own save has the same unhandled
-    // quota problem, which is outside this issue.
+    // Portfolio keys only; a failed settings save is covered below.
     failWritesTo([KEYS.ACCOUNTS, KEYS.SNAPSHOTS, KEYS.TRANSACTIONS])
 
     renderProvider()
@@ -146,6 +154,42 @@ describe('PortfolioProvider — failed saves', () => {
     expect(ctx.loadError).toBeNull()
     expect(ctx.saveError).toMatch(/Browser storage is full/)
     expect(screen.getByRole('alert')).toBeTruthy()
+  })
+})
+
+describe('SettingsProvider — failed saves (#106)', () => {
+  it('shows the storage-full message instead of the crash screen, and clears it after the next successful save', () => {
+    seedValidStore()
+    renderProvider()
+
+    const setItem = failWritesTo([KEYS.SETTINGS])
+    act(() => settingsCtx.updateUserAvatar('data:image/jpeg;base64,AAAA'))
+
+    expect(screen.getByText('portfolio children')).toBeTruthy()
+    expect(settingsCtx.settingsSaveError).toMatch(/Browser storage is full/)
+    expect(screen.getByRole('alert').textContent).toMatch(/could not save "ft_settings"/)
+
+    setItem.mockRestore()
+    act(() => settingsCtx.updateUserAvatar(undefined))
+
+    expect(settingsCtx.settingsSaveError).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows nothing for a failed save that isn’t a full storage', () => {
+    seedValidStore()
+    renderProvider()
+    const realSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === KEYS.SETTINGS) throw new DOMException('Denied', 'SecurityError')
+      realSetItem.call(this, key, value)
+    })
+
+    // writeKey logs and swallows non-quota failures, so nothing is shown.
+    act(() => settingsCtx.updateUserName('Sam'))
+
+    expect(settingsCtx.settingsSaveError).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 
