@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the preview, a holding bought more than once shows "avg 125,00 USD from 2 buys since …" when you
   point at its price. Numbers written with a space between thousands ("1 234,50") are read in
   full instead of as 1.
+- **Clearer warning when Cash is below zero** — the Cash panel's warning now looks like its other
+  note (a title row with the icon on the right, then the explanation) in warning colours, and
+  says what to import: XTB's Cash Operations export, starting from your first deposit.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so

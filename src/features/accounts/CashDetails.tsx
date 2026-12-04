@@ -13,6 +13,10 @@ import { AlertTriangle, CircleInfo } from '@/generated/icons'
 /** Cash is the sum of the account's cash-moving transactions (see `computeAccountCashBalance`). */
 const CASH_NOTE = 'Calculated from this account’s deposits, withdrawals, trades, income, taxes and fees.'
 
+/** Cash below zero almost always means deposits are missing from the import. */
+const BELOW_ZERO_NOTE =
+  'Some deposits for this account aren’t imported yet. Import XTB’s Cash Operations export starting from your first deposit to see the real balance.'
+
 const UNCOUNTED_NOTE: Record<UncountedSource, { one: string; many: string }> = {
   emakler_import: {
     one: 'It came from an eMakler import and was paid from a bank account outside Vestly.',
@@ -87,18 +91,34 @@ function ActivityLink({ accountId, children }: { accountId: string; children: Re
   )
 }
 
+const NOTE_TONES = {
+  muted: { box: 'bg-muted text-foregroundMuted', icon: 'text-foregroundMuted' },
+  warning: { box: 'bg-warningForeground text-foreground', icon: 'text-warning' },
+} as const
+
+/** A note in the Cash panel: a title row with an icon on the right, then the explanation. */
+function PanelNote({ title, body, tone, Icon }: {
+  title: string
+  body: string
+  tone: keyof typeof NOTE_TONES
+  Icon: typeof CircleInfo
+}) {
+  const colours = NOTE_TONES[tone]
+  return (
+    <div className={`rounded-lg overflow-hidden flex flex-col ${colours.box}`}>
+      <div className="p-3 flex items-center justify-between gap-3">
+        <p className={`text-xs font-medium ${TABULAR}`}>{title}</p>
+        <Icon size={16} className={`${colours.icon} shrink-0`} aria-hidden="true" />
+      </div>
+      <p className="border-t border-surface p-3 text-xs leading-[1.5]">{body}</p>
+    </div>
+  )
+}
+
 /** Transactions that don't move this account's cash, and why. */
 function UncountedNote({ count, source }: { count: number; source: UncountedSource }) {
   const title = count === 1 ? '1 trade isn’t counted.' : `${count} trades aren’t counted.`
-  return (
-    <div className="rounded-lg overflow-hidden flex flex-col">
-      <div className="bg-muted p-3 flex items-center justify-between gap-3">
-        <p className={`text-xs font-medium text-foregroundMuted ${TABULAR}`}>{title}</p>
-        <CircleInfo size={16} className="text-foregroundMuted shrink-0" aria-hidden="true" />
-      </div>
-      <p className="bg-muted border-t border-surface p-3 text-xs text-foregroundMuted leading-[1.5]">{UNCOUNTED_NOTE[source][count === 1 ? 'one' : 'many']}</p>
-    </div>
-  )
+  return <PanelNote tone="muted" Icon={CircleInfo} title={title} body={UNCOUNTED_NOTE[source][count === 1 ? 'one' : 'many']} />
 }
 
 /**
@@ -127,12 +147,8 @@ export function CashDetails({ accountId }: { accountId: string }) {
         </p>
         <p className="mt-2 text-sm text-foregroundMuted leading-[1.5] tracking-[-0.35px]">{CASH_NOTE}</p>
         {balance < 0 && (
-          <div className="mt-3 bg-warningForeground rounded-lg p-3 flex items-start gap-2">
-            <AlertTriangle size={16} className="text-warning shrink-0" aria-hidden="true" />
-            <p className="text-xs text-foreground leading-[1.5]">
-              <strong className="font-semibold">Cash is below zero.</strong> This usually means some of this
-              account’s deposits haven’t been imported yet. Import them to see the real balance.
-            </p>
+          <div className="mt-3">
+            <PanelNote tone="warning" Icon={AlertTriangle} title="Cash is below zero." body={BELOW_ZERO_NOTE} />
           </div>
         )}
       </section>
