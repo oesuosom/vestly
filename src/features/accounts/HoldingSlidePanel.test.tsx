@@ -291,7 +291,17 @@ describe('HoldingSlidePanel — the Cash row', () => {
     // A true minus (U+2212), not a hyphen, in the balance and the total row.
     expect(balance.textContent).toBe('−300,00 PLN')
     expect(ledgerRows().at(-1)).toEqual(['Cash', '1', '−300,00 PLN'])
-    expect(screen.getByText('Cash is below zero.')).toBeTruthy()
+    const title = screen.getByText('Cash is below zero.')
+    const note = title.parentElement!.parentElement!
+    expect(note.className).toContain('bg-warningForeground')
+    expect(note.lastElementChild!.textContent).toBe(
+      'Some deposits for this account aren’t imported yet. Import XTB’s Cash Operations export starting from your first deposit to see the real balance.',
+    )
+  })
+
+  it('doesn’t warn when cash is exactly zero', () => {
+    renderCash([tx({ type: 'deposit', amountPLN: 300 }), tx({ type: 'buy', amountPLN: -300, quantity: 2, instrument: 'Initech' })])
+    expect(screen.queryByText('Cash is below zero.')).toBeNull()
   })
 
   it('doesn’t warn for a positive balance', () => {
