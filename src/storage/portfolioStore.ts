@@ -8,7 +8,7 @@ import {
   type Snapshot,
   type Transaction,
 } from '@/types'
-import { migrateEMaklerOrderKey, migrateIfNeeded, migrateLegacyExchangeCodes } from './migrations'
+import { migrateIfNeeded, migrateLegacyExchangeCodes } from './migrations'
 import { loadHistoricalPricesCache, saveHistoricalPricesCache } from './historicalPriceStorage'
 
 /**
@@ -353,16 +353,11 @@ export function initializeStore(): void {
   migrateExchangeCodes()
 }
 
-/** eMakler's processed order keys (see `loadEMaklerOrderKeys`). */
-export const EMAKLER_ORDER_KEYS = 'ft_emakler_order_keys'
-
-/** Rewrite legacy exchange codes inside stored eMakler order keys, so the same file still dedupes. */
-function migrateEMaklerOrderKeys(): void {
-  const keys = readKey<unknown>(EMAKLER_ORDER_KEYS, null)
-  if (!Array.isArray(keys)) return
-  const next = keys.map((k) => (typeof k === 'string' ? migrateEMaklerOrderKey(k) : k))
-  if (next.some((k, i) => k !== keys[i])) writeCacheKey(EMAKLER_ORDER_KEYS, next)
-}
+/**
+ * eMakler's own list of imported orders, from before they were read from the
+ * transaction log (#105). Removed on start.
+ */
+const OLD_EMAKLER_ORDER_KEYS = 'ft_emakler_order_keys'
 
 /** The price cache before holdings had their own price currency (see priceFetcher's CACHE_KEY). */
 const OLD_PRICE_CACHE_KEY = 'ft_price_cache_v2'
@@ -375,11 +370,10 @@ const OLD_PRICE_CACHE_KEY = 'ft_price_cache_v2'
 function migrateExchangeCodes(): void {
   try {
     localStorage.removeItem(OLD_PRICE_CACHE_KEY)
+    localStorage.removeItem(OLD_EMAKLER_ORDER_KEYS)
   } catch {
     // Storage unavailable: nothing to remove.
   }
-
-  migrateEMaklerOrderKeys()
 
   const store = getStore()
   const { store: migrated, changedHoldingIds } = migrateLegacyExchangeCodes(store)

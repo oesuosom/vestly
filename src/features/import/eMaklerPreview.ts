@@ -106,8 +106,8 @@ export function planEMaklerPreview(
   if (missing.length === 0) return { rows, missing: [], noOverlap }
 
   // What the upload's sales do to each missing holding, tried against the log
-  // as the import would leave it. Rows already in the log (Reimport All) are
-  // skipped, as importTransactions does.
+  // as the import would leave it. Rows already in the log are skipped, as
+  // importTransactions does.
   const known = new Set(transactions.map((t) => t.externalId))
   const uploaded = eMaklerTransactions(result, account.id, (name, exchange) => byKey.get(holdingKey(name, exchange))?.ticker, '')
   const log = [...transactions, ...uploaded.filter((t) => !known.has(t.externalId))]

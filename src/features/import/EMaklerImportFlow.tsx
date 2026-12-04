@@ -15,8 +15,7 @@ import {
 } from '@/importers/eMaklerParser'
 import {
   buildEMaklerImport,
-  loadEMaklerOrderKeys,
-  saveEMaklerOrderKeys,
+  importedEMaklerOrderKeys,
   type EMaklerImportResult,
 } from '@/importers/eMaklerImport'
 import { formatPLN } from '@/utils/formatters'
@@ -101,13 +100,13 @@ const PREVIEW_TABLE_WIDTH = PREVIEW_COLUMNS.reduce((sum, c) => sum + c.width, 0)
 
 type ProcessOutcome =
   | { error: string }
-  | { result: EMaklerImportResult; orderRows: EMaklerOrderRow[]; ordersOnlyMode: boolean }
+  | { result: EMaklerImportResult; ordersOnlyMode: boolean }
 
 /** Parses the selected files and builds the import. Never rejects — failures come back as `{ error }`. */
 async function processEMaklerFiles(
   files: EMaklerImportFlowProps['files'],
   settings: Settings,
-  forceFresh: boolean,
+  existingKeys: Set<string>,
 ): Promise<ProcessOutcome> {
   try {
     const portfolioFile = files.find((f) => f.type === 'portfolio')?.file
@@ -127,9 +126,8 @@ async function processEMaklerFiles(
       return { error: 'No data could be parsed from the selected files. Please check the files and try again.' }
     }
 
-    const existingKeys = forceFresh ? new Set<string>() : loadEMaklerOrderKeys()
     const result = await buildEMaklerImport(portfolioRows, orderRows, existingKeys, settings)
-    return { result, orderRows, ordersOnlyMode: portfolioRows.length === 0 && orderRows.length > 0 }
+    return { result, ordersOnlyMode: portfolioRows.length === 0 && orderRows.length > 0 }
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'An unexpected error occurred during processing.' }
   }
@@ -167,7 +165,6 @@ export function EMaklerImportFlow({
 
   // Import result
   const [importResult, setImportResult] = useState<EMaklerImportResult | null>(devSeed?.state?.importResult ?? null)
-  const [allOrderRows, setAllOrderRows] = useState<EMaklerOrderRow[]>([])
   const [ordersOnlyMode, setOrdersOnlyMode] = useState(devSeed?.state?.ordersOnlyMode ?? false)
 
   // Per-row overrides
@@ -203,7 +200,6 @@ export function EMaklerImportFlow({
       setProcessingError(outcome.error)
       return
     }
-    setAllOrderRows(outcome.orderRows)
     setOrdersOnlyMode(outcome.ordersOnlyMode)
     setImportResult(outcome.result)
     setSoldChoices({})
@@ -211,16 +207,10 @@ export function EMaklerImportFlow({
     setStep('preview')
   }
 
-  function handleReimport() {
-    setStep('processing')
-    setProcessingError(null)
-    void processEMaklerFiles(files, settings, true).then(applyProcessed)
-  }
-
   // Auto-process on mount
   useEffect(() => {
     if (devSeed) return // dev showcase: state is pre-seeded, skip parsing
-    void processEMaklerFiles(files, settings, false).then(applyProcessed)
+    void processEMaklerFiles(files, settings, importedEMaklerOrderKeys(transactions)).then(applyProcessed)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── Preview rows (sync against existing) ─────────
@@ -347,13 +337,6 @@ export function EMaklerImportFlow({
       ...soldChoiceCloses(soldChoices, missingHoldings, txns),
     ], log)
     setDoneStats({ ...stats, closed: closed.length })
-
-    // Persist processed order deduplication keys
-    const stored = loadEMaklerOrderKeys()
-    for (const order of allOrderRows) {
-      stored.add(order.deduplicationKey)
-    }
-    saveEMaklerOrderKeys(stored)
 
     // Order history alone kept the holdings it has orders for; offer the
     // changes its trades imply, the same step as the XTB and Revolut imports.
@@ -605,9 +588,6 @@ export function EMaklerImportFlow({
 
         <div className="border-t border-borderLight p-5 flex items-center gap-2">
           <p className="flex-1 min-w-0 truncate text-sm font-medium text-accent tracking-[-0.35px]">{footerCounter}</p>
-          {importResult.duplicatesSkipped > 0 && (
-            <Button variant="secondary" onClick={handleReimport}>Reimport All</Button>
-          )}
           <Button variant="secondary" onClick={onBack} className="w-20">Back</Button>
           <Button
             variant="primary"
