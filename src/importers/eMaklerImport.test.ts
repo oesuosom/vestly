@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { DEFAULT_SETTINGS } from '@/types'
-import { buildEMaklerImport } from './eMaklerImport'
+import { DEFAULT_SETTINGS, type Transaction } from '@/types'
+import { buildEMaklerImport, importedEMaklerOrderKeys } from './eMaklerImport'
 import { parseEMaklerNumber, type EMaklerOrderRow, type EMaklerPortfolioRow } from './eMaklerParser'
 
 // Made-up USD/PLN rates by day. Days missing here have no rate at all.
@@ -117,10 +117,9 @@ describe('buildEMaklerImport — sell orders', () => {
 })
 
 describe('buildEMaklerImport — re-import safety', () => {
-  // Backfilling historical sells means clearing ft_emakler_order_keys and
-  // re-importing. That is only safe if a given order yields the same
-  // deduplicationKey every time, because that key becomes the Transaction's
-  // externalId and is what importTransactions() dedups buys on.
+  // An order's deduplicationKey becomes its Transaction's externalId, which is
+  // how the next import knows it's there (importedEMaklerOrderKeys) and what
+  // importTransactions() dedups on. Both need the same key every time.
   it('produces stable dedup keys across repeated runs', async () => {
     const orders = [
       order({ side: 'buy', quantityExecuted: 10, price: 400 }),
@@ -133,13 +132,36 @@ describe('buildEMaklerImport — re-import safety', () => {
       .toEqual(first.transactions.map((t) => t.deduplicationKey))
   })
 
-  it('still honours the stored keys when they are present', async () => {
+  it('skips the orders the transaction log already has', async () => {
     const orders = [order({ side: 'buy' })]
-    const keys = new Set(orders.map((o) => o.deduplicationKey))
-    const { transactions, duplicatesSkipped } = await buildEMaklerImport([portfolio()], orders, keys)
+    const first = await buildEMaklerImport([portfolio()], orders, new Set())
+    const log = first.transactions.map((t) => ({ externalId: t.deduplicationKey, source: 'emakler_import' as const }))
+    const { transactions, duplicatesSkipped } = await buildEMaklerImport([portfolio()], orders, importedEMaklerOrderKeys(log as Transaction[]))
 
     expect(transactions).toHaveLength(0)
     expect(duplicatesSkipped).toBe(1)
+  })
+
+  it('imports every order again once their transactions are gone (#105)', async () => {
+    // Imported into one account, which was then deleted with its transactions:
+    // the log no longer has them, so the same file imports in full.
+    const orders = [order({ side: 'buy' }), order({ side: 'sell', quantityExecuted: 4, date: '2026-04-10T10:00:00.000Z' })]
+    const { transactions, duplicatesSkipped } = await buildEMaklerImport([], orders, importedEMaklerOrderKeys([]))
+
+    expect(transactions).toHaveLength(2)
+    expect(duplicatesSkipped).toBe(0)
+  })
+})
+
+describe('importedEMaklerOrderKeys', () => {
+  it('reads the keys of eMakler transactions only, from every account', () => {
+    const log = [
+      { accountId: 'a', externalId: 'A|PL|d|1|2', source: 'emakler_import' },
+      { accountId: 'b', externalId: 'B|PL|d|1|2', source: 'emakler_import' },
+      { accountId: 'a', externalId: 'xtb-1', source: 'xtb_import' },
+    ] as Transaction[]
+
+    expect([...importedEMaklerOrderKeys(log)]).toEqual(['A|PL|d|1|2', 'B|PL|d|1|2'])
   })
 })
 

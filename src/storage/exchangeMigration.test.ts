@@ -165,14 +165,14 @@ describe('eMakler’s "DEU-XETRA"', () => {
     expect(changedHoldingIds).toEqual(['exeu'])
   })
 
-  it('on start, also in the processed-order keys and the price history', () => {
+  it('on start, also in the price history, and drops eMakler’s old order list (#105)', () => {
     seed(eMaklerStore())
     write('ft_emakler_order_keys', [key('EXAMPLE EUROPE ETF', 'DEU-XETRA'), key('SAMPLE WORLD ETF', 'UK')])
     write(HISTORICAL_PRICES_STORAGE_KEY, historyFor(['exeu', 'swld']))
 
     initializeStore()
 
-    expect(read<string[]>('ft_emakler_order_keys')).toEqual([key('EXAMPLE EUROPE ETF', 'XETRA'), key('SAMPLE WORLD ETF', 'UK')])
+    expect(localStorage.getItem('ft_emakler_order_keys')).toBeNull()
     expect(read<Account[]>(KEYS.ACCOUNTS)[0].holdings[0].exchange).toBe('XETRA')
     expect(read<HistoricalPricesCache>(HISTORICAL_PRICES_STORAGE_KEY).histories.map((h) => h.holdingId)).toEqual(['swld'])
   })

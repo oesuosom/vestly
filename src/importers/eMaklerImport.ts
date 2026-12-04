@@ -12,27 +12,20 @@ import { openPosition } from '@/domain/position'
 import type { Transaction } from '@/types'
 
 // ─────────────────────────────────────────
-// localStorage helpers for order deduplication
+// Orders already imported
 // ─────────────────────────────────────────
 
-const EMAKLER_KEYS_STORAGE = 'ft_emakler_order_keys'
-
-export function loadEMaklerOrderKeys(): Set<string> {
-  try {
-    const raw = localStorage.getItem(EMAKLER_KEYS_STORAGE)
-    if (!raw) return new Set()
-    return new Set(JSON.parse(raw) as string[])
-  } catch {
-    return new Set()
-  }
-}
-
-export function saveEMaklerOrderKeys(keys: Set<string>): void {
-  try {
-    localStorage.setItem(EMAKLER_KEYS_STORAGE, JSON.stringify([...keys]))
-  } catch {
-    // Ignore storage errors
-  }
+/**
+ * The orders already in the transaction log: an imported order's key becomes
+ * its transaction's `externalId`. Read from the log rather than kept in a list
+ * of their own, so deleting an account or holding (which removes its
+ * transactions) lets their orders be imported again (#105). Every account
+ * counts, as `importTransactions` skips an `externalId` the log already has.
+ */
+export function importedEMaklerOrderKeys(transactions: Transaction[]): Set<string> {
+  const keys = new Set<string>()
+  for (const t of transactions) if (t.source === 'emakler_import') keys.add(t.externalId)
+  return keys
 }
 
 // ─────────────────────────────────────────
@@ -200,7 +193,7 @@ async function resolveNbpRate(
  *
  * @param portfolioRows         Parsed portfolio snapshot rows (may be empty)
  * @param orderRows             Parsed order-history rows (may be empty)
- * @param existingOrderKeys     Previously processed deduplicationKeys (for skip logic)
+ * @param existingOrderKeys     Orders already imported (`importedEMaklerOrderKeys`), skipped
  * @param settings              Provider switches — exchange rates come from NBP, then
  *                              EODHD. Without settings, no rates are fetched.
  */

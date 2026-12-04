@@ -56,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Clearer warning when Cash is below zero** — the Cash panel's warning now looks like its other
   note (a title row with the icon on the right, then the explanation) in warning colours, and
   says what to import: XTB's Cash Operations export, starting from your first deposit.
+- **eMakler orders import again after their account is deleted** — eMakler kept its own list of
+  orders already imported, shared by every account and kept when an account was deleted, so
+  importing the same order history into another account skipped every order. Imported orders are
+  now read from the transactions, so deleting an account (or holding) lets its orders come in
+  again, and importing the same file twice still skips them the second time. The old list is
+  removed on start, and so is the preview's "Reimport All" button, which was only there to get
+  around it.
 - **Two holdings of the same stock in one account aren't counted twice** — when an account had
   two open holdings with the same ticker (for example two lots added by hand at different prices)
   and that stock's trades were imported, the chart counted every trade towards each holding, so
