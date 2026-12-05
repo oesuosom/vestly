@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **AI insights use Claude Haiku 5.5** — the Overview and account insights now ask Claude Haiku
+  5.5 instead of Haiku 4.5, at about a tenth of the cost per request. The model thinks briefly
+  before it answers, so its reply is read after that thinking instead of being taken as an empty
+  answer, and if Anthropic declines to write an insight the card says so. Amounts the new model
+  wraps in braces, like {2 000 PLN}, show as plain text (#111).
+
 ## [0.0.5] — 2026-12-05
 
 Choose a holding's price currency, and a round of fixes for data that went missing or came out

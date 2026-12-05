@@ -127,7 +127,7 @@ export function AiProvidersSettingsPage() {
       <div className="flex flex-col rounded-lg overflow-clip shrink-0">
         <div className="bg-[#e1e4fe] p-4">
           <p className="text-sm text-[#5d42c7] tracking-[-0.35px] leading-relaxed">
-            Generates AI portfolio summaries on the overview page. Only Haiku is used — very low cost (~$0.01 per summary).
+            Generates AI summaries on the overview and account pages. Only Claude Haiku 5.5 is used — very low cost (well under $0.01 per summary).
           </p>
         </div>
       </div>

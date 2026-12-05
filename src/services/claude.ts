@@ -23,7 +23,8 @@ export type InsightInput = {
 }
 
 type ClaudeResponse = {
-  content: Array<{ type: string; text: string }>
+  stop_reason?: string
+  content?: Array<{ type: string; text?: string }>
 }
 
 function formatPLN(value: number): string {
@@ -211,7 +212,7 @@ SAVINGS
 
 For Polish government bonds, the ticker encodes maturity: EDOMMYY means it matures in month MM of year 20YY (e.g. EDO0535 → May 2035, EDO0935 → September 2035).
 
-Use markup: wrap positive amounts and percentages in {+X} (e.g. {+329 PLN}, {+40.9%}), negative amounts and percentages in {-X} (e.g. {-14.2%}, {-50 PLN}), ticker and instrument names in [TICKER]. No financial advice language.`
+Use markup: wrap positive amounts and percentages in {+X} (e.g. {+329 PLN}, {+40.9%}), negative amounts and percentages in {-X} (e.g. {-14.2%}, {-50 PLN}), ticker and instrument names in [TICKER]. Amounts that are neither a gain nor a loss (the account's value, what was invested, a holding's value) stay plain, with no braces. No financial advice language.`
 
 /** A non-2xx answer from Anthropic, with the reason Anthropic gave. */
 export class AnthropicApiError extends Error {
@@ -250,6 +251,7 @@ export function describeInsightError(err: unknown): string {
     return `Anthropic answered: ${said} (${status}). Try again, or check Settings → AI Providers.`
   }
   if (err instanceof EmptyAnswerError) return 'Anthropic sent back an empty answer. Try again.'
+  if (err instanceof DeclinedError) return 'Anthropic declined to write this insight. Try again later.'
   return "Couldn't reach Anthropic. Check your connection, then try again."
 }
 
@@ -260,11 +262,57 @@ class EmptyAnswerError extends Error {
   }
 }
 
+/** Anthropic's safety checks turned the request down (stop_reason "refusal"). */
+class DeclinedError extends Error {
+  constructor() {
+    super('Claude API declined the request')
+    this.name = 'DeclinedError'
+  }
+}
+
 const CLAUDE_HEADERS = {
   'anthropic-version': '2023-06-01',
   'anthropic-dangerous-direct-browser-access': 'true',
   'content-type': 'application/json',
 }
+
+/** The model behind both insights, named once (#111). */
+export const CLAUDE_MODEL = 'claude-haiku-5-5'
+
+type ClaudeMessage = { role: 'user' | 'assistant'; content: string }
+
+/**
+ * A Messages API request body. Haiku 5.5 thinks before it answers and that
+ * thinking counts toward max_tokens, so the caps leave room for it; low effort
+ * keeps it short. It refuses temperature, so none is sent.
+ */
+function claudeRequestBody(system: string, messages: ClaudeMessage[], maxTokens: number): string {
+  return JSON.stringify({
+    model: CLAUDE_MODEL,
+    max_tokens: maxTokens,
+    output_config: { effort: 'low' },
+    system,
+    messages,
+  })
+}
+
+/**
+ * The answer's text. The reply can start with thinking blocks, so text blocks
+ * are picked by type, not position. Undefined when there's no text (e.g. the
+ * token cap ran out while thinking).
+ */
+function answerText(data: ClaudeResponse): string | undefined {
+  if (data.stop_reason === 'refusal') throw new DeclinedError()
+  const text = (data.content ?? [])
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('')
+    .trim()
+  return text || undefined
+}
+
+const ACCOUNT_INSIGHT_MAX_TOKENS = 2000
+const PORTFOLIO_INSIGHT_MAX_TOKENS = 1000
 
 export async function generateAccountInsight(input: AccountInsightInput, settings: ProviderSettings): Promise<string> {
   assertProviderOn(settings, 'anthropic')
@@ -274,19 +322,12 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
   const res = await fetch('/api/anthropic/v1/messages', {
     method: 'POST',
     headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 800,
-      temperature: 0.3,
-      system: ACCOUNT_INSIGHT_SYSTEM,
-      messages: [{ role: 'user', content: userMessage }],
-    }),
+    body: claudeRequestBody(ACCOUNT_INSIGHT_SYSTEM, [{ role: 'user', content: userMessage }], ACCOUNT_INSIGHT_MAX_TOKENS),
   })
 
   if (!res.ok) throw await AnthropicApiError.from(res)
 
-  const data = (await res.json()) as ClaudeResponse
-  const text = data.content?.[0]?.text?.trim()
+  const text = answerText((await res.json()) as ClaudeResponse)
   if (!text) throw new EmptyAnswerError()
 
   // If too short (< 30 words), retry once with an explicit nudge
@@ -295,12 +336,9 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
     const retryRes = await fetch('/api/anthropic/v1/messages', {
       method: 'POST',
       headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 800,
-        temperature: 0.3,
-        system: ACCOUNT_INSIGHT_SYSTEM,
-        messages: [
+      body: claudeRequestBody(
+        ACCOUNT_INSIGHT_SYSTEM,
+        [
           { role: 'user', content: userMessage },
           { role: 'assistant', content: text },
           {
@@ -308,11 +346,13 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
             content: `That summary is only ${wordCount} words — too short. Expand it to 35–45 words by adding one more specific fact from the data (e.g. the largest holding's allocation, a maturity date, or the remaining annual limit). Output only the revised summary.`,
           },
         ],
-      }),
+        ACCOUNT_INSIGHT_MAX_TOKENS,
+      ),
     })
     if (retryRes.ok) {
-      const retryData = (await retryRes.json()) as ClaudeResponse
-      const retryText = retryData.content?.[0]?.text?.trim()
+      const data = (await retryRes.json()) as ClaudeResponse
+      // A declined retry keeps the first summary, as an empty one does.
+      const retryText = data.stop_reason === 'refusal' ? undefined : answerText(data)
       if (retryText) return retryText
     }
   }
@@ -324,8 +364,8 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
 // Returns an array of strings and React elements for inline rendering.
 export function parseAccountInsightMarkup(text: string): Array<string | { type: 'positive' | 'negative' | 'ticker'; text: string }> {
   const parts: Array<string | { type: 'positive' | 'negative' | 'ticker'; text: string }> = []
-  // Matches {+...}, {-...}, and [...]
-  const pattern = /(\{\+[^}]+\}|\{-[^}]+\}|\[[^\]]+\])/g
+  // Matches {+...}, {-...}, any other {...}, and [...]
+  const pattern = /(\{[^}]+\}|\[[^\]]+\])/g
   let last = 0
   let match: RegExpExecArray | null
 
@@ -336,8 +376,12 @@ export function parseAccountInsightMarkup(text: string): Array<string | { type: 
     const token = match[0]
     if (token.startsWith('{+')) {
       parts.push({ type: 'positive', text: token.slice(2, -1) })
-    } else if (token.startsWith('{-')) {
-      parts.push({ type: 'negative', text: token.slice(1, -1) })
+    } else if (token.startsWith('{-') || token.startsWith('{−')) {
+      // A hyphen or a true minus sign; shown as a hyphen, like the app's own amounts.
+      parts.push({ type: 'negative', text: '-' + token.slice(2, -1) })
+    } else if (token.startsWith('{')) {
+      // Haiku 5.5 sometimes wraps plain amounts too, e.g. {2 000 PLN}: show them plain.
+      parts.push(token.slice(1, -1))
     } else {
       parts.push({ type: 'ticker', text: token.slice(1, -1) })
     }
@@ -359,19 +403,16 @@ export async function generateInsight(input: InsightInput, settings: ProviderSet
   const res = await fetch('/api/anthropic/v1/messages', {
     method: 'POST',
     headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 250,
-      system:
-        'You are a personal finance briefing assistant for a Polish investor. Write exactly 2-3 sentences in English. Be concrete with numbers in PLN. Mention upcoming dividends if close (under 10 days). Reference news headlines to explain why specific holdings moved — but only if the connection is plausible. Tone: factual, friendly, conversational — like a trusted dashboard assistant. No financial advice language.',
-      messages: [{ role: 'user', content: userMessage }],
-    }),
+    body: claudeRequestBody(
+      'You are a personal finance briefing assistant for a Polish investor. Write exactly 2-3 sentences in English. Be concrete with numbers in PLN. Mention upcoming dividends if close (under 10 days). Reference news headlines to explain why specific holdings moved — but only if the connection is plausible. Tone: factual, friendly, conversational — like a trusted dashboard assistant. No financial advice language.',
+      [{ role: 'user', content: userMessage }],
+      PORTFOLIO_INSIGHT_MAX_TOKENS,
+    ),
   })
 
   if (!res.ok) throw await AnthropicApiError.from(res)
 
-  const data = (await res.json()) as ClaudeResponse
-  const text = data.content?.[0]?.text
+  const text = answerText((await res.json()) as ClaudeResponse)
   if (!text) throw new EmptyAnswerError()
-  return text.trim()
+  return text
 }
