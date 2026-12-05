@@ -36,10 +36,15 @@ export async function getNBPRate(currency: string, date: string, settings: Provi
  * NBP limit: max 367 days per request. For longer ranges this function
  * splits into yearly chunks and merges the results.
  *
+ * A chunk NBP has no rates for (404, e.g. only a weekend) adds nothing. Any
+ * other failure throws, so a partly loaded range is never taken as complete
+ * (#109).
+ *
  * @param currency  ISO currency code, e.g. 'USD', 'EUR'
  * @param startDate yyyy-MM-dd
  * @param endDate   yyyy-MM-dd
  * @throws ProviderOffError while NBP is switched off
+ * @throws Error when a chunk can't be loaded
  */
 export async function getNBPRateRange(
   currency: string,
@@ -65,17 +70,15 @@ export async function getNBPRateRange(
     const from = chunkStart.toISOString().slice(0, 10)
     const to = chunkEnd.toISOString().slice(0, 10)
 
-    try {
-      const url = `${NBP_BASE}/${cur}/${from}/${to}/?format=json`
-      const res = await fetch(url)
-      if (res.ok) {
-        const data = (await res.json()) as NBPRangeResponse
-        for (const rate of data.rates ?? []) {
-          result.set(rate.effectiveDate, rate.mid)
-        }
+    const url = `${NBP_BASE}/${cur}/${from}/${to}/?format=json`
+    const res = await fetch(url)
+    if (res.ok) {
+      const data = (await res.json()) as NBPRangeResponse
+      for (const rate of data.rates ?? []) {
+        result.set(rate.effectiveDate, rate.mid)
       }
-    } catch {
-      // If a chunk fails, continue — partial data is better than nothing
+    } else if (res.status !== 404) {
+      throw new Error(`NBP: HTTP ${res.status} for ${currency} ${from}–${to}`)
     }
 
     chunkStart = new Date(chunkEnd)
@@ -83,22 +86,6 @@ export async function getNBPRateRange(
   }
 
   return result
-}
-
-/**
- * Fetch today's exchange rate from NBP.
- * Useful as a fallback when the historical date is too recent or unavailable.
- * @param currency  ISO currency code, e.g. 'USD', 'GBP'
- */
-export async function getNBPRateToday(currency: string, settings: ProviderSettings): Promise<number> {
-  assertProviderOn(settings, 'nbp')
-  const url = `${NBP_BASE}/${currency.toLowerCase()}/today/?format=json`
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`NBP today: HTTP ${res.status} for ${currency}`)
-  const data = (await res.json()) as NBPResponse
-  const mid = data.rates?.[0]?.mid
-  if (!mid || isNaN(mid)) throw new Error(`NBP today: invalid rate for ${currency}`)
-  return mid
 }
 
 /**

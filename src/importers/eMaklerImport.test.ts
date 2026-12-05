@@ -12,7 +12,6 @@ vi.mock('@/services/nbp', () => ({
     return rate
   },
   getNBPRateRange: async () => { throw new Error('no rate') },
-  getNBPRateToday: async () => { throw new Error('no rate') },
 }))
 
 // PLN-only fixtures: resolveRate short-circuits to 1 without touching the NBP API,

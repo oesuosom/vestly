@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer, and if Anthropic declines to write an insight the card says so. Amounts the new model
   wraps in braces, like {2 000 PLN}, show as plain text (#111).
 
+### Fixed
+
+- **A missing exchange rate no longer turns into a made-up one** — if NBP can't be reached while
+  price history loads, a foreign holding's history is left out and the chart says so, instead of
+  counting its prices as złoty at a rate of 1; nothing wrong is saved, so the next load or Try
+  again fetches it. A day with no NBP rate in the two weeks before it is left out too. Upcoming
+  dividends are converted from their own currency (EUR, GBP, pence, …) at that currency's rate,
+  not all at the USD rate or a fixed 4.0, and one whose rate can't be fetched is left out. An
+  eMakler buy whose rate can't be found shows the missing-rate warning, instead of quietly using
+  today's rate (#109).
+
 ## [0.0.5] — 2026-12-05
 
 Choose a holding's price currency, and a round of fixes for data that went missing or came out

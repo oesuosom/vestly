@@ -34,21 +34,39 @@ type YahooHistoricalResponse = {
 // ─────────────────────────────────────────
 
 /**
- * Given a sorted Map of date→rate, find the most recent rate on or before `date`.
- * Falls back to the earliest available rate if nothing is ≤ date.
+ * How far back a day may borrow NBP's rate. NBP publishes none on weekends
+ * and Polish holidays, so a trading day abroad can need the rate from a few
+ * days before; anything older is no rate at all.
  */
-function lookupRate(rateMap: Map<string, number>, date: string): number {
-  const dates = [...rateMap.keys()].sort()
-  let result: number | undefined
-  for (const d of dates) {
-    if (d <= date) result = rateMap.get(d)
-    else break
+export const MAX_RATE_AGE_DAYS = 14
+
+/** `yyyy-MM-dd` `days` days before `date`. */
+function daysBefore(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Each point's PLN price at NBP's latest rate on or before its day, no older
+ * than {@link MAX_RATE_AGE_DAYS}. A point with no such rate is left out, never
+ * converted at a made-up one (#109). `points` are sorted by date.
+ */
+export function convertAtNbpRates(
+  points: { date: string; priceNative: number }[],
+  currency: string,
+  rates: Map<string, number>,
+): HoldingPricePoint[] {
+  const rateDays = [...rates.keys()].sort()
+  const converted: HoldingPricePoint[] = []
+  let next = 0
+  let latest: string | undefined
+  for (const p of points) {
+    while (next < rateDays.length && rateDays[next] <= p.date) latest = rateDays[next++]
+    if (latest === undefined || latest < daysBefore(p.date, MAX_RATE_AGE_DAYS)) continue
+    converted.push({ date: p.date, pricePLN: priceToPLN(p.priceNative, currency, rates.get(latest)!) })
   }
-  // Fallback: use earliest rate if date is before all available data
-  if (result === undefined && dates.length > 0) {
-    result = rateMap.get(dates[0])
-  }
-  return result ?? 1
+  return converted
 }
 
 // ─────────────────────────────────────────
@@ -65,7 +83,10 @@ type FetchedSeries = {
 
 /**
  * Native prices in PLN. A PLN series is returned as it is; otherwise NBP's
- * rates for the currency's rate currency (GBP for GBX) over the series' dates.
+ * rates for the currency's rate currency (GBP for GBX) over the series' dates,
+ * from a little before the first so it has a rate too. Throws when NBP can't
+ * be reached, so the series fails as a whole and nothing half-converted is
+ * cached; days NBP has no recent rate for are left out.
  */
 async function nativeToPLN(
   rawPoints: { date: string; priceNative: number }[],
@@ -73,8 +94,10 @@ async function nativeToPLN(
   settings: ProviderSettings,
 ): Promise<HoldingPricePoint[]> {
   if (currency === 'PLN') return rawPoints.map((p) => ({ date: p.date, pricePLN: p.priceNative }))
-  const rateMap = await getNBPRateRange(rateCurrency(currency), rawPoints[0].date, rawPoints[rawPoints.length - 1].date, settings)
-  return rawPoints.map((p) => ({ date: p.date, pricePLN: priceToPLN(p.priceNative, currency, lookupRate(rateMap, p.date)) }))
+  const first = rawPoints[0].date
+  const last = rawPoints[rawPoints.length - 1].date
+  const rates = await getNBPRateRange(rateCurrency(currency), daysBefore(first, MAX_RATE_AGE_DAYS), last, settings)
+  return convertAtNbpRates(rawPoints, currency, rates)
 }
 
 async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, range = '5y', retries = 1, attempt = 0): Promise<FetchedSeries> {

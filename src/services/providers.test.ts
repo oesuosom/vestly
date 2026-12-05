@@ -15,7 +15,7 @@ import { fetchUpcomingDividends } from '@/services/market-data/eodhdDividends'
 import { fetchCoinGeckoHistory, fetchCoinGeckoSpotPrices } from '@/services/market-data/coinGecko'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
 import { fetchNewsHeadlines } from '@/services/news'
-import { getNBPRate, getNBPRateRange, getNBPRateToday } from '@/services/nbp'
+import { getNBPRate, getNBPRateRange } from '@/services/nbp'
 import { buildEMaklerImport, canResolveExchangeRates } from '@/importers/eMaklerImport'
 import type { EMaklerOrderRow } from '@/importers/eMaklerParser'
 
@@ -154,7 +154,6 @@ describe('NBP', () => {
   it('gets no rate request while off', async () => {
     await expect(getNBPRate('USD', '2026-01-02', allOff)).rejects.toThrow(ProviderOffError)
     await expect(getNBPRateRange('USD', '2026-01-01', '2026-01-10', allOff)).rejects.toThrow(ProviderOffError)
-    await expect(getNBPRateToday('USD', allOff)).rejects.toThrow(ProviderOffError)
     expect(called('api.nbp.pl')).toEqual([])
   })
 

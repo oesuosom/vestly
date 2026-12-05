@@ -2,7 +2,7 @@
 // eMakler Import — combined matching & cost-basis logic
 // ─────────────────────────────────────────
 
-import { getNBPRate, getNBPRateRange, getNBPRateToday } from '@/services/nbp'
+import { getNBPRate, getNBPRateRange } from '@/services/nbp'
 import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import { EXCHANGE_CODES } from '@/domain/exchanges'
@@ -86,9 +86,9 @@ function inferCategory(name: string): 'stock' | 'etf' {
 /**
  * Memoised per (currency, date). An import resolves the same handful of
  * currency/date pairs once per holding *and* once per order row, and each miss
- * can cost up to three chained NBP requests (single-date 404 → 14-day range →
- * today). Caching the promise rather than the value also means concurrent
- * callers share one in-flight request.
+ * can cost two chained NBP requests (single-date 404 → 14-day range). Caching
+ * the promise rather than the value also means concurrent callers share one
+ * in-flight request.
  */
 const rateCache = new Map<string, Promise<{ rate: number; resolved: boolean }>>()
 
@@ -119,13 +119,13 @@ async function resolveRateUncached(
   purchaseDate: string,
   settings?: ProviderSettings,
 ): Promise<{ rate: number; resolved: boolean }> {
-  // Steps 1–3 need NBP and step 4 needs EODHD; a provider that's off is skipped.
+  // Steps 1–2 need NBP and step 3 needs EODHD; a provider that's off is skipped.
   if (settings && isProviderOn(settings, 'nbp')) {
     const nbp = await resolveNbpRate(currency, purchaseDate, settings)
     if (nbp) return nbp
   }
 
-  // 4. EODHD historical forex (via Vite proxy — requires API key)
+  // 3. EODHD historical forex (via Vite proxy — requires API key)
   if (settings && isProviderOn(settings, 'eodhd')) {
     const eodhdKey = settings.priceProvider.apiKey
     try {
@@ -168,12 +168,8 @@ async function resolveNbpRate(
     if (latest) return { rate: rates.get(latest)!, resolved: true }
   } catch { /* fall through */ }
 
-  // 3. Today's NBP rate (last resort, e.g. NBP range endpoint unavailable)
-  try {
-    const rate = await getNBPRateToday(currency, settings)
-    return { rate, resolved: true }
-  } catch { /* fall through */ }
-
+  // No rate for the purchase date. Today's rate would price the cost wrongly
+  // without a word, so there's none: the preview warns instead (#109).
   return null
 }
 
