@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **EODHD requests can't be broken by the key or a ticker** — the API key and tickers in EODHD
+  requests (live prices, exchange rates, price history, dividends and eMakler rates) are now
+  encoded, so a character like `&`, `#`, `/`, `?` or a space can't break a request or change what
+  it asks for. Normal tickers and keys give the same requests as before (#112).
 - **A missing exchange rate no longer turns into a made-up one** — if NBP can't be reached while
   price history loads, a foreign holding's history is left out and the chart says so, instead of
   counting its prices as złoty at a rate of 1; nothing wrong is saved, so the next load or Try

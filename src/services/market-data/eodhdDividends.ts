@@ -2,13 +2,11 @@ import type { Holding } from '@/types'
 import type { DividendCacheEntry } from '@/storage/portfolioStore'
 import { getNoDivCache, saveNoDivCache } from '@/storage/portfolioStore'
 import { toEODHDTicker } from './tickerUtils'
-import { eodhdProvider } from './eodhd'
+import { eodhdProvider, eodhdUrl } from './eodhd'
 import { currencyCode, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 
 const NO_DIV_TTL_MS = 7 * 24 * 60 * 60 * 1000
-
-const EODHD_BASE = '/api/eodhd'
 
 type EODHDDividend = {
   ex_date: string
@@ -71,7 +69,7 @@ export async function fetchUpcomingDividends(
   const results = await Promise.allSettled(
     toFetch.map(async (h): Promise<FetchResult> => {
       const eodhdTicker = toEODHDTicker(h.ticker!, h.exchange ?? 'US')
-      const url = `${EODHD_BASE}/div/${eodhdTicker}?api_token=${eodhdApiKey}&from=${from}&to=${to}&fmt=json`
+      const url = eodhdUrl('div', eodhdTicker, { api_token: eodhdApiKey, from, to, fmt: 'json' })
       const res = await fetch(url)
       if (!res.ok) return { eodhdTicker, entry: null, is404: res.status === 404 }
       const data = (await res.json()) as EODHDDividend[]
