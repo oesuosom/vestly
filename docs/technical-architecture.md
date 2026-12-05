@@ -157,7 +157,7 @@ Stocks and ETFs come from Yahoo Finance (`yahooHistorical.ts`), crypto from the 
 
 Opt-in, and **the only feature that transmits portfolio data**. Disabled unless the user enables `anthropicEnabled` and supplies their own Anthropic API key, stored in localStorage like every other setting.
 
-[`services/claude.ts`](../src/services/claude.ts) calls the Anthropic Messages API from the browser (`anthropic-dangerous-direct-browser-access`), using `claude-haiku-4-5-20251001`. Three call sites: a portfolio-level insight, a per-account insight, and a shorter summary.
+[`services/claude.ts`](../src/services/claude.ts) calls the Anthropic Messages API from the browser (`anthropic-dangerous-direct-browser-access`), using Claude Haiku 5.5 (`CLAUDE_MODEL`, `claude-haiku-5-5`) at low effort. Three requests: a portfolio-level insight, a per-account insight, and a retry when the account insight comes back too short. The model thinks before it answers, so the reply's text is read by block type, not position.
 
 **What is sent:** portfolio or account total in PLN, the change over the selected period, and top holdings by weight with their tickers. **What is not sent:** account numbers, transaction-level history, or any personally identifying information.
 

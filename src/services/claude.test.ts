@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { AnthropicApiError, describeInsightError } from '@/services/claude'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AnthropicApiError,
+  CLAUDE_MODEL,
+  describeInsightError,
+  generateAccountInsight,
+  generateInsight,
+  parseAccountInsightMarkup,
+  type AccountInsightInput,
+  type InsightInput,
+} from '@/services/claude'
+import type { ProviderSettings } from '@/services/providers'
 
 describe('describeInsightError', () => {
   it('puts common Anthropic answers in plain words', () => {
@@ -21,5 +31,131 @@ describe('describeInsightError', () => {
     expect(describeInsightError(new TypeError('Failed to fetch'))).toBe(
       "Couldn't reach Anthropic. Check your connection, then try again.",
     )
+  })
+})
+
+// ── Requests to Claude Haiku 5.5 (#111) ──
+
+const settings: ProviderSettings = {
+  anthropicEnabled: true,
+  claudeApiKey: 'sk-fake',
+  priceProvider: { id: 'eodhd', apiKey: '', enabled: false },
+  exchangeRateProvider: { id: 'yahoo', enabled: false },
+  nbpEnabled: false,
+  coinGeckoEnabled: false,
+  coinGeckoApiKey: '',
+}
+
+const insightInput: InsightInput = {
+  totalValue: 1000, delta: 10, deltaPercent: 1, period: 'since 1 Jan 2026',
+  currentAllocation: { bonds: 0, stocks: 100, cash: 0, crypto: 0 },
+  unrealizedPnL: 100, realizedPnL: 0, topHoldings: [], upcomingDividends: [], newsHeadlines: [],
+}
+
+const accountInput: AccountInsightInput = {
+  accountName: 'Test Broker', accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
+  totalReturnPLN: 100, totalReturnPercent: 11, holdings: [],
+}
+
+const LONG_ANSWER =
+  'Your Test Broker account is worth {+1 000 PLN}, up {+11%} on what you paid. ' +
+  'Everything sits in stocks, so a single market move shows straight away in the total. ' +
+  'Nothing stands out among the holdings yet, and there is no annual limit to track here.'
+
+/** A reply as Haiku 5.5 sends it: a thinking block (text omitted) before the answer. */
+function reply(text: string | null, stopReason = 'end_turn'): Response {
+  const content: Array<Record<string, unknown>> = [{ type: 'thinking', thinking: '', signature: 'sig' }]
+  if (text !== null) content.push({ type: 'text', text })
+  return new Response(JSON.stringify({ stop_reason: stopReason, content }), { status: 200 })
+}
+
+const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+const sentBodies = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)))
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('Claude requests', () => {
+  it('ask Haiku 5.5 at low effort, with room to think and no temperature', async () => {
+    fetchMock.mockResolvedValueOnce(reply('Up 1% this month.'))
+    fetchMock.mockResolvedValueOnce(reply(LONG_ANSWER))
+    await generateInsight(insightInput, settings)
+    await generateAccountInsight(accountInput, settings)
+
+    expect(CLAUDE_MODEL).toBe('claude-haiku-5-5')
+    for (const body of sentBodies()) {
+      expect(body.model).toBe('claude-haiku-5-5')
+      expect(body.output_config).toEqual({ effort: 'low' })
+      expect(body).not.toHaveProperty('temperature')
+      expect(body).not.toHaveProperty('thinking')
+      expect(body.max_tokens).toBeGreaterThanOrEqual(1000)
+    }
+  })
+
+  it('read the answer after the thinking block', async () => {
+    fetchMock.mockResolvedValueOnce(reply('  Up 1% this month.  '))
+    await expect(generateInsight(insightInput, settings)).resolves.toBe('Up 1% this month.')
+
+    fetchMock.mockResolvedValueOnce(reply(LONG_ANSWER))
+    await expect(generateAccountInsight(accountInput, settings)).resolves.toBe(LONG_ANSWER)
+  })
+
+  it('call a reply with only thinking an empty answer', async () => {
+    fetchMock.mockResolvedValueOnce(reply(null, 'max_tokens'))
+    const err = await generateInsight(insightInput, settings).catch((e: unknown) => e)
+    expect(describeInsightError(err)).toBe('Anthropic sent back an empty answer. Try again.')
+  })
+
+  it('say so in plain words when Anthropic declines', async () => {
+    fetchMock.mockResolvedValueOnce(reply(null, 'refusal'))
+    const err = await generateAccountInsight(accountInput, settings).catch((e: unknown) => e)
+    expect(describeInsightError(err)).toBe('Anthropic declined to write this insight. Try again later.')
+  })
+
+  it('retry a short account insight once, ending on a user turn', async () => {
+    fetchMock.mockResolvedValueOnce(reply('Worth 1 000 PLN.'))
+    fetchMock.mockResolvedValueOnce(reply(LONG_ANSWER))
+    await expect(generateAccountInsight(accountInput, settings)).resolves.toBe(LONG_ANSWER)
+
+    const retry = sentBodies()[1]
+    expect(retry.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(retry.messages[1].content).toBe('Worth 1 000 PLN.')
+  })
+
+  it('keep the first account insight when the retry is declined', async () => {
+    fetchMock.mockResolvedValueOnce(reply('Worth 1 000 PLN.'))
+    fetchMock.mockResolvedValueOnce(reply(null, 'refusal'))
+    await expect(generateAccountInsight(accountInput, settings)).resolves.toBe('Worth 1 000 PLN.')
+  })
+})
+
+describe('parseAccountInsightMarkup', () => {
+  it('colours gains and losses and marks tickers', () => {
+    expect(parseAccountInsightMarkup('Up {+40 PLN} ({+4.0%}), [ABC] down {-1.5%}.')).toEqual([
+      'Up ',
+      { type: 'positive', text: '40 PLN' },
+      ' (',
+      { type: 'positive', text: '4.0%' },
+      '), ',
+      { type: 'ticker', text: 'ABC' },
+      ' down ',
+      { type: 'negative', text: '-1.5%' },
+      '.',
+    ])
+  })
+
+  it('shows plain amounts in braces without the braces', () => {
+    const parts = parseAccountInsightMarkup('Worth {1 000 PLN} against {900 PLN} invested.')
+    expect(parts.join('')).toBe('Worth 1 000 PLN against 900 PLN invested.')
+    expect(parts.every((p) => typeof p === 'string')).toBe(true)
+  })
+
+  it('reads a true minus sign as a loss', () => {
+    expect(parseAccountInsightMarkup('{\u22125 PLN}')).toEqual([{ type: 'negative', text: '-5 PLN' }])
   })
 })
