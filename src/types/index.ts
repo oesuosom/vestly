@@ -243,9 +243,13 @@ export type HistoricalPricesCache = {
 // CONTRIBUTION TRACKING
 // ─────────────────────────────────────────
 
+/**
+ * A year's IKE/IKZE limit. How much of it is used is worked out from the
+ * accounts (domain/contributions.ts), never stored; older data and backups may
+ * still have a `contributed` field, which is ignored (#117).
+ */
 export type ContributionYear = {
   year: number
-  contributed: number
   limit: number
 }
 

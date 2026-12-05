@@ -127,6 +127,24 @@ describe('Claude requests', () => {
     expect(retry.messages[1].content).toBe('Worth 1 000 PLN.')
   })
 
+  it("send an IKE account's limit, the amount used and what's left", async () => {
+    fetchMock.mockImplementation(async () => reply(LONG_ANSWER))
+    const ike = { ...accountInput, accountType: 'ike' }
+    await generateAccountInsight({ ...ike, contribution: { limitPLN: 20000, contributedPLN: 2500 } }, settings)
+    await generateAccountInsight({ ...ike, contribution: { limitPLN: 20000, contributedPLN: 21000 } }, settings)
+
+    const data = sentBodies().map((b) => JSON.parse(b.messages[0].content.match(/\{[\s\S]*\}/)[0]))
+    expect(data[0]).toMatchObject({ ike_limit_pln: 20000, ike_contributed_pln: 2500, ike_remaining_pln: 17500 })
+    expect(data[1]).toMatchObject({ ike_contributed_pln: 21000, ike_remaining_pln: 0 }) // over the limit
+    expect(data[0]).not.toHaveProperty('ikze_limit_pln')
+  })
+
+  it('send no limit for an account that is not IKE or IKZE', async () => {
+    fetchMock.mockImplementation(async () => reply(LONG_ANSWER))
+    await generateAccountInsight({ ...accountInput, contribution: { limitPLN: 20000, contributedPLN: 2500 } }, settings)
+    expect(sentBodies()[0].messages[0].content).not.toMatch(/_limit_pln/)
+  })
+
   it('keep the first account insight when the retry is declined', async () => {
     fetchMock.mockResolvedValueOnce(reply('Worth 1 000 PLN.'))
     fetchMock.mockResolvedValueOnce(reply(null, 'refusal'))

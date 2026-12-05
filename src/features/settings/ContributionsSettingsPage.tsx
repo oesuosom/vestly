@@ -3,17 +3,7 @@ import { Badge } from '@/components/ui/Badge'
 import { getStore, saveContributions } from '@/storage/portfolioStore'
 import { formatPLN } from '@/utils/formatters'
 import type { Account, ContributionTracking } from '@/types'
-
-// Closed holdings count too: money paid into an IKE/IKZE this year still uses
-// up this year's limit after what it bought is sold.
-function calcContributed(accounts: Account[], accountType: 'ike' | 'ikze'): number {
-  const year = new Date().getFullYear()
-  return accounts
-    .filter((a) => a.type === accountType)
-    .flatMap((a) => [...a.holdings, ...(a.closedHoldings ?? [])])
-    .filter((h) => !h.isSynthetic && h.purchaseDate.startsWith(String(year)))
-    .reduce((sum, h) => sum + h.purchasePrice * h.quantity, 0)
-}
+import { contributedThisYear } from '@/domain/contributions'
 
 function formatNum(n: number): string {
   return Math.round(n)
@@ -97,8 +87,8 @@ export function ContributionsSettingsPage() {
   const currentYear = new Date().getFullYear()
 
   const [accounts] = useState<Account[]>(() => getStore().accounts)
-  const ikeContributed = calcContributed(accounts, 'ike')
-  const ikzeContributed = calcContributed(accounts, 'ikze')
+  const ikeContributed = contributedThisYear(accounts, 'ike')
+  const ikzeContributed = contributedThisYear(accounts, 'ikze')
 
   const [contributions, setContributions] = useState<ContributionTracking>(() => {
     try {
@@ -121,7 +111,7 @@ export function ContributionsSettingsPage() {
       if (idx >= 0) {
         entries[idx] = { ...entries[idx], limit: value }
       } else {
-        entries.push({ year: currentYear, contributed: 0, limit: value })
+        entries.push({ year: currentYear, limit: value })
       }
       const updated: ContributionTracking = {
         ...prev,

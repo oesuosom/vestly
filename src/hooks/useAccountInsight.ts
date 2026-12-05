@@ -13,6 +13,7 @@ import {
   type AccountInsightCache,
 } from '@/storage/portfolioStore'
 import { getHoldingValue, getHoldingPnL } from '@/domain/calculations'
+import type { ContributionStatus } from '@/domain/contributions'
 
 const INSIGHT_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
@@ -28,8 +29,10 @@ function getIsoWeek(date: Date): string {
   return `${d.getUTCFullYear()}-W${weekNo}`
 }
 
-function buildInputHash(accountId: string, totalValue: number): string {
-  return `${accountId}:${getIsoWeek(new Date())}:${Math.round(totalValue)}`
+function buildInputHash(accountId: string, totalValue: number, contribution?: ContributionStatus): string {
+  const base = `${accountId}:${getIsoWeek(new Date())}:${Math.round(totalValue)}`
+  // An IKE/IKZE insight talks about the limit, so a new limit or amount used asks again.
+  return contribution ? `${base}:${Math.round(contribution.limitPLN)}:${Math.round(contribution.contributedPLN)}` : base
 }
 
 export type UseAccountInsightResult = {
@@ -46,10 +49,8 @@ type Props = {
   totalReturnPLN: number
   totalReturnPercent: number
   currentValuePLN: number
-  ikeLimitPLN?: number
-  ikeRemainingPLN?: number
-  ikzeLimitPLN?: number
-  ikzeRemainingPLN?: number
+  /** This year's IKE/IKZE limit and how much is used, for an IKE or IKZE account with a limit set. */
+  contribution?: ContributionStatus
   settings: ProviderSettings
 }
 
@@ -59,10 +60,7 @@ export function useAccountInsight({
   totalReturnPLN,
   totalReturnPercent,
   currentValuePLN,
-  ikeLimitPLN,
-  ikeRemainingPLN,
-  ikzeLimitPLN,
-  ikzeRemainingPLN,
+  contribution,
   settings,
 }: Props): UseAccountInsightResult {
   const [summary, setSummary] = useState<string | null>(null)
@@ -88,7 +86,7 @@ export function useAccountInsight({
     if (!account || !aiOn || currentValuePLN === 0) return
     if (isFetchingRef.current) return
 
-    const inputHash = buildInputHash(account.id, currentValuePLN)
+    const inputHash = buildInputHash(account.id, currentValuePLN, contribution)
 
     if (!forceRefresh) {
       const cached = getAccountInsightCache(account.id)
@@ -135,10 +133,7 @@ export function useAccountInsight({
       totalReturnPLN,
       totalReturnPercent,
       holdings,
-      ikeLimitPLN,
-      ikeRemainingPLN,
-      ikzeLimitPLN,
-      ikzeRemainingPLN,
+      contribution,
     }
 
     const run = async () => {
