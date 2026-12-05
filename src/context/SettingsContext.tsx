@@ -17,7 +17,7 @@ import {
   type Settings,
   type ThemeMode,
 } from '@/types'
-import { KEYS, saveSettings } from '@/storage/portfolioStore'
+import { KEYS, saveSettings, StorageQuotaError } from '@/storage/portfolioStore'
 
 type SettingsActions = {
   updateAllocationGroups: (groups: AllocationGroup[]) => void
@@ -35,7 +35,10 @@ type SettingsActions = {
   updateAnthropicEnabled: (enabled: boolean) => void
 }
 
-type SettingsContextValue = Settings & SettingsActions
+type SettingsContextValue = Settings & SettingsActions & {
+  /** Why the last settings save failed (a full quota), or null once one succeeds. */
+  settingsSaveError: string | null
+}
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
 
@@ -73,7 +76,16 @@ export function migrateSettings(raw: string): Settings {
     anthropicEnabled: parsed.anthropicEnabled ?? DEFAULT_SETTINGS.anthropicEnabled,
     nbpEnabled: parsed.nbpEnabled ?? DEFAULT_SETTINGS.nbpEnabled,
     coinGeckoEnabled: parsed.coinGeckoEnabled ?? DEFAULT_SETTINGS.coinGeckoEnabled,
+    userAvatar: isImageDataUrl(parsed.userAvatar) ? parsed.userAvatar : undefined,
   }
+}
+
+/**
+ * Older versions saved any picked file as the photo, e.g. a CSV, which shows
+ * as a broken image (#106). Only an image data URL is kept.
+ */
+function isImageDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('data:image/')
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -87,8 +99,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return DEFAULT_SETTINGS
   })
 
+  // A full quota is reported, not thrown: thrown from this effect it would
+  // unmount the app into the crash screen (#106). StorageErrorBanner shows the
+  // message. It's kept with the settings that failed, so it goes away by
+  // itself once newer settings save.
+  const [failedSave, setFailedSave] = useState<{ settings: Settings; message: string } | null>(null)
+  const settingsSaveError = failedSave?.settings === settings ? failedSave.message : null
+
   useEffect(() => {
-    saveSettings(settings)
+    try {
+      saveSettings(settings)
+    } catch (err) {
+      if (!(err instanceof StorageQuotaError)) throw err
+      // Reports the result of writing to storage, an outside system; it only
+      // runs when a write fails, so it can't loop.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFailedSave({ settings, message: err.message })
+    }
   }, [settings])
 
   // Multi-tab sync: adopt settings written by other tabs. The `storage` event
@@ -238,6 +265,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     <SettingsContext.Provider
       value={{
         ...settings,
+        settingsSaveError,
         updateAllocationGroups,
         updateRebalancingThreshold,
         updateCoinGeckoApiKey,
