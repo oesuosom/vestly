@@ -30,7 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cropped to a square and saved as a small 192 × 192 JPEG (about 10–30 KB) instead of the file as
   picked, which could fill the browser's storage. A file that isn't an image leaves your photo as
   it was and says so under it. If storage is full anyway, a failed settings save shows the red
-  "Browser storage is full" banner instead of the crash screen.
+  "Browser storage is full" banner instead of the crash screen. A photo saved by an older version
+  that isn't an image (it showed as a broken picture) is removed when the app starts.
 - **Restoring a backup replaces everything** — Restore Backup used to overwrite only the parts the
   file contained, so a backup without transactions kept your current ones next to the restored
   accounts, and cached prices, price history, AI insights, dividends and news from before stayed.

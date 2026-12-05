@@ -67,3 +67,20 @@ describe('migrateSettings', () => {
     expect('timezone' in s).toBe(false)
   })
 })
+
+describe('migrateSettings — saved photo (#106)', () => {
+  const withAvatar = (userAvatar: unknown) => JSON.stringify({ ...DEFAULT_SETTINGS, userAvatar })
+
+  it('keeps a photo that is an image', () => {
+    const photo = 'data:image/jpeg;base64,AAAA'
+    expect(migrateSettings(withAvatar(photo)).userAvatar).toBe(photo)
+  })
+
+  it.each([
+    ['a CSV file', 'data:text/csv;base64,U2FtcGxl'],
+    ['a file of unknown type', 'data:application/octet-stream;base64,AAAA'],
+    ['something that isn’t text', 42],
+  ])('drops a saved photo that is %s', (_label, userAvatar) => {
+    expect(migrateSettings(withAvatar(userAvatar)).userAvatar).toBeUndefined()
+  })
+})

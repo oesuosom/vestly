@@ -76,7 +76,16 @@ export function migrateSettings(raw: string): Settings {
     anthropicEnabled: parsed.anthropicEnabled ?? DEFAULT_SETTINGS.anthropicEnabled,
     nbpEnabled: parsed.nbpEnabled ?? DEFAULT_SETTINGS.nbpEnabled,
     coinGeckoEnabled: parsed.coinGeckoEnabled ?? DEFAULT_SETTINGS.coinGeckoEnabled,
+    userAvatar: isImageDataUrl(parsed.userAvatar) ? parsed.userAvatar : undefined,
   }
+}
+
+/**
+ * Older versions saved any picked file as the photo, e.g. a CSV, which shows
+ * as a broken image (#106). Only an image data URL is kept.
+ */
+function isImageDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('data:image/')
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
