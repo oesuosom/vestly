@@ -1,7 +1,9 @@
 import type { Holding } from '@/types'
 import type { DividendCacheEntry } from '@/storage/portfolioStore'
 import { getNoDivCache, saveNoDivCache } from '@/storage/portfolioStore'
-import { toEODHDTicker, currencyForExchange } from './tickerUtils'
+import { toEODHDTicker } from './tickerUtils'
+import { eodhdProvider } from './eodhd'
+import { currencyCode, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 
 const NO_DIV_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -14,20 +16,12 @@ type EODHDDividend = {
   currency: string
 }
 
-type EODHDQuote = {
-  close: number
-  previousClose: number
-}
-
-async function fetchUsdToPln(apiKey: string): Promise<number> {
-  try {
-    const res = await fetch(`${EODHD_BASE}/real-time/USDPLN.FOREX?api_token=${apiKey}&fmt=json`)
-    if (!res.ok) return 4.0
-    const data = (await res.json()) as EODHDQuote
-    return data.close ?? data.previousClose ?? 4.0
-  } catch {
-    return 4.0
-  }
+/**
+ * The currency a dividend is paid in: what EODHD says (pence as GBX), else
+ * the holding's own price currency (#109).
+ */
+export function dividendCurrency(reported: string | null | undefined, holding: Holding): string {
+  return currencyCode(reported) ?? holdingPriceCurrency(holding)
 }
 
 /** Upcoming dividends from EODHD. Empty, with no request, while EODHD is off. */
@@ -59,8 +53,18 @@ export async function fetchUpcomingDividends(
 
   if (toFetch.length === 0) return []
 
-  const needsUsd = toFetch.some((h) => currencyForExchange(h.exchange ?? 'US') === 'USD')
-  const usdToPln = needsUsd ? await fetchUsdToPln(eodhdApiKey) : 1
+  // Each currency's PLN rate, fetched once when a dividend needs it. A rate
+  // that can't be fetched is none: that dividend is left out, not guessed.
+  const rates = new Map<string, Promise<number | undefined>>([['PLN', Promise.resolve(1)]])
+  const rateFor = (currency: string): Promise<number | undefined> => {
+    const code = rateCurrency(currency)
+    let rate = rates.get(code)
+    if (!rate) {
+      rate = eodhdProvider.fetchExchangeRate!(code, 'PLN', settings).catch(() => undefined)
+      rates.set(code, rate)
+    }
+    return rate
+  }
 
   type FetchResult = { eodhdTicker: string; entry: DividendCacheEntry | null; is404: boolean }
 
@@ -79,8 +83,10 @@ export async function fetchUpcomingDividends(
       })
       if (!next) return { eodhdTicker, entry: null, is404: false }
 
-      const currency = currencyForExchange(h.exchange ?? 'US')
-      const valueInPln = currency === 'PLN' ? next.value : next.value * usdToPln
+      const currency = dividendCurrency(next.currency, h)
+      const rate = await rateFor(currency)
+      if (rate === undefined) return { eodhdTicker, entry: null, is404: false }
+      const valueInPln = priceToPLN(next.value, currency, rate)
       const exDate = new Date(next.ex_date)
       const daysUntil = Math.round((exDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
 
