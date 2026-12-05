@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.5] — 2026-12-05
+
+Choose a holding's price currency, and a round of fixes for data that went missing or came out
+wrong. Add and Edit Holding now have a Price currency field that says where the currency came
+from, and a currency you pick stays. Restoring a backup replaces everything, a price refresh no
+longer undoes edits made while it runs, and renaming an account keeps you on its page. eMakler
+imports cost the average of your buys and import again after an account is deleted, two lots of
+the same stock aren't counted twice, and a large profile photo no longer crashes the app.
+
 ### Added
 
 - **Choose a holding's price currency** — Add and Edit Holding have a "Price currency" field next to
@@ -556,7 +565,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.5...HEAD
+[0.0.5]: https://github.com/oesuosom/vestly/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/oesuosom/vestly/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/oesuosom/vestly/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/oesuosom/vestly/compare/v0.0.1...v0.0.2
