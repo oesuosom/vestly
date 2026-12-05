@@ -13,6 +13,16 @@ import { assertProviderOn, type ProviderSettings } from '@/services/providers'
 
 const EODHD_BASE = '/api/eodhd'
 
+/**
+ * The URL of an EODHD request: `/api/eodhd/<endpoint>/<ticker>?<params>`. The
+ * ticker is encoded as one path segment and every query value is encoded, so a
+ * `&`, `#`, `/`, `?` or space in a ticker or key can't break the request or
+ * change what it asks for (#112). Params keep the order given.
+ */
+export function eodhdUrl(endpoint: 'real-time' | 'eod' | 'div', ticker: string, params: Record<string, string>): string {
+  return `${EODHD_BASE}/${endpoint}/${encodeURIComponent(ticker)}?${new URLSearchParams(params)}`
+}
+
 // ─────────────────────────────────────────
 // EODHD API response shapes
 // ─────────────────────────────────────────
@@ -45,7 +55,7 @@ export const eodhdProvider: PriceProvider = {
     assertProviderOn(settings, 'eodhd')
     const apiKey = settings.priceProvider.apiKey
     const pair = `${from}${to}.FOREX`
-    const url = `${EODHD_BASE}/real-time/${pair}?api_token=${apiKey}&fmt=json`
+    const url = eodhdUrl('real-time', pair, { api_token: apiKey, fmt: 'json' })
     const res = await fetch(url)
     if (!res.ok) throw new Error(`EODHD exchange rate fetch failed: ${res.status}`)
     const data = await res.json() as EODHDQuote
@@ -84,7 +94,7 @@ export const eodhdProvider: PriceProvider = {
         // No rate, no price: a price converted with another currency's rate would be wrong.
         if (rateError) return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: rateError }
         const eodhdTicker = toEODHDTicker(t.ticker, t.exchange)
-        const url = `${EODHD_BASE}/real-time/${eodhdTicker}?api_token=${apiKey}&fmt=json`
+        const url = eodhdUrl('real-time', eodhdTicker, { api_token: apiKey, fmt: 'json' })
         try {
           const res = await fetch(url)
           if (!res.ok) {

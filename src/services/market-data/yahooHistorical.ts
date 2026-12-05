@@ -3,12 +3,11 @@ import type { Account, Holding, HistoricalPricesCache, HoldingPriceHistory, Hold
 import { toEODHDTicker, toYahooTicker } from './tickerUtils'
 import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
+import { eodhdUrl } from './eodhd'
 import { fetchCoinGeckoHistory, getCoinGeckoId } from './coinGecko'
 import { assertProviderOn, isProviderOn, type ProviderSettings } from '@/services/providers'
 import { canFetchHistory } from '@/domain/historyCoverage'
 import { todayISO } from '@/utils/today'
-
-const EODHD_BASE = '/api/eodhd'
 
 // Rotate between query1 and query2 on 429 — they share backends but separate rate-limit buckets.
 const YAHOO_BASES = ['/api/yahoo', '/api/yahoo2']
@@ -156,7 +155,7 @@ async function fetchEodhdHistory(holding: Holding, settings: ProviderSettings, f
   const apiKey = settings.priceProvider.apiKey
   const eodhdTicker = toEODHDTicker(holding.ticker!, holding.exchange!)
   const to = todayISO()
-  const url = `${EODHD_BASE}/eod/${eodhdTicker}?api_token=${apiKey}&fmt=json&from=${from}&to=${to}`
+  const url = eodhdUrl('eod', eodhdTicker, { api_token: apiKey, fmt: 'json', from, to })
 
   const res = await fetch(url)
   if (!res.ok) throw new Error(`EODHD historical: HTTP ${res.status} for ${eodhdTicker}`)

@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────
 
 import { getNBPRate, getNBPRateRange } from '@/services/nbp'
+import { eodhdUrl } from '@/services/market-data/eodhd'
 import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import { EXCHANGE_CODES } from '@/domain/exchanges'
@@ -131,7 +132,7 @@ async function resolveRateUncached(
     try {
       const dateOnly = purchaseDate.slice(0, 10)
       const pair = `${currency}PLN.FOREX`
-      const url = `/api/eodhd/eod/${pair}?api_token=${eodhdKey}&from=${dateOnly}&to=${dateOnly}&fmt=json`
+      const url = eodhdUrl('eod', pair, { api_token: eodhdKey, from: dateOnly, to: dateOnly, fmt: 'json' })
       const res = await fetch(url)
       if (res.ok) {
         const data = (await res.json()) as { close: number }[]
