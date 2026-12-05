@@ -1,5 +1,6 @@
 import { assertProviderOn, type ProviderSettings } from './providers'
 import type { DividendCacheEntry, NewsCacheEntry } from '@/storage/portfolioStore'
+import type { ContributionStatus } from '@/domain/contributions'
 
 export type InsightTopHolding = {
   name: string
@@ -100,10 +101,8 @@ export type AccountInsightInput = {
   totalReturnPLN: number
   totalReturnPercent: number
   holdings: AccountInsightHolding[]
-  ikeLimitPLN?: number
-  ikeRemainingPLN?: number
-  ikzeLimitPLN?: number
-  ikzeRemainingPLN?: number
+  /** This year's limit and how much is used, for an IKE or IKZE account with a limit set. */
+  contribution?: ContributionStatus
 }
 
 function buildAccountInsightPrompt(input: AccountInsightInput): string {
@@ -140,16 +139,13 @@ function buildAccountInsightPrompt(input: AccountInsightInput): string {
 
   // Limits come from the user's contribution settings for the current year —
   // they change annually per Polish tax law, so nothing is hardcoded here.
-  if (input.ikeRemainingPLN !== undefined && input.ikeLimitPLN !== undefined) {
-    accountData.ike_limit_pln = Math.round(input.ikeLimitPLN)
-    accountData.ike_contributed_pln = Math.max(0, Math.round(input.ikeLimitPLN - input.ikeRemainingPLN))
-    accountData.ike_remaining_pln = Math.round(input.ikeRemainingPLN)
-  }
-
-  if (input.ikzeRemainingPLN !== undefined && input.ikzeLimitPLN !== undefined) {
-    accountData.ikze_limit_pln = Math.round(input.ikzeLimitPLN)
-    accountData.ikze_contributed_pln = Math.max(0, Math.round(input.ikzeLimitPLN - input.ikzeRemainingPLN))
-    accountData.ikze_remaining_pln = Math.round(input.ikzeRemainingPLN)
+  // How much is used is worked out from the accounts, as Settings → Contributions shows it (#117).
+  const prefix = input.accountType === 'ike' || input.accountType === 'ikze' ? input.accountType : undefined
+  if (prefix && input.contribution) {
+    const { limitPLN, contributedPLN } = input.contribution
+    accountData[`${prefix}_limit_pln`] = Math.round(limitPLN)
+    accountData[`${prefix}_contributed_pln`] = Math.round(contributedPLN)
+    accountData[`${prefix}_remaining_pln`] = Math.max(0, Math.round(limitPLN - contributedPLN))
   }
 
   accountData.holdings = input.holdings.map((h) => ({

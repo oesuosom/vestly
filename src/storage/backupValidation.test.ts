@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { validateBackup, applyBackup, BACKUP_KEY_MAP } from './backupValidation'
 import { migrateSettings } from '@/context/SettingsContext'
+import { contributionStatus } from '@/domain/contributions'
+import type { Account } from '@/types'
 
 // Tests run in the `node` environment (see vite.config.ts), which has no
 // localStorage. A minimal in-memory stub is enough here and avoids adding jsdom
@@ -593,5 +595,23 @@ describe('validateBackup — a holding’s price currency (#69)', () => {
     applyBackup(r.backup, r.fields)
     const restored = JSON.parse(localStorage.getItem('ft_accounts')!)[0].holdings[0]
     expect(restored).toMatchObject({ currency: 'GBX', currencySource: 'xtb', chosenCurrency: 'GBP' })
+  })
+})
+
+describe('applyBackup — IKE/IKZE limits with and without the old used amount (#117)', () => {
+  beforeEach(() => localStorage.clear())
+
+  const ikeAccount = { ...account, type: 'ike', holdings: [{ ...holding, purchaseDate: '2026-03-01' }] }
+
+  it.each([
+    ['with', { ike: [{ year: 2026, limit: 20000, contributed: 0 }], ikze: [] }],
+    ['without', { ike: [{ year: 2026, limit: 20000 }], ikze: [] }],
+  ])('restores a backup %s `contributed`, and the amount used comes from the accounts', (_, contributions) => {
+    const r = validateBackup({ ...goodBackup, accounts: [ikeAccount], contributions })
+    if (!r.ok) throw new Error(r.error)
+    applyBackup(r.backup, r.fields)
+
+    const restored = JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.contributions)!)
+    expect(contributionStatus([ikeAccount] as unknown as Account[], restored, 'ike', 2026)).toEqual({ limitPLN: 20000, contributedPLN: 1000 })
   })
 })

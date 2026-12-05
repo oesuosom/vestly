@@ -44,6 +44,7 @@ import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { ClosedPositions } from '@/features/accounts/ClosedPositions'
 import { UnifiedImportModal } from '@/features/import/UnifiedImportModal'
 import type { AssetCategory, Holding, AccountType, Snapshot } from '@/types'
+import { contributionStatus } from '@/domain/contributions'
 import {
   Synchronize,
   EditSmall,
@@ -269,20 +270,11 @@ export function AccountDetail() {
     [emptyChart, chartInput, dateRange],
   )
 
-  // IKE / IKZE remaining limit — both figures come from the user's per-year
-  // entry in contribution settings (limits change yearly per Polish tax law).
-  const currentYear = new Date().getFullYear()
-  const ikeEntry = useMemo(() => {
-    if (account?.type !== 'ike') return undefined
-    const entry = contributions.ike.find((e) => e.year === currentYear)
-    return entry && entry.limit > 0 ? entry : undefined
-  }, [account?.type, contributions.ike, currentYear])
-
-  const ikzeEntry = useMemo(() => {
-    if (account?.type !== 'ikze') return undefined
-    const entry = contributions.ikze.find((e) => e.year === currentYear)
-    return entry && entry.limit > 0 ? entry : undefined
-  }, [account?.type, contributions.ikze, currentYear])
+  // IKE / IKZE: this year's limit from contribution settings (limits change
+  // yearly per Polish tax law) and how much of it is used, worked out from all
+  // accounts of that type, as Settings → Contributions shows it (#117).
+  const contributionType = account?.type === 'ike' || account?.type === 'ikze' ? account.type : undefined
+  const contribution = contributionType ? contributionStatus(accounts, contributions, contributionType) : undefined
 
   // ── AI Insight ─────────────────────────
   const insight = useAccountInsight({
@@ -291,10 +283,7 @@ export function AccountDetail() {
     totalReturnPLN,
     totalReturnPercent: totalReturnPct,
     currentValuePLN,
-    ikeLimitPLN: ikeEntry?.limit,
-    ikeRemainingPLN: ikeEntry ? Math.max(0, ikeEntry.limit - ikeEntry.contributed) : undefined,
-    ikzeLimitPLN: ikzeEntry?.limit,
-    ikzeRemainingPLN: ikzeEntry ? Math.max(0, ikzeEntry.limit - ikzeEntry.contributed) : undefined,
+    contribution,
     settings,
   })
 

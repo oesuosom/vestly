@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The AI insight knows how much of the IKE/IKZE limit is used** — on an IKE or IKZE account
+  page, the insight was told nothing had been paid in this year, so it called the whole limit
+  free. It now gets the same amount Settings → Contributions shows, across all accounts of that
+  type, and an insight saved with the old figure is written again (#117).
 - **EODHD requests can't be broken by the key or a ticker** — the API key and tickers in EODHD
   requests (live prices, exchange rates, price history, dividends and eMakler rates) are now
   encoded, so a character like `&`, `#`, `/`, `?` or a space can't break a request or change what
