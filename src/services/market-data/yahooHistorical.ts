@@ -1,5 +1,5 @@
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, Holding, HistoricalPricesCache, HoldingPriceHistory, HoldingPricePoint } from '@/types'
+import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint } from '@/types'
 import { toEODHDTicker, toYahooTicker } from './tickerUtils'
 import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
@@ -78,6 +78,8 @@ type FetchedSeries = {
   currency: string
   /** The currency the price data reported, when it did (Yahoo). */
   reportedCurrency?: string
+  /** The provider that answered, for a stock or ETF. */
+  source?: HistorySource
 }
 
 /**
@@ -99,17 +101,25 @@ async function nativeToPLN(
   return convertAtNbpRates(rawPoints, currency, rates)
 }
 
-async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, range = '5y', retries = 1, attempt = 0): Promise<FetchedSeries> {
+/** Seconds since 1970 at the start of a `yyyy-MM-dd` day (UTC), for Yahoo's `period1`. */
+function unixDay(date: string): number {
+  return Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000)
+}
+
+// Daily closes from `from` (the purchase date for a full history, the last
+// cached day when extending) up to now. Asked for by date rather than a fixed
+// range, so a holding bought more than 5 years ago gets its whole history (#119).
+async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, from = holding.purchaseDate, retries = 1, attempt = 0): Promise<FetchedSeries> {
   assertProviderOn(settings, 'yahoo')
   const base = YAHOO_BASES[attempt % YAHOO_BASES.length]
   const symbol = toYahooTicker(holding.ticker!, holding.exchange!)
-  const url = `${base}/v8/finance/chart/${symbol}?interval=1d&range=${range}`
+  const url = `${base}/v8/finance/chart/${symbol}?interval=1d&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}`
 
   const res = await fetch(url)
 
   if (res.status === 429 && retries > 0) {
     await new Promise((r) => setTimeout(r, 3000))
-    return fetchTickerHistory(holding, settings, range, retries - 1, attempt + 1)
+    return fetchTickerHistory(holding, settings, from, retries - 1, attempt + 1)
   }
 
   if (!res.ok) throw new Error(`Yahoo historical: HTTP ${res.status} for ${symbol}`)
@@ -138,15 +148,15 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
   const reportedCurrency = currencyFromYahoo(result.meta?.currency)
   const currency = knownPriceCurrency(holding) ?? reportedCurrency ?? holdingPriceCurrency(holding)
   const reported = reportedCurrency ? { reportedCurrency } : {}
-  if (rawPoints.length === 0) return { prices: [], currency, ...reported }
-  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported }
+  if (rawPoints.length === 0) return { prices: [], currency, ...reported, source: 'yahoo' }
+  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported, source: 'yahoo' }
 }
 
 // ─────────────────────────────────────────
 // EODHD historical (primary when an API key is set; Yahoo otherwise)
 // ─────────────────────────────────────────
 
-type EODHDBar = { date: string; adjusted_close: number; close: number }
+type EODHDBar = { date: string; close: number }
 
 // `from` defaults to the holding's purchase date (full history); pass a later date to fetch
 // only the recent tail when extending an already-cached series.
@@ -163,14 +173,17 @@ async function fetchEodhdHistory(holding: Holding, settings: ProviderSettings, f
   // EODHD's bars don't say their currency: the holding's, else the market's default.
   const currency = holdingPriceCurrency(holding)
   const data = await res.json() as EODHDBar[]
-  if (!Array.isArray(data) || data.length === 0) return { prices: [], currency }
+  if (!Array.isArray(data) || data.length === 0) return { prices: [], currency, source: 'eodhd' }
 
+  // The actual close, as Yahoo gives it: `adjusted_close` takes later dividends
+  // off past prices, and the chart counts dividends as cash already, so they
+  // were counted twice (#119).
   const rawPoints = data
-    .map((d) => ({ date: d.date, priceNative: d.adjusted_close ?? d.close }))
+    .map((d) => ({ date: d.date, priceNative: d.close }))
     .filter((p) => p.priceNative && !isNaN(p.priceNative))
 
-  if (rawPoints.length === 0) return { prices: [], currency }
-  return { prices: await nativeToPLN(rawPoints, currency, settings), currency }
+  if (rawPoints.length === 0) return { prices: [], currency, source: 'eodhd' }
+  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, source: 'eodhd' }
 }
 
 // ─────────────────────────────────────────
@@ -225,18 +238,6 @@ function mergeHistories(
 // ─────────────────────────────────────────
 // Build full cache for all accounts
 // ─────────────────────────────────────────
-
-// Smallest Yahoo `range` that comfortably covers the gap since the last cached point.
-// Keeps the daily catch-up cheap (1mo) while still fully backfilling a series that was
-// frozen for a long time (e.g. caches left stale by the previous freeze bug).
-function rangeForGap(lastDate: string): string {
-  const days = differenceInDays(new Date(), parseISO(lastDate))
-  if (days <= 25) return '1mo'
-  if (days <= 80) return '3mo'
-  if (days <= 170) return '6mo'
-  if (days <= 350) return '1y'
-  return '5y'
-}
 
 /**
  * The currency a cached ticker series was converted from. Caches built before
@@ -319,7 +320,17 @@ export async function buildHistoricalPricesCache(
   // or a previous fetch that failed). `existing` non-empty → incremental extend: fetch a
   // short recent range and merge, so the series advances to today instead of freezing at
   // the date it was first fetched.
-  const fetchTasks: { holding: Holding; existing: HoldingPricePoint[]; existingCurrency?: string }[] = []
+  const fetchTasks: { holding: Holding; existing: HoldingPricePoint[]; existingCurrency?: string; existingSource?: HistorySource }[] = []
+
+  // A stock or ETF history is fetched again in full, never joined from two
+  // providers (#119), when it doesn't say where it came from (caches from
+  // before #119, which may hold EODHD's dividend-adjusted prices), when its
+  // provider is off now, or when EODHD was switched on since the cache was
+  // built and the history came from Yahoo.
+  const eodhdSwitchedOn = isProviderOn(settings, 'eodhd') &&
+    !(existingCache?.providers ?? '').split(',').includes('eodhd')
+  const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
+    !entry?.source || !isProviderOn(settings, entry.source) || (entry.source === 'yahoo' && eodhdSwitchedOn)
   for (const holding of allHoldings) {
     const hasTicker = !!(holding.ticker && holding.exchange)
     const isCrypto = holding.category === 'crypto'
@@ -349,8 +360,9 @@ export async function buildHistoricalPricesCache(
     const cachedEntry = reuseMap.get(holding.id)
     const cachedCurrency = cachedSeriesCurrency(cachedEntry, holding)
     const expectedCurrency = expectedSeriesCurrency(holding, cachedEntry)
-    if (cachedPrices.length === 0 || (!isCrypto && cachedCurrency !== expectedCurrency)) {
-      // New holding, or a previous fetch that failed / was rate-limited — fetch full history.
+    if (cachedPrices.length === 0 || (!isCrypto && (cachedCurrency !== expectedCurrency || sourceIsStale(cachedEntry)))) {
+      // New holding, a previous fetch that failed / was rate-limited, or a
+      // history that has to come from one provider again — fetch full history.
       fetchTasks.push({ holding, existing: [] })
       continue
     }
@@ -363,7 +375,7 @@ export async function buildHistoricalPricesCache(
       histories.push(kept(holding.id))
     } else {
       // Series is behind (cache built on an earlier day) — extend it with the missing days.
-      fetchTasks.push({ holding, existing: cachedPrices, existingCurrency: cachedCurrency })
+      fetchTasks.push({ holding, existing: cachedPrices, existingCurrency: cachedCurrency, existingSource: cachedEntry?.source })
     }
   }
 
@@ -397,12 +409,12 @@ export async function buildHistoricalPricesCache(
   // a fallback, so a single provider failing never blanks the series.
   const eodhdOn = isProviderOn(settings, 'eodhd')
   const yahooOn = isProviderOn(settings, 'yahoo')
-  const fetchTicker = async (holding: Holding, range: string, from: string): Promise<FetchedSeries> => {
+  const fetchTicker = async (holding: Holding, from: string): Promise<FetchedSeries> => {
     const none: FetchedSeries = { prices: [], currency: holdingPriceCurrency(holding) }
     const tryYahoo = async () => {
       await throttle(lastYahooFetch, YAHOO_DELAY_MS)
       lastYahooFetch = Date.now()
-      return fetchTickerHistory(holding, settings, range)
+      return fetchTickerHistory(holding, settings, from)
     }
     const tryEodhd = async () => {
       await throttle(lastEodhdFetch, EODHD_DELAY_MS)
@@ -428,11 +440,12 @@ export async function buildHistoricalPricesCache(
   for (let i = 0; i < fetchTasks.length; i += CONCURRENCY) {
     const batch = fetchTasks.slice(i, i + CONCURRENCY)
     const results = await Promise.allSettled(
-      batch.map(async ({ holding, existing: cached, existingCurrency }) => {
+      batch.map(async ({ holding, existing: cached, existingCurrency, existingSource }) => {
         let existing = cached
         let fetched: HoldingPricePoint[]
         let currency: string | undefined
         let reportedCurrency: string | undefined
+        let source: HistorySource | undefined
         const isCrypto = holding.category === 'crypto'
         const cryptoTicker = holding.ticker?.replace(/-USD$/, '')
 
@@ -446,19 +459,23 @@ export async function buildHistoricalPricesCache(
           // Crypto with unknown ticker — leave empty (no interpolation for volatile assets)
           fetched = []
         } else if (holding.ticker && holding.exchange) {
-          // Extend with the smallest range covering the gap; full history for new holdings.
+          // Extend from the last cached day; full history for new holdings.
           const from = existing.length > 0 ? existing[existing.length - 1].date : holding.purchaseDate
-          const range = existing.length > 0 ? rangeForGap(from) : '5y'
-          let series = await fetchTicker(holding, range, from)
-          if (existing.length > 0 && series.prices.length > 0 && series.currency !== existingCurrency) {
-            // The price data reports another currency than the cached series was
-            // converted from: the cached points are wrong, so fetch the whole series.
-            series = await fetchTicker(holding, '5y', holding.purchaseDate)
+          let series = await fetchTicker(holding, from)
+          if (existing.length > 0 && series.prices.length > 0 &&
+            (series.currency !== existingCurrency || series.source !== existingSource)) {
+            // The new days came in another currency than the cached series was
+            // converted from, or from the other provider (one failed, so the
+            // other answered): fetch the whole series rather than join them.
+            series = await fetchTicker(holding, holding.purchaseDate)
             existing = []
           }
           fetched = series.prices
           currency = series.currency
           reportedCurrency = series.reportedCurrency
+          // No new days (a weekend, or both providers failed): the cached days
+          // stay as they were, and so does where they came from.
+          source = existing.length > 0 && series.prices.length === 0 ? existingSource : series.source
         } else {
           // Bonds / manually-entered holdings without ticker — synchronous, no delay needed
           fetched = interpolateBondHistory(holding)
@@ -469,6 +486,7 @@ export async function buildHistoricalPricesCache(
           prices,
           ...(currency && { currency }),
           ...(reportedCurrency && { reportedCurrency }),
+          ...(source && { source }),
         } satisfies HoldingPriceHistory
       })
     )
@@ -485,6 +503,7 @@ export async function buildHistoricalPricesCache(
           holdingId: batch[j].holding.id,
           prices: batch[j].existing,
           ...(batch[j].existingCurrency && { currency: batch[j].existingCurrency }),
+          ...(batch[j].existingSource && { source: batch[j].existingSource }),
         })
         console.warn(`[HistoricalPrices] Skipped ${batch[j].holding.name}:`, result.reason)
       }
@@ -492,7 +511,7 @@ export async function buildHistoricalPricesCache(
   }
 
   // Preserve the original expiry across cheap daily/extend rebuilds so the 7-day TTL still
-  // forces a periodic full refetch (corporate actions, adjusted-close restatements). A fresh
+  // forces a periodic full refetch (corporate actions such as splits, restated prices). A fresh
   // window is only minted on a full build (existingCache null = first fetch or stale cache).
   // fetchedAt always advances — it drives the once-per-day extend in useHistoricalPrices.
   const now = new Date()
