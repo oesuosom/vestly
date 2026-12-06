@@ -29,7 +29,7 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 | `ft_accounts` | `Account[]`, each with its nested `holdings` | `storage/portfolioStore.ts` |
 | `ft_snapshots` | `Snapshot[]` — one per calendar day | `storage/portfolioStore.ts` |
 | `ft_settings` | `Settings` | `storage/portfolioStore.ts` |
-| `ft_contribution` | `ContributionTracking` — IKE/IKZE annual totals | `storage/portfolioStore.ts` |
+| `ft_contribution` | `ContributionTracking` — IKE/IKZE annual limits; the amount used is worked out from deposits (or purchases), never stored (`domain/contributions.ts`) | `storage/portfolioStore.ts` |
 | `ft_transactions` | `Transaction[]` — the import audit log | `storage/portfolioStore.ts` |
 
 ### Caches (all expendable — deleting any of them costs only a refetch)

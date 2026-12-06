@@ -274,7 +274,7 @@ export function AccountDetail() {
   // yearly per Polish tax law) and how much of it is used, worked out from all
   // accounts of that type, as Settings → Contributions shows it (#117).
   const contributionType = account?.type === 'ike' || account?.type === 'ikze' ? account.type : undefined
-  const contribution = contributionType ? contributionStatus(accounts, contributions, contributionType) : undefined
+  const contribution = contributionType ? contributionStatus(accounts, transactions, contributions, contributionType) : undefined
 
   // ── AI Insight ─────────────────────────
   const insight = useAccountInsight({
