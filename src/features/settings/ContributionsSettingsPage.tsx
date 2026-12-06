@@ -2,8 +2,28 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { getStore, saveContributions } from '@/storage/portfolioStore'
 import { formatPLN } from '@/utils/formatters'
-import type { Account, ContributionTracking } from '@/types'
-import { contributedThisYear } from '@/domain/contributions'
+import type { Account, ContributionTracking, Transaction } from '@/types'
+import { contributedThisYear, contributionsByAccount } from '@/domain/contributions'
+
+/** "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+}
+
+/**
+ * The note under the card when an IKE/IKZE account has no deposits recorded,
+ * so its amount comes from what it bought (#118). Null when every account
+ * counts deposits.
+ */
+function purchasesNote(accounts: Account[], transactions: Transaction[]): string | null {
+  const names = (['ike', 'ikze'] as const)
+    .flatMap((type) => contributionsByAccount(accounts, transactions, type))
+    .filter((c) => c.source === 'purchases')
+    .map((c) => c.accountName)
+  if (names.length === 0) return null
+  const one = names.length === 1
+  return `${listNames(names)} ${one ? 'has' : 'have'} no deposits recorded, so ${one ? 'it counts' : 'they count'} what was bought this year. Import XTB's Cash Operations to count deposits instead.`
+}
 
 function formatNum(n: number): string {
   return Math.round(n)
@@ -86,9 +106,13 @@ function ContributionRow({
 export function ContributionsSettingsPage() {
   const currentYear = new Date().getFullYear()
 
-  const [accounts] = useState<Account[]>(() => getStore().accounts)
-  const ikeContributed = contributedThisYear(accounts, 'ike')
-  const ikzeContributed = contributedThisYear(accounts, 'ikze')
+  const [{ accounts, transactions }] = useState<{ accounts: Account[]; transactions: Transaction[] }>(() => {
+    const store = getStore()
+    return { accounts: store.accounts, transactions: store.transactions }
+  })
+  const ikeContributed = contributedThisYear(accounts, transactions, 'ike')
+  const ikzeContributed = contributedThisYear(accounts, transactions, 'ikze')
+  const note = purchasesNote(accounts, transactions)
 
   const [contributions, setContributions] = useState<ContributionTracking>(() => {
     try {
@@ -137,24 +161,27 @@ export function ContributionsSettingsPage() {
         </p>
       </div>
 
-      {/* IKE + IKZE stack */}
-      <div className="rounded-lg overflow-hidden">
-        <ContributionRow
-          label="IKE"
-          contributed={ikeContributed}
-          limit={ikeLimitDraft}
-          isLast={false}
-          onLimitChange={setIkeLimitDraft}
-          onLimitBlur={() => saveLimit('ike', ikeLimitDraft)}
-        />
-        <ContributionRow
-          label="IKZE"
-          contributed={ikzeContributed}
-          limit={ikzeLimitDraft}
-          isLast={true}
-          onLimitChange={setIkzeLimitDraft}
-          onLimitBlur={() => saveLimit('ikze', ikzeLimitDraft)}
-        />
+      {/* IKE + IKZE stack, with a note when an account counts purchases */}
+      <div className="flex flex-col gap-2">
+        <div className="rounded-lg overflow-hidden">
+          <ContributionRow
+            label="IKE"
+            contributed={ikeContributed}
+            limit={ikeLimitDraft}
+            isLast={false}
+            onLimitChange={setIkeLimitDraft}
+            onLimitBlur={() => saveLimit('ike', ikeLimitDraft)}
+          />
+          <ContributionRow
+            label="IKZE"
+            contributed={ikzeContributed}
+            limit={ikzeLimitDraft}
+            isLast={true}
+            onLimitChange={setIkzeLimitDraft}
+            onLimitBlur={() => saveLimit('ikze', ikzeLimitDraft)}
+          />
+        </div>
+        {note && <p className="px-1 text-xs text-foregroundMuted tracking-[-0.3px]">{note}</p>}
       </div>
 
       {/* Custom section */}

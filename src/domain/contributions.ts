@@ -1,25 +1,70 @@
-import type { Account, ContributionTracking } from '@/types'
+import type { Account, ContributionTracking, Transaction } from '@/types'
+import { transactionDay } from '@/domain/transactionDay'
 
 export type ContributionAccountType = 'ike' | 'ikze'
 
 /**
- * How much has been paid into IKE (or IKZE) accounts this year, in PLN, worked
- * out from the holdings: the cost of every holding first bought this year,
- * across all accounts of that type, since the yearly limit is per person.
+ * Where an account's amount paid in comes from: its deposits, or, while it has
+ * none recorded, what it bought.
+ */
+export type ContributionSource = 'deposits' | 'purchases'
+
+export type AccountContribution = {
+  accountId: string
+  accountName: string
+  source: ContributionSource
+  contributedPLN: number
+}
+
+/**
+ * How much was paid into each IKE (or IKZE) account in `year`, in PLN.
  *
- * Closed holdings count too: money paid into an IKE/IKZE this year still uses
- * up this year's limit after what it bought is sold.
+ * The yearly limit applies to money paid in, so an account with deposits
+ * recorded (XTB's Cash Operations: deposits and transfers in) counts the
+ * deposits made that year (#118). Buying, selling and reinvesting dividends
+ * move money inside the account and don't count. Withdrawals don't give any
+ * of the limit back, so they aren't taken off.
+ *
+ * An account with no deposit recorded at all (added by hand, or from
+ * eMakler) falls back to what it bought: the cost of every holding first
+ * bought that year, closed ones included.
+ */
+export function contributionsByAccount(
+  accounts: Account[],
+  transactions: Transaction[],
+  accountType: ContributionAccountType,
+  year = new Date().getFullYear(),
+): AccountContribution[] {
+  const yearPrefix = String(year)
+  const deposits = transactions.filter((t) => t.type === 'deposit')
+  return accounts
+    .filter((a) => a.type === accountType)
+    .map((a) => {
+      const own = deposits.filter((t) => t.accountId === a.id)
+      if (own.length > 0) {
+        const contributedPLN = own
+          .filter((t) => transactionDay(t).startsWith(yearPrefix))
+          .reduce((sum, t) => sum + t.amountPLN, 0)
+        return { accountId: a.id, accountName: a.name, source: 'deposits', contributedPLN }
+      }
+      const contributedPLN = [...a.holdings, ...(a.closedHoldings ?? [])]
+        .filter((h) => !h.isSynthetic && h.purchaseDate.startsWith(yearPrefix))
+        .reduce((sum, h) => sum + h.purchasePrice * h.quantity, 0)
+      return { accountId: a.id, accountName: a.name, source: 'purchases', contributedPLN }
+    })
+}
+
+/**
+ * How much has been paid into IKE (or IKZE) accounts in `year`, in PLN,
+ * across all accounts of that type, since the yearly limit is per person.
  */
 export function contributedThisYear(
   accounts: Account[],
+  transactions: Transaction[],
   accountType: ContributionAccountType,
   year = new Date().getFullYear(),
 ): number {
-  return accounts
-    .filter((a) => a.type === accountType)
-    .flatMap((a) => [...a.holdings, ...(a.closedHoldings ?? [])])
-    .filter((h) => !h.isSynthetic && h.purchaseDate.startsWith(String(year)))
-    .reduce((sum, h) => sum + h.purchasePrice * h.quantity, 0)
+  return contributionsByAccount(accounts, transactions, accountType, year).reduce((sum, c) => sum + c.contributedPLN, 0)
 }
 
 export type ContributionStatus = { limitPLN: number; contributedPLN: number }
@@ -31,11 +76,12 @@ export type ContributionStatus = { limitPLN: number; contributedPLN: number }
  */
 export function contributionStatus(
   accounts: Account[],
+  transactions: Transaction[],
   contributions: ContributionTracking,
   accountType: ContributionAccountType,
   year = new Date().getFullYear(),
 ): ContributionStatus | undefined {
   const limitPLN = contributions[accountType].find((e) => e.year === year)?.limit ?? 0
   if (limitPLN <= 0) return undefined
-  return { limitPLN, contributedPLN: contributedThisYear(accounts, accountType, year) }
+  return { limitPLN, contributedPLN: contributedThisYear(accounts, transactions, accountType, year) }
 }

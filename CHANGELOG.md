@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **IKE/IKZE contributions count what you paid in** — Settings → Contributions (and the AI
+  insight) now count this year's deposits into each IKE or IKZE account, including transfers in
+  from another XTB account, instead of what was bought. Cash not yet invested now counts, and
+  selling then buying again or reinvesting a dividend no longer adds to it; taking money out
+  doesn't give any of the limit back. An account with no deposits recorded (added by hand, or
+  from eMakler) still counts what was bought this year, and a note under the card names it (#118).
 - **The AI insight knows how much of the IKE/IKZE limit is used** — on an IKE or IKZE account
   page, the insight was told nothing had been paid in this year, so it called the whole limit
   free. It now gets the same amount Settings → Contributions shows, across all accounts of that

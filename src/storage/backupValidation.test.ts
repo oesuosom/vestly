@@ -612,6 +612,6 @@ describe('applyBackup — IKE/IKZE limits with and without the old used amount (
     applyBackup(r.backup, r.fields)
 
     const restored = JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.contributions)!)
-    expect(contributionStatus([ikeAccount] as unknown as Account[], restored, 'ike', 2026)).toEqual({ limitPLN: 20000, contributedPLN: 1000 })
+    expect(contributionStatus([ikeAccount] as unknown as Account[], [], restored, 'ike', 2026)).toEqual({ limitPLN: 20000, contributedPLN: 1000 })
   })
 })
