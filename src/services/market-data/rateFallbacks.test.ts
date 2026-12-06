@@ -133,7 +133,7 @@ describe('chart history while NBP fails', () => {
   it('keeps the cached series as it was when extending it fails', async () => {
     const cached = [{ date: '2026-01-02', pricePLN: 40 }]
     const existing: HistoricalPricesCache = {
-      histories: [{ holdingId: 'h-us', prices: cached, currency: 'USD' }],
+      histories: [{ holdingId: 'h-us', prices: cached, currency: 'USD', source: 'eodhd' }],
       fetchedAt: now,
       expiresAt: '2099-01-01T00:00:00.000Z',
     }
