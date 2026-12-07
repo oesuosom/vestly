@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Price history no longer mixes two kinds of price** — with EODHD on, past prices on the charts
+  were EODHD's dividend-adjusted ones, so each dividend counted twice in the change over a range:
+  once in the price and again as cash received. Both providers now give the actual close. A
+  holding's history now comes from one provider only: it's fetched again in full, instead of
+  joined, when the daily catch-up comes from the other provider, when its provider is switched
+  off, or when EODHD is switched on. Yahoo now reaches back to the purchase date, so a holding
+  bought more than 5 years ago keeps its early history. Histories saved before this update are
+  fetched again once (#119).
 - **IKE/IKZE contributions count what you paid in** — Settings → Contributions (and the AI
   insight) now count this year's deposits into each IKE or IKZE account, including transfers in
   from another XTB account, instead of what was bought. Cash not yet invested now counts, and

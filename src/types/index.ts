@@ -219,9 +219,19 @@ export type HoldingPricePoint = {
   pricePLN: number
 }
 
+/** Where a stock or ETF's price history came from. Each cached history comes from one source only. */
+export type HistorySource = 'eodhd' | 'yahoo'
+
 export type HoldingPriceHistory = {
   holdingId: string
   prices: HoldingPricePoint[]   // sorted ascending by date
+  /**
+   * The provider a stock or ETF's prices came from, all of them: a history is
+   * fetched again in full rather than joined from two sources (#119). Absent on
+   * caches built before it was stored, which are fetched again; and on bonds
+   * and crypto, which have one source each.
+   */
+  source?: HistorySource
   /** The currency the prices were converted to PLN from. Absent on caches built before it was stored. */
   currency?: string
   /**

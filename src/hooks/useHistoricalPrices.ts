@@ -179,7 +179,7 @@ export function useHistoricalPrices(
 
     // Pass the existing cache unless it's fully stale (7+ days) — buildHistoricalPricesCache
     // will extend stocks/ETFs with today's price point and re-interpolate bonds cheaply,
-    // avoiding a full 5-year Yahoo Finance re-fetch on every daily rebuild.
+    // avoiding a full history re-fetch on every daily rebuild.
     // A fully stale cache is discarded so all holdings get a fresh fetch.
     const cacheToReuse = cacheIsStale ? null : cache
     const builtWith = historyProviderSignature(settingsRef.current)
