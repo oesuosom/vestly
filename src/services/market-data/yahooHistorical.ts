@@ -1,5 +1,5 @@
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint } from '@/types'
+import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint, StockSplit } from '@/types'
 import { toEODHDTicker, toYahooTicker } from './tickerUtils'
 import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
@@ -8,6 +8,7 @@ import { fetchCoinGeckoHistory, getCoinGeckoId } from './coinGecko'
 import { assertProviderOn, isProviderOn, type ProviderSettings } from '@/services/providers'
 import { canFetchHistory } from '@/domain/historyCoverage'
 import { todayISO } from '@/utils/today'
+import { splitFactorAfter } from '@/domain/splits'
 
 // Rotate between query1 and query2 on 429 — they share backends but separate rate-limit buckets.
 const YAHOO_BASES = ['/api/yahoo', '/api/yahoo2']
@@ -23,6 +24,8 @@ type YahooHistoricalResponse = {
       meta: { currency?: string | null }
       timestamp: number[]
       indicators: { quote: [{ close: (number | null)[] }] }
+      /** With `events=split`: the splits in the requested period, keyed by their time. */
+      events?: { splits?: Record<string, { date: number; numerator: number; denominator: number }> }
     }[] | null
     error: { code: string; description: string } | null
   }
@@ -80,6 +83,23 @@ type FetchedSeries = {
   reportedCurrency?: string
   /** The provider that answered, for a stock or ETF. */
   source?: HistorySource
+  /**
+   * A stock or ETF's splits after its purchase date, on a full fetch. The
+   * prices are in today's share count (#123).
+   */
+  splits?: StockSplit[]
+  /**
+   * On a catch-up: a split happened after the day it started from, so every
+   * cached price before it is in the old share count and the whole history
+   * has to be fetched again.
+   */
+  newSplit?: true
+}
+
+/** A split from its two sides (`numerator` new shares for `denominator` old ones), or undefined when they make no ratio. */
+function splitOf(date: string, numerator: number, denominator: number): StockSplit | undefined {
+  const ratio = numerator / denominator
+  return Number.isFinite(ratio) && ratio > 0 && ratio !== 1 ? { date, ratio } : undefined
 }
 
 /**
@@ -113,7 +133,7 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
   assertProviderOn(settings, 'yahoo')
   const base = YAHOO_BASES[attempt % YAHOO_BASES.length]
   const symbol = toYahooTicker(holding.ticker!, holding.exchange!)
-  const url = `${base}/v8/finance/chart/${symbol}?interval=1d&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}`
+  const url = `${base}/v8/finance/chart/${symbol}?interval=1d&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`
 
   const res = await fetch(url)
 
@@ -144,19 +164,67 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
     }
   }
 
+  // Yahoo's closes are already split-adjusted (in today's share count); the
+  // splits come with them, at no extra request (#123).
+  const splits = Object.values(result.events?.splits ?? {})
+    .map((e) => splitOf(new Date(e.date * 1000).toISOString().slice(0, 10), e.numerator, e.denominator))
+    .filter((s): s is StockSplit => s !== undefined && s.date > holding.purchaseDate)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const split = from === holding.purchaseDate
+    ? { splits }
+    : splits.some((s) => s.date > from) ? { newSplit: true as const } : {}
+
   // A hand choice, then the statement, then what Yahoo reports, then the market's default.
   const reportedCurrency = currencyFromYahoo(result.meta?.currency)
   const currency = knownPriceCurrency(holding) ?? reportedCurrency ?? holdingPriceCurrency(holding)
   const reported = reportedCurrency ? { reportedCurrency } : {}
-  if (rawPoints.length === 0) return { prices: [], currency, ...reported, source: 'yahoo' }
-  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported, source: 'yahoo' }
+  if (rawPoints.length === 0) return { prices: [], currency, ...reported, source: 'yahoo', ...split }
+  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported, source: 'yahoo', ...split }
 }
 
 // ─────────────────────────────────────────
 // EODHD historical (primary when an API key is set; Yahoo otherwise)
 // ─────────────────────────────────────────
 
-type EODHDBar = { date: string; close: number }
+type EODHDBar = { date: string; close: number; adjusted_close?: number }
+type EODHDSplit = { date: string; split: string }
+
+/**
+ * How far apart the first and last bar of a catch-up may put EODHD's
+ * adjustment (`adjusted_close / close`) before it counts as a split between
+ * them. Dividends move it too, but by a few percent; a split by its ratio
+ * (2-for-1 halves it). A dividend over 10% only costs a full fetch.
+ */
+const SPLIT_ADJUSTMENT_JUMP = 1.1
+
+/**
+ * Whether EODHD's bars show a split after the first of them: the adjustment
+ * of the first bar differs from the last bar's by a split's ratio. This needs
+ * no extra request, so a daily catch-up still costs one (#123, audit #37).
+ */
+function adjustmentJumped(bars: EODHDBar[]): boolean {
+  const adjustment = (b: EODHDBar) => (b.adjusted_close && b.close ? b.adjusted_close / b.close : undefined)
+  const first = adjustment(bars[0])
+  const last = adjustment(bars[bars.length - 1])
+  if (first === undefined || last === undefined) return false
+  return Math.max(first / last, last / first) > SPLIT_ADJUSTMENT_JUMP
+}
+
+/** EODHD's splits of a ticker after `from`, oldest first. Throws when they can't be loaded. */
+async function fetchEodhdSplits(eodhdTicker: string, apiKey: string, from: string): Promise<StockSplit[]> {
+  const res = await fetch(eodhdUrl('splits', eodhdTicker, { api_token: apiKey, fmt: 'json', from }))
+  if (!res.ok) throw new Error(`EODHD splits: HTTP ${res.status} for ${eodhdTicker}`)
+  const data = await res.json() as EODHDSplit[]
+  if (!Array.isArray(data)) throw new Error(`EODHD splits: unexpected answer for ${eodhdTicker}`)
+  return data
+    .map((d) => {
+      // "2.000000/1.000000": new shares / old shares.
+      const [numerator, denominator] = String(d.split).split('/').map(Number)
+      return splitOf(d.date, numerator, denominator)
+    })
+    .filter((s): s is StockSplit => s !== undefined && s.date > from)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
 
 // `from` defaults to the holding's purchase date (full history); pass a later date to fetch
 // only the recent tail when extending an already-cached series.
@@ -175,15 +243,24 @@ async function fetchEodhdHistory(holding: Holding, settings: ProviderSettings, f
   const data = await res.json() as EODHDBar[]
   if (!Array.isArray(data) || data.length === 0) return { prices: [], currency, source: 'eodhd' }
 
+  // On a full fetch, its splits: one more request (#123). On a catch-up the
+  // cached days already are in today's share count, unless a split happened
+  // since, which the bars themselves show.
+  const full = from === holding.purchaseDate
+  if (!full && adjustmentJumped(data)) return { prices: [], currency, source: 'eodhd', newSplit: true }
+  const splits = full ? await fetchEodhdSplits(eodhdTicker, apiKey, from) : []
+
   // The actual close, as Yahoo gives it: `adjusted_close` takes later dividends
   // off past prices, and the chart counts dividends as cash already, so they
-  // were counted twice (#119).
+  // were counted twice (#119). Put in today's share count like Yahoo's, by
+  // dividing by the splits after each day (#123).
   const rawPoints = data
-    .map((d) => ({ date: d.date, priceNative: d.close }))
+    .map((d) => ({ date: d.date, priceNative: d.close / splitFactorAfter(splits, d.date) }))
     .filter((p) => p.priceNative && !isNaN(p.priceNative))
 
-  if (rawPoints.length === 0) return { prices: [], currency, source: 'eodhd' }
-  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, source: 'eodhd' }
+  const split = full ? { splits } : {}
+  if (rawPoints.length === 0) return { prices: [], currency, source: 'eodhd', ...split }
+  return { prices: await nativeToPLN(rawPoints, currency, settings), currency, source: 'eodhd', ...split }
 }
 
 // ─────────────────────────────────────────
@@ -320,17 +397,25 @@ export async function buildHistoricalPricesCache(
   // or a previous fetch that failed). `existing` non-empty → incremental extend: fetch a
   // short recent range and merge, so the series advances to today instead of freezing at
   // the date it was first fetched.
-  const fetchTasks: { holding: Holding; existing: HoldingPricePoint[]; existingCurrency?: string; existingSource?: HistorySource }[] = []
+  const fetchTasks: {
+    holding: Holding
+    existing: HoldingPricePoint[]
+    existingCurrency?: string
+    existingSource?: HistorySource
+    existingSplits?: StockSplit[]
+  }[] = []
 
   // A stock or ETF history is fetched again in full, never joined from two
   // providers (#119), when it doesn't say where it came from (caches from
   // before #119, which may hold EODHD's dividend-adjusted prices), when its
   // provider is off now, or when EODHD was switched on since the cache was
-  // built and the history came from Yahoo.
+  // built and the history came from Yahoo. Also when it has no splits stored
+  // (caches from before #123): its earlier buys and sales can't be put in
+  // today's share count without them.
   const eodhdSwitchedOn = isProviderOn(settings, 'eodhd') &&
     !(existingCache?.providers ?? '').split(',').includes('eodhd')
   const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
-    !entry?.source || !isProviderOn(settings, entry.source) || (entry.source === 'yahoo' && eodhdSwitchedOn)
+    !entry?.source || !entry.splits || !isProviderOn(settings, entry.source) || (entry.source === 'yahoo' && eodhdSwitchedOn)
   for (const holding of allHoldings) {
     const hasTicker = !!(holding.ticker && holding.exchange)
     const isCrypto = holding.category === 'crypto'
@@ -375,7 +460,13 @@ export async function buildHistoricalPricesCache(
       histories.push(kept(holding.id))
     } else {
       // Series is behind (cache built on an earlier day) — extend it with the missing days.
-      fetchTasks.push({ holding, existing: cachedPrices, existingCurrency: cachedCurrency, existingSource: cachedEntry?.source })
+      fetchTasks.push({
+        holding,
+        existing: cachedPrices,
+        existingCurrency: cachedCurrency,
+        existingSource: cachedEntry?.source,
+        existingSplits: cachedEntry?.splits,
+      })
     }
   }
 
@@ -425,7 +516,7 @@ export async function buildHistoricalPricesCache(
     if (eodhdOn) {
       try {
         const eodhd = await tryEodhd()
-        if (eodhd.prices.length > 0 || !yahooOn) return eodhd
+        if (eodhd.prices.length > 0 || eodhd.newSplit || !yahooOn) return eodhd
       } catch {
         if (!yahooOn) return none
       }
@@ -440,12 +531,13 @@ export async function buildHistoricalPricesCache(
   for (let i = 0; i < fetchTasks.length; i += CONCURRENCY) {
     const batch = fetchTasks.slice(i, i + CONCURRENCY)
     const results = await Promise.allSettled(
-      batch.map(async ({ holding, existing: cached, existingCurrency, existingSource }) => {
+      batch.map(async ({ holding, existing: cached, existingCurrency, existingSource, existingSplits }) => {
         let existing = cached
         let fetched: HoldingPricePoint[]
         let currency: string | undefined
         let reportedCurrency: string | undefined
         let source: HistorySource | undefined
+        let splits: StockSplit[] | undefined
         const isCrypto = holding.category === 'crypto'
         const cryptoTicker = holding.ticker?.replace(/-USD$/, '')
 
@@ -459,14 +551,18 @@ export async function buildHistoricalPricesCache(
           // Crypto with unknown ticker — leave empty (no interpolation for volatile assets)
           fetched = []
         } else if (holding.ticker && holding.exchange) {
-          // Extend from the last cached day; full history for new holdings.
-          const from = existing.length > 0 ? existing[existing.length - 1].date : holding.purchaseDate
-          let series = await fetchTicker(holding, from)
-          if (existing.length > 0 && series.prices.length > 0 &&
-            (series.currency !== existingCurrency || series.source !== existingSource)) {
+          // Extend from the last cached day; full history for new holdings, and
+          // when the cache ends on the purchase date (the same days, and a full
+          // fetch also brings the splits).
+          const lastCached = existing.length > 0 ? existing[existing.length - 1].date : undefined
+          const catchUp = lastCached !== undefined && lastCached > holding.purchaseDate
+          let series = await fetchTicker(holding, catchUp ? lastCached : holding.purchaseDate)
+          if (catchUp && (series.newSplit || (series.prices.length > 0 &&
+            (series.currency !== existingCurrency || series.source !== existingSource)))) {
             // The new days came in another currency than the cached series was
             // converted from, or from the other provider (one failed, so the
-            // other answered): fetch the whole series rather than join them.
+            // other answered), or the stock split since (every cached price is
+            // in the old share count): fetch the whole series rather than join them.
             series = await fetchTicker(holding, holding.purchaseDate)
             existing = []
           }
@@ -476,6 +572,9 @@ export async function buildHistoricalPricesCache(
           // No new days (a weekend, or both providers failed): the cached days
           // stay as they were, and so does where they came from.
           source = existing.length > 0 && series.prices.length === 0 ? existingSource : series.source
+          // A full fetch brings the splits; a catch-up keeps the ones it had (one
+          // since would have fetched it in full), and so does a fetch that failed.
+          splits = series.splits ?? existingSplits
         } else {
           // Bonds / manually-entered holdings without ticker — synchronous, no delay needed
           fetched = interpolateBondHistory(holding)
@@ -487,6 +586,7 @@ export async function buildHistoricalPricesCache(
           ...(currency && { currency }),
           ...(reportedCurrency && { reportedCurrency }),
           ...(source && { source }),
+          ...(splits && { splits }),
         } satisfies HoldingPriceHistory
       })
     )
@@ -504,6 +604,7 @@ export async function buildHistoricalPricesCache(
           prices: batch[j].existing,
           ...(batch[j].existingCurrency && { currency: batch[j].existingCurrency }),
           ...(batch[j].existingSource && { source: batch[j].existingSource }),
+          ...(batch[j].existingSplits && { splits: batch[j].existingSplits }),
         })
         console.warn(`[HistoricalPrices] Skipped ${batch[j].holding.name}:`, result.reason)
       }

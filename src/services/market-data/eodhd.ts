@@ -19,7 +19,7 @@ const EODHD_BASE = '/api/eodhd'
  * `&`, `#`, `/`, `?` or space in a ticker or key can't break the request or
  * change what it asks for (#112). Params keep the order given.
  */
-export function eodhdUrl(endpoint: 'real-time' | 'eod' | 'div', ticker: string, params: Record<string, string>): string {
+export function eodhdUrl(endpoint: 'real-time' | 'eod' | 'div' | 'splits', ticker: string, params: Record<string, string>): string {
   return `${EODHD_BASE}/${endpoint}/${encodeURIComponent(ticker)}?${new URLSearchParams(params)}`
 }
 

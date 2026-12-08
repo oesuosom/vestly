@@ -159,7 +159,7 @@ describe('price history: where the currency comes from', () => {
   it('uses what Yahoo reports when the holding has no currency, and says so', async () => {
     serve('GBp', 1000)
     const cache = await buildHistoricalPricesCache([account([uk()])], yahooOnly)
-    expect(cache.histories[0]).toEqual({ holdingId: 'uk', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', reportedCurrency: 'GBX', source: 'yahoo' })
+    expect(cache.histories[0]).toEqual({ holdingId: 'uk', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', reportedCurrency: 'GBX', source: 'yahoo', splits: [] })
     expect(nbpCurrencies()).toEqual(['gbp'])
   })
 
@@ -184,6 +184,7 @@ describe('price history: where the currency comes from', () => {
   it('EODHD’s history converts from the holding’s currency: pence at the GBP rate ÷ 100', async () => {
     fetchMock.mockImplementation(async (input: unknown) => {
       const url = String(input)
+      if (url.includes('/splits/PNCE.LSE')) return Response.json([])
       if (url.includes('/eod/PNCE.LSE')) return Response.json([{ date: '2026-01-05', close: 1000, adjusted_close: 1000 }])
       const nbp = url.match(/exchangerates\/rates\/a\/([a-z]{3})\//)
       if (nbp) return Response.json({ rates: [{ effectiveDate: '2026-01-05', mid: RATES[nbp[1].toUpperCase()] }] })
@@ -191,7 +192,7 @@ describe('price history: where the currency comes from', () => {
     })
     const h: Holding = { ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX', purchaseDate: '2026-01-01' }
     const cache = await buildHistoricalPricesCache([account([h])], settings)
-    expect(cache.histories[0]).toEqual({ holdingId: 'gbx', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', source: 'eodhd' })
+    expect(cache.histories[0]).toEqual({ holdingId: 'gbx', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', source: 'eodhd', splits: [] })
   })
 })
 

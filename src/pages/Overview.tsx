@@ -119,8 +119,8 @@ export function Overview() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(accounts, transactions, skippedHoldingIds(coverage)))),
-    [chartData, coverage, accounts, transactions],
+      : rangeChange(chartData, rangeFlows(accounts, transactions, skippedHoldingIds(coverage), historicalPrices))),
+    [chartData, coverage, accounts, transactions, historicalPrices],
   )
   const delta = change?.delta ?? 0
   const deltaPercent = change?.deltaPercent ?? null

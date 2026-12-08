@@ -77,7 +77,7 @@ describe('a currency chosen by hand', () => {
 describe('changing the currency reaches the cached history', () => {
   // A series that already reaches today, so nothing needs fetching for it.
   const cached = (currency: string): HistoricalPricesCache => ({
-    histories: [{ holdingId: 'h', prices: [{ date: '2026-01-05', pricePLN: 50 }, { date: '2099-12-31', pricePLN: 60 }], currency, source: 'yahoo' }],
+    histories: [{ holdingId: 'h', prices: [{ date: '2026-01-05', pricePLN: 50 }, { date: '2099-12-31', pricePLN: 60 }], currency, source: 'yahoo', splits: [] }],
     fetchedAt: '2026-01-05T00:00:00.000Z',
     expiresAt: '2099-01-01T00:00:00.000Z',
     providers: 'yahoo,nbp',
@@ -98,7 +98,7 @@ describe('changing the currency reaches the cached history', () => {
     const h: Holding = { ...base, currency: 'GBX', currencySource: 'yahoo' }
     const fromGBP: HistoricalPricesCache = {
       ...cached('GBP'),
-      histories: [{ holdingId: 'h', prices: [{ date: '2099-12-31', pricePLN: 6000 }], currency: 'GBP', source: 'yahoo' }],
+      histories: [{ holdingId: 'h', prices: [{ date: '2099-12-31', pricePLN: 6000 }], currency: 'GBP', source: 'yahoo', splits: [] }],
     }
     const cache = await buildHistoricalPricesCache([account([h])], yahooOnly, fromGBP)
     expect(cache.histories[0]).toMatchObject({ prices: [{ date: '2099-12-31', pricePLN: 60 }], currency: 'GBX' })

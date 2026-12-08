@@ -32,6 +32,7 @@ let eodhdFails: boolean
 
 const fetchMock = vi.fn(async (input: unknown) => {
   const url = String(input)
+  if (url.includes('/api/eodhd/splits/')) return Response.json([])
   if (url.includes('/api/eodhd/eod/')) {
     if (eodhdFails) return new Response('error', { status: 500 })
     return Response.json(bars)
@@ -55,7 +56,7 @@ const period1Of = (date: string) => `period1=${Date.parse(`${date}T00:00:00Z`) /
 
 /** A cache whose series for `h` ends on `lastDate`, from `source`, built with `providers` on. */
 const cacheOf = (source: 'eodhd' | 'yahoo' | undefined, providers: string, lastDate = '2026-01-05'): HistoricalPricesCache => ({
-  histories: [{ holdingId: 'h', prices: [{ date: '2026-01-02', pricePLN: 1 }, { date: lastDate, pricePLN: 1 }], currency: 'PLN', ...(source && { source }) }],
+  histories: [{ holdingId: 'h', prices: [{ date: '2026-01-02', pricePLN: 1 }, { date: lastDate, pricePLN: 1 }], currency: 'PLN', splits: [], ...(source && { source }) }],
   fetchedAt: '2026-01-05T12:00:00.000Z',
   expiresAt: '2099-01-01T00:00:00.000Z',
   providers,
@@ -93,7 +94,7 @@ describe('price history sources (#119)', () => {
   it('fetches the whole history when a catch-up comes from the other provider, instead of joining them', async () => {
     eodhdFails = true
     const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf('eodhd', 'eodhd,yahoo'))
-    expect(cache.histories[0]).toEqual({ holdingId: 'h', prices: ACTUAL, currency: 'PLN', source: 'yahoo', reportedCurrency: 'PLN' })
+    expect(cache.histories[0]).toEqual({ holdingId: 'h', prices: ACTUAL, currency: 'PLN', source: 'yahoo', reportedCurrency: 'PLN', splits: [] })
     const chart = urls().filter((u) => u.includes('/chart/'))
     expect(chart[0]).toContain(period1Of('2026-01-05')) // the catch-up
     expect(chart.at(-1)).toContain(period1Of('2026-01-02')) // then in full
