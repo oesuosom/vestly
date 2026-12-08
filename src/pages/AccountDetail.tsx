@@ -259,7 +259,7 @@ export function AccountDetail() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage)))),
+      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage), chartInput.historicalPrices))),
     [chartData, coverage, chartInput],
   )
   // Keep the range picker while another range has a line, so you can switch to it.

@@ -32,6 +32,7 @@ const fetchMock = vi.fn(async (input: unknown) => {
   if (url.includes('/real-time/')) return Response.json({ close: 4 })
   if (url.includes('/eod/')) return Response.json([{ date: '2026-01-02', close: 4, adjusted_close: 4 }])
   if (url.includes('/div/')) return Response.json([])
+  if (url.includes('/splits/')) return Response.json([])
   return new Response('not found', { status: 404 })
 })
 
@@ -39,7 +40,7 @@ const fetchMock = vi.fn(async (input: unknown) => {
 const eodhdCalls = () => fetchMock.mock.calls.map(([url]) => String(url)).filter((u) => u.startsWith('/api/eodhd/'))
 
 /**
- * Runs each of the five EODHD requests once: rate, live price, dividends, history, eMakler rate.
+ * Runs each of the six EODHD requests once: rate, live price, dividends, history and its splits, eMakler rate.
  * `orderDay` differs per test, since the eMakler import remembers a rate per currency and day.
  */
 async function callEveryEodhdRequest(ticker: string, apiKey: string, orderDay: string) {
@@ -90,19 +91,20 @@ describe('EODHD requests', () => {
     const urls = await callEveryEodhdRequest('EXMP', 'fakekey123', '2026-03-09')
     const today = todayISO()
 
-    expect(urls).toHaveLength(5)
+    expect(urls).toHaveLength(6)
     expect(urls).toContain('/api/eodhd/real-time/USDPLN.FOREX?api_token=fakekey123&fmt=json')
     expect(urls).toContain('/api/eodhd/real-time/EXMP.US?api_token=fakekey123&fmt=json')
     expect(urls.some((u) => /^\/api\/eodhd\/div\/EXMP\.US\?api_token=fakekey123&from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d&fmt=json$/.test(u))).toBe(true)
     expect(urls).toContain(`/api/eodhd/eod/EXMP.US?api_token=fakekey123&fmt=json&from=2026-01-02&to=${today}`)
+    expect(urls).toContain('/api/eodhd/splits/EXMP.US?api_token=fakekey123&fmt=json&from=2026-01-02')
     expect(urls).toContain('/api/eodhd/eod/USDPLN.FOREX?api_token=fakekey123&from=2026-03-09&to=2026-03-09&fmt=json')
   })
 
-  it('encode a ticker and key with special characters in all five requests', async () => {
+  it('encode a ticker and key with special characters in all six requests', async () => {
     const urls = await callEveryEodhdRequest('A&B#C', 'k&y #1/?', '2026-03-10')
-    const paths = ['real-time/USDPLN.FOREX', 'real-time/A%26B%23C.US', 'div/A%26B%23C.US', 'eod/A%26B%23C.US', 'eod/USDPLN.FOREX']
+    const paths = ['real-time/USDPLN.FOREX', 'real-time/A%26B%23C.US', 'div/A%26B%23C.US', 'eod/A%26B%23C.US', 'splits/A%26B%23C.US', 'eod/USDPLN.FOREX']
 
-    expect(urls).toHaveLength(5)
+    expect(urls).toHaveLength(6)
     for (const path of paths) expect(urls.some((u) => u.startsWith(`/api/eodhd/${path}?`))).toBe(true)
     for (const url of urls) {
       const query = new URL(url, 'http://localhost').searchParams

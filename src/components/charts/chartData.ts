@@ -5,6 +5,7 @@ import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
 import { accountPositionLots, isLotActive, lotQuantities, lotRows, rowQuantityDelta } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { pairTradeFees } from '@/domain/tradeFees'
+import { splitAdjustedTransactions } from '@/domain/splits'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
 import { todayISO } from '@/utils/today'
 
@@ -176,11 +177,13 @@ export function skippedHoldingIds(coverage: HistoryCoverage | undefined): Readon
 export function buildChartData({
   snapshots,
   accounts,
-  transactions,
+  transactions: allTransactions,
   dateRange,
   historicalPrices,
   coverage,
 }: ChartDataInput): ChartPoint[] {
+  // Buys and sales in today's share count, as the prices are (#123).
+  const transactions = splitAdjustedTransactions(accounts, allTransactions, historicalPrices)
   const snapshotsSorted = [...snapshots].sort((a, b) => a.date.localeCompare(b.date))
   const snapshotMap = new Map(snapshotsSorted.map((s) => [s.date, s.totalValue]))
 
@@ -366,11 +369,16 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  *
  * `skip`: the holdings the chart leaves out (`skippedHoldingIds`), whose units
  * aren't valued, so neither their arrival nor their rows change the value.
+ *
+ * `historicalPrices`: the chart's, so a split stock's rows are counted in
+ * today's share count as the chart counts them (`splitAdjustedTransactions`),
+ * and a split isn't units coming from nowhere.
  */
 export function rangeFlows(
   accounts: Account[],
   transactions: Transaction[],
   skip: ReadonlySet<string> = new Set(),
+  historicalPrices?: HistoricalPricesCache | null,
 ): MoneyFlow[] {
   const withCash = new Set(accounts.filter(hasCashRow).map((a) => a.id))
   const tradeFees = pairTradeFees(transactions)
@@ -388,8 +396,9 @@ export function rangeFlows(
       flows.push({ date: t.date, amountPLN: -t.amountPLN + (tradeFees.get(t.id) ?? 0) })
     }
   }
+  const adjusted = splitAdjustedTransactions(accounts, transactions, historicalPrices)
   for (const account of accounts) {
-    for (const { holdings, rows } of accountPositionLots(account, transactions)) {
+    for (const { holdings, rows } of accountPositionLots(account, adjusted)) {
       flows.push(...positionFlowsFromRows(holdings, rows, skip))
     }
   }

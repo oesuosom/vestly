@@ -42,6 +42,7 @@ const fetchMock = vi.fn(async (input: unknown) => {
   if (url.includes('api.nbp.pl')) return new Response('error', { status: nbp.status === 200 ? 404 : nbp.status })
   const pair = url.match(/real-time\/([A-Z]{3})PLN\.FOREX/)
   if (pair) return fx[pair[1]] ? Response.json({ close: fx[pair[1]] }) : new Response('error', { status: 500 })
+  if (url.includes('/api/eodhd/splits/')) return Response.json([])
   if (url.includes('/api/eodhd/eod/')) return Response.json(eodhdBars)
   const div = url.match(/\/div\/([^?]+)\?/)
   if (div) return Response.json(dividends[div[1]] ?? [])
@@ -133,7 +134,7 @@ describe('chart history while NBP fails', () => {
   it('keeps the cached series as it was when extending it fails', async () => {
     const cached = [{ date: '2026-01-02', pricePLN: 40 }]
     const existing: HistoricalPricesCache = {
-      histories: [{ holdingId: 'h-us', prices: cached, currency: 'USD', source: 'eodhd' }],
+      histories: [{ holdingId: 'h-us', prices: cached, currency: 'USD', source: 'eodhd', splits: [] }],
       fetchedAt: now,
       expiresAt: '2099-01-01T00:00:00.000Z',
     }

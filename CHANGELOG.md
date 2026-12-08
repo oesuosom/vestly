@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stock splits no longer halve the chart's value** — no import records a split, so a stock's
+  past share count stayed in the old count after one: with Yahoo's prices the value before the
+  split was too low, with EODHD's the value after it. Prices from both providers are now in
+  today's share count, and buys and sales dated before a split are counted in it too. Each
+  history stores its splits, and one that happens between two daily catch-ups fetches the history
+  again in full. Yahoo sends the splits with the prices; EODHD needs one more request on a full
+  fetch only, so a daily catch-up still costs one request (#123).
 - **Price history no longer mixes two kinds of price** — with EODHD on, past prices on the charts
   were EODHD's dividend-adjusted ones, so each dividend counted twice in the change over a range:
   once in the price and again as cash received. Both providers now give the actual close. A

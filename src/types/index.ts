@@ -222,6 +222,13 @@ export type HoldingPricePoint = {
 /** Where a stock or ETF's price history came from. Each cached history comes from one source only. */
 export type HistorySource = 'eodhd' | 'yahoo'
 
+/**
+ * A stock split: from `date` (the first day traded in the new count) each
+ * share is `ratio` shares, e.g. 2 for a 2-for-1 split, 0.1 for a 1-for-10
+ * reverse split.
+ */
+export type StockSplit = { date: string; ratio: number }
+
 export type HoldingPriceHistory = {
   holdingId: string
   prices: HoldingPricePoint[]   // sorted ascending by date
@@ -232,6 +239,13 @@ export type HoldingPriceHistory = {
    * and crypto, which have one source each.
    */
   source?: HistorySource
+  /**
+   * A stock or ETF's splits after its purchase date, oldest first; empty when
+   * it had none. Its prices are in today's share count (split-adjusted), and
+   * the chart counts earlier buys and sales in it too (#123). Absent on caches
+   * built before it was stored, which are fetched again; and on bonds and crypto.
+   */
+  splits?: StockSplit[]
   /** The currency the prices were converted to PLN from. Absent on caches built before it was stored. */
   currency?: string
   /**
