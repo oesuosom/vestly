@@ -66,7 +66,8 @@ const card = (name: string) => screen.getByRole('rowheader', { name }).closest('
 async function importUpToCheck(file: File) {
   renderFlow(file)
   fireEvent.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Create \d+ holdings$/ }))
+  // The import first looks up the splits of stocks it doesn't know (#124).
+  fireEvent.click(await screen.findByRole('button', { name: /^Create \d+ holdings$/ }))
 }
 
 const differences = () => xtbStatementFile('PLN_statement.xlsx', { sheets: differencesStatementSheets() })

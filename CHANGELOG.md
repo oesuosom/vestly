@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stock splits no longer break average cost, realized gains or the holdings check** — buys
+  and sales from before a split were counted in the old share count everywhere but the chart. An
+  XTB import of 10 shares bought before a 2-for-1 split created a holding of 10 at twice the
+  price instead of 20, the holdings check said XTB held 10 more, and selling all 20 showed a
+  loss. Every position is now worked out in today's share count: average cost, realized gains,
+  Closed positions, Close position, holding updates after an import, and the holdings check. A
+  stock's splits come from its price history; for a stock without one (bought in an import, or
+  closed) they are looked up once, from EODHD first and Yahoo second, and saved. The rows
+  themselves are kept as the broker recorded them (#124).
 - **Stock splits no longer halve the chart's value** — no import records a split, so a stock's
   past share count stayed in the old count after one: with Yahoo's prices the value before the
   split was too low, with EODHD's the value after it. Prices from both providers are now in

@@ -48,7 +48,7 @@ function getGreeting(name?: string): string {
 }
 
 export function Overview() {
-  const { accounts, snapshots, transactions, isLoading, replaceAccounts, applyPrices, addAccount } = usePortfolio()
+  const { accounts, snapshots, transactions, isLoading, replaceAccounts, applyPrices, addAccount, splits } = usePortfolio()
   const settings = useSettings()
   const navigate = useNavigate()
   const [dateRange, setDateRange] = useState<DateRange>('1Y')
@@ -91,7 +91,7 @@ export function Overview() {
 
   const unrealizedPnL = useMemo(() => getUnrealizedPnL(accounts), [accounts])
 
-  const realizedPnL = useMemo(() => getRealizedPnL(transactions), [transactions])
+  const realizedPnL = useMemo(() => getRealizedPnL(transactions, splits), [transactions, splits])
 
   const allTimeSummary = useMemo(() => getAllTimeSummary(transactions), [transactions])
 

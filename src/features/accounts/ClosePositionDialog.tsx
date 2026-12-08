@@ -61,7 +61,7 @@ function ClosePositionForm({
   onCancel: () => void
   onClosed: () => void
 }) {
-  const { accounts, transactions, closePosition } = usePortfolio()
+  const { accounts, transactions, closePosition, splits } = usePortfolio()
   const account = accounts.find((a) => a.id === holding.accountId)
   const isBond = holding.category === 'bond'
 
@@ -90,8 +90,8 @@ function ClosePositionForm({
     const feePLN = Number.isFinite(fee) ? fee : 0
     if (!Number.isFinite(saleAmount) || saleAmount < 0 || feePLN < 0 || (!isBond && feePLN > saleAmount)) return null
     if (!date || date < earliest || date > latest) return null
-    return planClose(holding, account, transactions, { date, saleAmountPLN: saleAmount, feePLN })
-  }, [account, shared, isBond, holding, transactions, date, saleAmount, fee, earliest, latest])
+    return planClose(holding, account, transactions, { date, saleAmountPLN: saleAmount, feePLN }, undefined, [], splits)
+  }, [account, shared, isBond, holding, transactions, date, saleAmount, fee, earliest, latest, splits])
 
   function onSubmit(values: FormValues) {
     const plan = closePosition(holding.id, {

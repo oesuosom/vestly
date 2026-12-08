@@ -168,6 +168,7 @@ export function AccountDetail() {
     deleteAccount,
     addHolding,
     updateHolding,
+    splits,
   } = usePortfolio()
   const contributions = getStore().contributions
   const settings = useSettings()
@@ -729,6 +730,7 @@ export function AccountDetail() {
         <ClosedPositions
           holdings={account.closedHoldings}
           transactions={accountTransactions}
+          splits={splits}
           onSelect={setSelectedHoldingId}
         />
       )}

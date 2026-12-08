@@ -1,5 +1,7 @@
-import type { Transaction } from '@/types'
+import type { StockSplit, Transaction } from '@/types'
+import { splitFactorAfter } from './splits'
 import type { TradeFees } from './tradeFees'
+import { transactionDay } from './transactionDay'
 
 /**
  * The state of one position — one ticker in one account — after walking its
@@ -37,9 +39,14 @@ export type Position = {
  */
 const QUANTITY_EPSILON = 1e-9
 
-/** Units a transaction adds to (+) or removes from (−) the position. */
-function quantityDelta(t: Transaction): number {
-  const quantity = t.quantity ?? 0
+const NO_SPLITS: readonly StockSplit[] = []
+
+/**
+ * Units a transaction adds to (+) or removes from (−) the position, in today's
+ * share count: a row dated before a split is multiplied by its ratio (#124).
+ */
+function quantityDelta(t: Transaction, splits: readonly StockSplit[] = NO_SPLITS): number {
+  const quantity = (t.quantity ?? 0) * (splits.length > 0 ? splitFactorAfter(splits, transactionDay(t)) : 1)
   if (t.type === 'buy' || t.type === 'receive') return quantity
   if (t.type === 'sell' || t.type === 'send') return -quantity
   return 0
@@ -96,6 +103,11 @@ const NO_FEES: TradeFees = new Map()
  * A transaction's own `feePLN` is never read here: it is already inside
  * `amountPLN` (Close position stores it for display only).
  *
+ * `splits` are the stock's splits (see `splitsOf`). No import records a
+ * split, so a row dated before one is counted in today's share count: its
+ * quantity times the ratio of every split after its day, its amount as it is
+ * (#124). Everything the walk reports is then in today's share count too.
+ *
  * Rules:
  * - **buy** adds its quantity and its cost: `|amountPLN|` plus its fee. The
  *   fee is part of what the units cost, so it stays with them until they go.
@@ -119,8 +131,12 @@ const NO_FEES: TradeFees = new Map()
  *
  * Same-day ordering is described on {@link sortKey}.
  */
-export function walkPosition(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): Position {
-  return walk(transactions, tradeFees)
+export function walkPosition(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): Position {
+  return walk(transactions, tradeFees, splits)
 }
 
 /** What one sale realized, as `walkPosition` counted it. */
@@ -140,9 +156,13 @@ export type SaleResult = {
  * positions row) can never disagree with the realized total on Overview.
  * Takes the same input, narrowed to one account and one ticker.
  */
-export function walkSales(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): Map<string, SaleResult> {
+export function walkSales(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): Map<string, SaleResult> {
   const sales = new Map<string, SaleResult>()
-  walk(transactions, tradeFees, (id, result) => sales.set(id, result))
+  walk(transactions, tradeFees, splits, (id, result) => sales.set(id, result))
   return sales
 }
 
@@ -153,13 +173,18 @@ export function walkSales(transactions: Transaction[], tradeFees: TradeFees = NO
  * the round is reported on its last sale. A position sold in three parts reads
  * as one close: the three proceeds, costs and profits summed.
  */
-export function walkClosingSales(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): Map<string, SaleResult> {
+export function walkClosingSales(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): Map<string, SaleResult> {
   const closes = new Map<string, SaleResult>()
   let cycle: SaleResult | null = null
   let lastSaleId: string | null = null
   walk(
     transactions,
     tradeFees,
+    splits,
     (id, result) => {
       lastSaleId = id
       cycle = {
@@ -199,7 +224,11 @@ export type ClosedCycle = {
  * still held, or nothing ever came in. Takes the same input as
  * {@link walkPosition}.
  */
-export function lastClosedCycle(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): ClosedCycle | null {
+export function lastClosedCycle(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): ClosedCycle | null {
   let quantity = 0
   let costPLN = 0
   let openedBy: Transaction | null = null
@@ -207,6 +236,7 @@ export function lastClosedCycle(transactions: Transaction[], tradeFees: TradeFee
   const position = walk(
     transactions,
     tradeFees,
+    splits,
     undefined,
     (t) => {
       if (openedBy && quantity > 0) last = { quantity, costPLN, openedBy, closedBy: t }
@@ -242,11 +272,16 @@ export type OpenPosition = {
  * nothing is held. Takes the same input as {@link walkPosition}. Used to turn a
  * broker's trade history into a holding (XTB, eMakler).
  */
-export function openPosition(transactions: Transaction[], tradeFees: TradeFees = NO_FEES): OpenPosition | null {
+export function openPosition(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): OpenPosition | null {
   const round: { openedBy: Transaction | null; inflows: number } = { openedBy: null, inflows: 0 }
   const { quantity, averageCostPLN } = walk(
     transactions,
     tradeFees,
+    splits,
     undefined,
     () => {
       round.openedBy = null
@@ -264,6 +299,7 @@ export function openPosition(transactions: Transaction[], tradeFees: TradeFees =
 function walk(
   transactions: Transaction[],
   tradeFees: TradeFees,
+  splits: readonly StockSplit[],
   onSale?: (id: string, result: SaleResult) => void,
   /** Called after an outflow that leaves nothing held. */
   onEmptied?: (t: Transaction) => void,
@@ -276,7 +312,7 @@ function walk(
   let unexplainedQuantity = 0
 
   for (const t of [...transactions].sort(compareForWalk)) {
-    const delta = quantityDelta(t)
+    const delta = quantityDelta(t, splits)
     const feePLN = tradeFees.get(t.id) ?? 0
     if (delta > 0) {
       const cost = Math.abs(t.amountPLN) + (t.type === 'buy' ? feePLN : 0)

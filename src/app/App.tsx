@@ -12,6 +12,13 @@ import { DevShowcase } from '@/dev/DevShowcase'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { OpenSettingsContext } from '@/features/settings/openSettings'
 import type { SettingsPage } from '@/features/settings/SettingsSidebar'
+import { useSplitLookups } from '@/hooks/useSplitLookups'
+
+/** Background work that needs both the portfolio and the settings. */
+function BackgroundLookups() {
+  useSplitLookups()
+  return null
+}
 
 export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -26,6 +33,7 @@ export default function App() {
       <ScrollRestoration />
       <PortfolioProvider>
         <SettingsProvider>
+          <BackgroundLookups />
           <OpenSettingsContext.Provider value={openSettings}>
             <Layout onOpenSettings={() => openSettings()}>
               <Routes>

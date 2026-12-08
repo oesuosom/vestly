@@ -182,6 +182,25 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
   return { prices: await nativeToPLN(rawPoints, currency, settings), currency, ...reported, source: 'yahoo', ...split }
 }
 
+/**
+ * Yahoo's splits of a stock after `from`, oldest first, on their own (#124):
+ * the chart request with monthly bars, so the answer stays small. One
+ * request, no retry: Yahoo's 429 doesn't go away by asking again (#126).
+ * Throws when they can't be loaded.
+ */
+export async function fetchYahooSplits(ticker: string, exchange: string, from: string): Promise<StockSplit[]> {
+  const symbol = toYahooTicker(ticker, exchange)
+  const res = await fetch(`${YAHOO_BASES[0]}/v8/finance/chart/${symbol}?interval=1mo&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`)
+  if (!res.ok) throw new Error(`Yahoo splits: HTTP ${res.status} for ${symbol}`)
+  const data = (await res.json()) as YahooHistoricalResponse
+  const result = data.chart?.result?.[0]
+  if (!result) throw new Error(`Yahoo splits: no result for ${symbol}`)
+  return Object.values(result.events?.splits ?? {})
+    .map((e) => splitOf(new Date(e.date * 1000).toISOString().slice(0, 10), e.numerator, e.denominator))
+    .filter((s): s is StockSplit => s !== undefined && s.date > from)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 // ─────────────────────────────────────────
 // EODHD historical (primary when an API key is set; Yahoo otherwise)
 // ─────────────────────────────────────────
@@ -211,7 +230,7 @@ function adjustmentJumped(bars: EODHDBar[]): boolean {
 }
 
 /** EODHD's splits of a ticker after `from`, oldest first. Throws when they can't be loaded. */
-async function fetchEodhdSplits(eodhdTicker: string, apiKey: string, from: string): Promise<StockSplit[]> {
+export async function fetchEodhdSplits(eodhdTicker: string, apiKey: string, from: string): Promise<StockSplit[]> {
   const res = await fetch(eodhdUrl('splits', eodhdTicker, { api_token: apiKey, fmt: 'json', from }))
   if (!res.ok) throw new Error(`EODHD splits: HTTP ${res.status} for ${eodhdTicker}`)
   const data = await res.json() as EODHDSplit[]

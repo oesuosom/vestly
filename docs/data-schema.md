@@ -38,6 +38,7 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 |-----|-------|-----|-----------|
 | `ft_price_cache_v2` | live prices, PLN | **23 h** | `services/market-data/priceFetcher.ts` |
 | `ft_historical_prices_v6` | per-holding daily price series | **7 d** | `storage/historicalPriceStorage.ts` |
+| `ft_stock_splits` | splits looked up for stocks no price history covers, by ticker | none (one lookup per stock) | `storage/splitStorage.ts` |
 | `ft_insight_cache` | portfolio-level AI summary | **4 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_account_insight_<accountId>` | per-account AI summary | **7 d** | `hooks/useAccountInsight.ts` |
 | `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h** | `hooks/usePortfolioInsight.ts` |

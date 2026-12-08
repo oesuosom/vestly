@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
-import type { Account, Holding, Transaction } from '@/types'
+import type { Account, Holding, StockSplit, Transaction } from '@/types'
 import { affectsCash, positionKey, resolveTransactionTicker } from './calculations'
 import { walkClosingSales, walkPosition, walkSales, type SaleResult } from './position'
+import { NO_SPLITS, splitFactorAfter, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
 /**
@@ -162,6 +163,9 @@ export function closeAddsToCash(account: Account, positionInflows: Transaction[]
  * `priorSales`: the rows of an import that sold part of the holding just
  * before (Mark as sold in an import preview). The close then sells only the
  * units left after them, on or after the last of them.
+ *
+ * `splits`: the stocks' splits. The holding's quantity is in today's share
+ * count, so the walk counts older rows in it too (#124).
  */
 export function planClose(
   holding: Holding,
@@ -170,14 +174,16 @@ export function planClose(
   input: CloseInput,
   now: string = new Date().toISOString(),
   priorSales: Transaction[] = [],
+  splits: SplitBook = NO_SPLITS,
 ): ClosePlan {
   const key = holdingPositionKey(holding)
   const rows = positionRows(transactions, account.id, key)
   const tradeFees = pairTradeFees(transactions)
+  const stockSplits = splitsOf(splits, key)
 
   // An import that also sold part of the holding: sell only what is left,
   // after the buy those sales needed (see accountForUploadSales).
-  const accounted = priorSales.length > 0 ? accountForUploadSales(holding, account, transactions, priorSales, now) : null
+  const accounted = priorSales.length > 0 ? accountForUploadSales(holding, account, transactions, priorSales, now, splits) : null
   let filledInBuy: Transaction | null
   let quantity = holding.quantity
   if (accounted) {
@@ -185,8 +191,8 @@ export function planClose(
     quantity = accounted.remaining
   } else {
     const upToSale = rows.filter((t) => t.date.slice(0, 10) <= input.date)
-    const missing = holding.quantity - walkPosition(upToSale, tradeFees).quantity
-    filledInBuy = missing > QUANTITY_EPSILON ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate, now) : null
+    const missing = holding.quantity - walkPosition(upToSale, tradeFees, stockSplits).quantity
+    filledInBuy = missing > QUANTITY_EPSILON ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate, now, stockSplits) : null
   }
 
   const inflows = rows.filter((t) => t.date.slice(0, 10) <= input.date && (t.type === 'buy' || t.type === 'receive'))
@@ -216,7 +222,7 @@ export function planClose(
   }
 
   const added = filledInBuy ? [filledInBuy, sale] : [sale]
-  const result = walkSales([...rows, ...added], pairTradeFees([...transactions, ...added])).get(sale.id)!
+  const result = walkSales([...rows, ...added], pairTradeFees([...transactions, ...added]), stockSplits).get(sale.id)!
   return { transactions: added, sale, filledInBuy, addsToCash, result }
 }
 
@@ -245,11 +251,13 @@ export function findCloseSale(holding: Holding, transactions: Transaction[]): Tr
  * so it adds up with every other sale to the realized total on Overview.
  * When an import closed the holding over several sales, their results are
  * added together (see `walkClosingSales`). `null` when the sale is no longer
- * in the log (deleted in Activity).
+ * in the log (deleted in Activity). Rows before a split count in today's
+ * share count (`splits`, #124).
  */
 export function closedPositionResult(
   holding: Holding,
   transactions: Transaction[],
+  splits: SplitBook = NO_SPLITS,
 ): { sale: Transaction; result: SaleResult; profitPercent: number } | null {
   const sale = findCloseSale(holding, transactions)
   if (!sale) return null
@@ -260,8 +268,8 @@ export function closedPositionResult(
   // An import's close counts every sale since the position opened; a sale
   // that left units held didn't close it.
   const result = sale.externalId === saleExternalId(holding.id)
-    ? walkSales(rows, fees).get(sale.id)
-    : walkClosingSales(rows, fees).get(sale.id)
+    ? walkSales(rows, fees, splitsOf(splits, key)).get(sale.id)
+    : walkClosingSales(rows, fees, splitsOf(splits, key)).get(sale.id)
   if (!result) return null
   const profitPercent = result.costPLN > 0 ? (result.profitPLN / result.costPLN) * 100 : 0
   return { sale, result, profitPercent }
@@ -289,19 +297,34 @@ export type UploadSales = {
   remaining: number
 }
 
-function filledInBuyRow(holding: Holding, accountId: string, quantity: number, date: string, now: string): Transaction {
+/**
+ * A buy for `missing` units, in today's share count, that the log never
+ * recorded. It is saved in the share count of its own day, as an import
+ * would have recorded it: before a split, fewer units at a higher price for
+ * the same cost (#124).
+ */
+function filledInBuyRow(
+  holding: Holding,
+  accountId: string,
+  missing: number,
+  date: string,
+  now: string,
+  splits: readonly StockSplit[],
+): Transaction {
+  const quantity = missing / splitFactorAfter(splits, date.slice(0, 10))
+  const amountPLN = -(holding.purchasePrice * missing)
   return {
     id: uuidv4(),
     accountId,
     type: 'buy',
     // Date-only, like XTB rows: the walk runs it before any same-day sale.
     date,
-    amountPLN: -(holding.purchasePrice * quantity),
+    amountPLN,
     instrument: holding.name,
     ticker: holding.ticker,
     exchange: holding.exchange,
     quantity,
-    pricePerUnitPLN: holding.purchasePrice,
+    pricePerUnitPLN: -amountPLN / quantity,
     relatedHoldingId: holding.id,
     externalId: buyExternalId(holding.id),
     source: closeSource(holding),
@@ -321,6 +344,7 @@ export function accountForUploadSales(
   transactions: Transaction[],
   sales: Transaction[],
   now: string = new Date().toISOString(),
+  splits: SplitBook = NO_SPLITS,
 ): UploadSales | null {
   const key = holdingPositionKey(holding)
   const own = sales
@@ -335,14 +359,15 @@ export function accountForUploadSales(
   const beforeSales = rows.filter((t) => t.date.slice(0, 10) < firstDay || (t.date.slice(0, 10) === firstDay && isInflow(t)))
   // Short of the holding before the sales, or of what the sales sold: the
   // holding was there all along, so fill in the larger gap — never more than it.
-  const shortBefore = holding.quantity - walkPosition(beforeSales, tradeFees).quantity
-  const unexplained = walkPosition(rows, tradeFees).unexplainedQuantity
+  const stockSplits = splitsOf(splits, key)
+  const shortBefore = holding.quantity - walkPosition(beforeSales, tradeFees, stockSplits).quantity
+  const unexplained = walkPosition(rows, tradeFees, stockSplits).unexplainedQuantity
   const missing = Math.min(holding.quantity, Math.max(shortBefore, unexplained))
 
   const filledInBuy = missing > QUANTITY_EPSILON
-    ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate < firstDay ? holding.purchaseDate : firstDay, now)
+    ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate < firstDay ? holding.purchaseDate : firstDay, now, stockSplits)
     : null
-  const remaining = walkPosition(filledInBuy ? [...rows, filledInBuy] : rows, tradeFees).quantity
+  const remaining = walkPosition(filledInBuy ? [...rows, filledInBuy] : rows, tradeFees, stockSplits).quantity
   return {
     sales: own,
     lastDay: own.at(-1)!.date.slice(0, 10),
@@ -376,8 +401,9 @@ export function planCloseFromSales(
   transactions: Transaction[],
   sales: Transaction[],
   now: string = new Date().toISOString(),
+  splits: SplitBook = NO_SPLITS,
 ): SaleClosePlan | null {
-  const accounted = accountForUploadSales(holding, account, transactions, sales, now)
+  const accounted = accountForUploadSales(holding, account, transactions, sales, now, splits)
   if (!accounted || accounted.remaining > 0) return null
   return { date: accounted.lastDay, sales: accounted.sales, filledInBuy: accounted.filledInBuy }
 }

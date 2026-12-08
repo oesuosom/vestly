@@ -1,4 +1,5 @@
 import type { Account, HistoricalPricesCache, StockSplit, Transaction } from '@/types'
+import { holdingPositionKey } from './closePosition'
 import { accountPositionLots } from './historicalQuantity'
 import { transactionDay } from './transactionDay'
 
@@ -53,4 +54,68 @@ export function splitAdjustedTransactions(
     const factor = factors.get(t.id)
     return factor === undefined ? t : { ...t, quantity: t.quantity! * factor }
   })
+}
+
+/**
+ * Every stock's splits, by position key (`positionKey`: the ticker,
+ * uppercased). The position walk counts a row before a split in today's share
+ * count with it (#124); see `buildSplitBook` for where they come from.
+ */
+export type SplitBook = ReadonlyMap<string, readonly StockSplit[]>
+
+export const NO_SPLITS: SplitBook = new Map()
+
+/** A position's splits from the book; none for a position key it doesn't know (bond lots, `#id` keys). */
+export function splitsOf(book: SplitBook, key: string | undefined): readonly StockSplit[] {
+  return (key && book.get(key)) || []
+}
+
+/**
+ * A stock's splits, as looked up on their own (see `lookUpSplits`): those
+ * after `from`, oldest first. Saved per position key in `ft_stock_splits`.
+ */
+export type SplitLookup = {
+  splits: StockSplit[]
+  /** `yyyy-MM-dd`: the lookup covers splits after this day. */
+  from: string
+  /** When it was looked up (ISO). */
+  checkedAt: string
+}
+
+/**
+ * The split book: every stock's splits, from the cached price history of its
+ * open holdings and from the splits looked up on their own (for a stock
+ * bought in an import before it has a history, or a closed holding, which
+ * never fetches one). A stock's splits from both are joined, each split once
+ * by its date. Keys come from the holdings (`holdingPositionKey`), so a
+ * history counts for every lot of its position, closed lots included.
+ */
+export function buildSplitBook(
+  accounts: Account[],
+  historicalPrices: HistoricalPricesCache | null | undefined,
+  lookups: Readonly<Record<string, SplitLookup>>,
+): SplitBook {
+  const byKey = new Map<string, Map<string, StockSplit>>()
+  const add = (key: string, splits: readonly StockSplit[]) => {
+    if (splits.length === 0) return
+    const byDate = byKey.get(key) ?? new Map<string, StockSplit>()
+    for (const s of splits) byDate.set(s.date, s)
+    byKey.set(key, byDate)
+  }
+
+  const keyOfHolding = new Map<string, string>()
+  for (const account of accounts) {
+    for (const h of [...account.holdings, ...(account.closedHoldings ?? [])]) {
+      if (!h.isSynthetic) keyOfHolding.set(h.id, holdingPositionKey(h))
+    }
+  }
+  for (const h of historicalPrices?.histories ?? []) {
+    const key = keyOfHolding.get(h.holdingId)
+    if (key && h.splits) add(key, h.splits)
+  }
+  for (const [key, lookup] of Object.entries(lookups)) add(key, lookup.splits)
+
+  const book = new Map<string, StockSplit[]>()
+  for (const [key, byDate] of byKey) book.set(key, [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)))
+  return book
 }

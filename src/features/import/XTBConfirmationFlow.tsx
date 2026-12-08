@@ -33,6 +33,8 @@ import {
 import { findDuplicateTrades } from '@/importers/tradeDedup'
 import { transactionDay } from '@/domain/transactionDay'
 import { usePortfolio } from '@/context/PortfolioContext'
+import { useSettings } from '@/context/SettingsContext'
+import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
 import { CircleCheck, CircleCross, Skip } from '@/generated/icons'
 import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard } from './ImportCards'
 import { useXTBReconcile } from './useXTBReconcile'
@@ -86,6 +88,7 @@ export function XTBConfirmationFlow({
   devSeed,
 }: XTBConfirmationFlowProps) {
   const { transactions, accounts, importTransactions } = usePortfolio()
+  const settings = useSettings()
 
   const accountName = useMemo(
     () => accounts.find((a) => a.id === accountId)?.name ?? 'Account',
@@ -171,11 +174,14 @@ export function XTBConfirmationFlow({
   const canImport = selectedTrades.length > 0 && unresolvedCount === 0
 
   // ── Import confirm ─────────────────────
-  function handleConfirmImport() {
+  async function handleConfirmImport() {
     if (!canImport) return
     setStep('importing')
 
     const toImport = tradesToTransactions(selectedTrades, accountId, directions)
+    // Splits of stocks the trades are in that aren't known yet, so the
+    // holdings they change are in today's share count (#124).
+    await lookUpMissingSplits(accounts, [...transactions, ...toImport], settings)
     const { added, mergedTransactions, nextAccounts } = importTransactions(toImport, accountId)
 
     const counts: Record<string, number> = {}
@@ -246,7 +252,7 @@ export function XTBConfirmationFlow({
       onSetDirection={(id, dir) =>
         setDirections((prev) => new Map(prev).set(id, dir))
       }
-      onConfirm={handleConfirmImport}
+      onConfirm={() => void handleConfirmImport()}
       onBack={onBack}
     />
   )
