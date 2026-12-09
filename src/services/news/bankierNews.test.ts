@@ -5,82 +5,71 @@ import { buildInsightPrompt, type InsightInput } from '@/services/claude'
 import { fetchNewsHeadlines } from '@/services/news'
 import { fetchBankierNews, parseBankierNews } from './bankierNews'
 
-// #131: pages shaped like a Bankier quote page. Made-up headlines and links.
-const MENU = `
-  <nav><ul>
-    <li><a href="/inwestowanie">Inwestowanie bez tajemnic dla każdego</a></li>
-    <li><a href="/narzedzia">Narzędzia i kalkulatory dla oszczędzających</a></li>
-  </ul></nav>`
-const FOOTER = `
-  <footer><ul><li><a href="/kontakt">Kontakt z redakcją i reklama w serwisie</a></li></ul></footer>`
-const item = (href: string, title: string) => `
-  <li class="m-link-with-image-list__item">
-    <a class="m-link-with-image-list__anchor" href="${href}">
+// #131: pages shaped like a company's news page on Bankier. Made-up headlines,
+// links and dates.
+const SIDEBAR = `
+  <aside><h2>Najnowsze</h2><ul class="m-sidebar-news">
+    <li><div class="m-sidebar-news__date-time">2026-12-09 10:00</div><a href="/wiadomosc/frank-1.html">Kurs franka spada po decyzji banku centralnego</a></li>
+    <li><div class="m-sidebar-news__date-time">2026-12-09 08:15</div><a href="/wiadomosc/paliwa-2.html">Ceny paliw na stacjach znowu w górę</a></li>
+  </ul></aside>`
+const item = (href: string, dateTime: string, title: string) => `
+  <li class="m-listing-article-list__item">
+    <a class="m-listing-article-list__anchor" href="${href}">
       <picture class="a-image"><img class="a-image__img" src="/example.jpg"></picture>
-      <div class="m-link-with-image-list__text"><span class="m-link-with-image-list__title">${title}</span></div>
+      <div class="m-listing-article-list__text">
+        <div class="m-listing-article-list__date-time">${dateTime}</div>
+        <div class="m-listing-article-list__title">${title}</div>
+        <div class="m-listing-article-list__lead">Krótki wstęp do artykułu, który nie jest częścią nagłówka.</div>
+      </div>
     </a>
   </li>`
-const NEWS_BOX = `
-  <section class="o-quotes-profile-news-box -main">
-    <header class="m-heading-with-links">
-      <h2 class="a-heading">Najnowsze informacje</h2>
-      <ul class="m-heading-with-links__list">
-        <li class="m-heading-with-links__item"><a href="/gielda/notowania/akcje/PRZK/wiadomosci">Więcej</a></li>
-      </ul>
-    </header>
-    <ul class="m-link-with-image-list">
-      ${item('https://www.bankier.pl/wiadomosc/przyklad-otwiera-nowa-fabryke-1.html', 'Przykład SA otwiera nową fabrykę pod Poznaniem')}
-      ${item('https://www.example.pl/przyklad-wyniki-2', '<span class="m-listing-article-list__title-label">PB</span>Przykład SA pokazał wyniki za trzeci kwartał')}
-      ${item('https://www.bankier.pl/wiadomosc/przyklad-otwiera-nowa-fabryke-1.html', 'Przykład SA otwiera nową fabrykę pod Poznaniem')}
-      ${item('https://www.bankier.pl/wiadomosc/przyklad-dywidenda-3.html', 'Zarząd Przykład SA proponuje wyższą dywidendę')}
-      ${item('https://www.bankier.pl/wiadomosc/przyklad-umowa-4.html', 'Przykład SA podpisał umowę z nowym klientem')}
+const LIST = `
+  <section class="o-listing-article-list-box">
+    <ul class="m-listing-article-list">
+      ${item('/wiadomosc/fabryka-1.html', '2026-12-08 09:35', 'Przykład SA otwiera nową fabrykę pod Poznaniem')}
+      ${item('https://www.example.pl/wyniki-2', '2026-12-06 13:56', '<span class="m-listing-article-list__title-label">PB</span>Przykład SA pokazał wyniki za trzeci kwartał')}
+      ${item('/wiadomosc/fabryka-1.html', '2026-12-06 12:00', 'Przykład SA otwiera nową fabrykę pod Poznaniem')}
+      ${item('/wiadomosc/dywidenda-3.html', '2026-12-03 12:20', 'Zarząd Przykład SA proponuje wyższą dywidendę')}
+      ${item('/wiadomosc/umowa-4.html', '2026-12-02 10:31', 'Przykład SA podpisał umowę z nowym klientem')}
+      ${item('/wiadomosc/prezes-5.html', '2026-11-20 16:32', 'Przykład SA zmienia prezesa zarządu')}
     </ul>
   </section>`
-const page = (body: string) => `<!doctype html><html><head><title>Przykład SA</title></head><body>${MENU}<main>${body}</main>${FOOTER}</body></html>`
+const page = (body: string) => `<!doctype html><html><head><title>Przykład SA - wiadomości</title></head><body><main><h1>Przykład SA - wiadomości</h1>${body}</main>${SIDEBAR}</body></html>`
 
-const fetchMock = vi.fn(async (..._args: unknown[]) => new Response(page(NEWS_BOX), { status: 200 }))
+const okPage = (body = LIST) => vi.fn(async (..._args: unknown[]) => new Response(page(body), { status: 200 }))
 afterEach(() => {
   vi.unstubAllGlobals()
-  fetchMock.mockClear()
+  vi.useRealTimers()
 })
 
 describe('parseBankierNews (#131)', () => {
-  it('reads the headlines in the news box, not its Więcej link', () => {
-    expect(parseBankierNews(page(NEWS_BOX))).toEqual([
-      'Przykład SA otwiera nową fabrykę pod Poznaniem',
-      'Przykład SA pokazał wyniki za trzeci kwartał',
-      'Zarząd Przykład SA proponuje wyższą dywidendę',
-      'Przykład SA podpisał umowę z nowym klientem',
+  it('reads each headline with its date, without the lead, the label or the general news', () => {
+    expect(parseBankierNews(page(LIST))).toEqual([
+      { title: 'Przykład SA otwiera nową fabrykę pod Poznaniem', date: '2026-12-08' },
+      { title: 'Przykład SA pokazał wyniki za trzeci kwartał', date: '2026-12-06' },
+      { title: 'Zarząd Przykład SA proponuje wyższą dywidendę', date: '2026-12-03' },
+      { title: 'Przykład SA podpisał umowę z nowym klientem', date: '2026-12-02' },
+      { title: 'Przykład SA zmienia prezesa zarządu', date: '2026-11-20' },
     ])
   })
 
-  it('leaves a source label like "PB" out of the headline', () => {
-    const headlines = parseBankierNews(page(NEWS_BOX))
-    expect(headlines).toContain('Przykład SA pokazał wyniki za trzeci kwartał')
-    expect(headlines.some((h) => h.startsWith('PB'))).toBe(false)
+  it('gives no headlines without the article list, never the general news', () => {
+    expect(parseBankierNews(page('<p>Brak wiadomości</p>'))).toEqual([])
   })
 
-  it('gives no headlines without the news box, never menu or footer links', () => {
-    expect(parseBankierNews(page('<h1>Przykład SA</h1><p>Notowania</p>'))).toEqual([])
-  })
-
-  it('gives no headlines when the heading has no section around it', () => {
-    const loose = NEWS_BOX.replace('<section class="o-quotes-profile-news-box -main">', '<div>').replace('</section>', '</div>')
-    expect(parseBankierNews(page(loose))).toEqual([])
-  })
-
-  it('gives no headlines from an empty news box', () => {
-    const empty = NEWS_BOX.replace(/<ul class="m-link-with-image-list">[\s\S]*<\/ul>/, '<ul class="m-link-with-image-list"></ul>')
-    expect(parseBankierNews(page(empty))).toEqual([])
+  it('skips an item without a date', () => {
+    const undated = LIST.replace('<div class="m-listing-article-list__date-time">2026-12-08 09:35</div>', '')
+    expect(parseBankierNews(page(undated)).map((n) => n.date)).toEqual(['2026-12-06', '2026-12-06', '2026-12-03', '2026-12-02', '2026-11-20'])
   })
 })
 
 describe('fetchBankierNews (#131)', () => {
-  it('keeps the first 3 headlines for each stock', async () => {
+  it('asks for the company news page and keeps the latest 3 from the last 7 days', async () => {
+    const fetchMock = okPage()
     vi.stubGlobal('fetch', fetchMock)
-    const entries = await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }])
+    const entries = await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }], new Date('2026-12-09T12:00:00Z'))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/bankier/inwestowanie/profile/quote.html?symbol=PRZK')
+    expect(fetchMock).toHaveBeenCalledWith('/api/bankier/gielda/notowania/akcje/PRZK/wiadomosci')
     expect(entries).toEqual([{
       ticker: 'PRZK',
       name: 'Przykład SA',
@@ -92,19 +81,36 @@ describe('fetchBankierNews (#131)', () => {
     }])
   })
 
-  it('leaves out a stock whose page has no news box or fails to load', async () => {
+  it('counts the day 7 days ago and leaves out anything older', async () => {
+    vi.stubGlobal('fetch', okPage())
+    const [entry] = await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }], new Date('2026-12-13T12:00:00Z'))
+    expect(entry.headlines).toEqual([
+      'Przykład SA otwiera nową fabrykę pod Poznaniem',
+      'Przykład SA pokazał wyniki za trzeci kwartał',
+    ])
+  })
+
+  it('leaves out a stock with no news in the last 7 days', async () => {
+    vi.stubGlobal('fetch', okPage())
+    expect(await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }], new Date('2026-12-20T12:00:00Z'))).toEqual([])
+  })
+
+  it('leaves out a stock whose page has no article list or fails to load', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      url.endsWith('PRZK')
-        ? new Response(page('<p>Brak informacji</p>'), { status: 200 })
+      url.includes('/PRZK/')
+        ? new Response(page('<p>Brak wiadomości</p>'), { status: 200 })
         : new Response('Not found', { status: 404 })
     ))
-    expect(await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }, { ticker: 'BRAK', name: 'Brak SA' }])).toEqual([])
+    const now = new Date('2026-12-09T12:00:00Z')
+    expect(await fetchBankierNews([{ ticker: 'PRZK', name: 'Przykład SA' }, { ticker: 'BRAK', name: 'Brak SA' }], now)).toEqual([])
   })
 })
 
 describe('the AI insight gets Bankier headlines (#131)', () => {
   it('lists them under the Polish holding in the prompt', async () => {
-    vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T12:00:00Z'))
+    vi.stubGlobal('fetch', okPage())
     const news = await fetchNewsHeadlines(
       [{ ticker: 'PRZK', name: 'Przykład SA', exchange: 'PL', category: 'stock' }],
       DEFAULT_SETTINGS,
