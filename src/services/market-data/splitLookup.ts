@@ -34,12 +34,16 @@ const CRYPTO_EXCHANGE = 'CC'
  * A closed stock needs one lookup: a split after it was sold changes every
  * row by the same ratio, so it changes nothing. An open stock with a history
  * gets later splits with its daily catch-up.
+ *
+ * `extra` adds stocks that aren't in the accounts or the log yet, e.g. the
+ * holdings an eMakler import is about to add (#128).
  */
 export function stocksToLookUp(
   accounts: Account[],
   transactions: Transaction[],
   historicalPrices: HistoricalPricesCache | null | undefined,
   lookups: Readonly<Record<string, SplitLookup>>,
+  extra: readonly SplitStock[] = [],
 ): SplitStock[] {
   const stocks = new Map<string, SplitStock>()
   const note = (key: string | undefined, ticker: string | undefined, exchange: string | undefined, day: string) => {
@@ -66,6 +70,7 @@ export function stocksToLookUp(
   for (const t of transactions) {
     if (TRADE_TYPES.has(t.type) && t.quantity) note(positionKey(t), t.ticker, t.exchange, transactionDay(t))
   }
+  for (const s of extra) note(s.key, s.ticker, s.exchange, s.from)
 
   return [...stocks.values()].filter((s) => {
     const fromHistory = coveredFrom.get(s.key)
@@ -118,15 +123,16 @@ async function lookUpOne(stock: SplitStock, settings: ProviderSettings) {
 /**
  * Look up the splits of every stock in `accounts` and `transactions` that
  * nobody knows yet (see {@link stocksToLookUp}). An import calls this before
- * it works out holdings from its rows, so a split before them counts (#124).
- * Never throws.
+ * it works out holdings from its rows, so a split before them counts (#124);
+ * `extra` as in `stocksToLookUp`. Never throws.
  */
 export async function lookUpMissingSplits(
   accounts: Account[],
   transactions: Transaction[],
   settings: ProviderSettings,
+  extra: readonly SplitStock[] = [],
 ): Promise<void> {
-  const stocks = stocksToLookUp(accounts, transactions, loadHistoricalPricesCache(), loadSplitLookups())
+  const stocks = stocksToLookUp(accounts, transactions, loadHistoricalPricesCache(), loadSplitLookups(), extra)
   if (stocks.length > 0) await lookUpSplits(stocks, settings)
 }
 

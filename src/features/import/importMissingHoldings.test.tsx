@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
@@ -191,6 +191,12 @@ function renderEMakler(files: { file: File; type: 'portfolio' | 'order_history' 
   )
 }
 
+/** Confirm the eMakler preview and wait until the import is done (it looks splits up first, #128). */
+async function confirmEMakler() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^(Confirm Import|Importing…)$/ })).toBeNull())
+}
+
 describe('eMakler import — holdings missing from the files', () => {
   it('order history alone never removes, closes or lists other holdings', async () => {
     renderEMakler([{ file: ordersFile(BUY_ALPHA), type: 'order_history' }])
@@ -198,7 +204,7 @@ describe('eMakler import — holdings missing from the files', () => {
     expect(screen.queryByText('Not in this file')).toBeNull()
     expect(screen.queryByText('BETA')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(openNames('mb')).toEqual(['ALPHA×10', 'BETA×10', 'GAMMA×10'])
     expect(closed('mb')).toEqual([])
@@ -206,7 +212,7 @@ describe('eMakler import — holdings missing from the files', () => {
 
   it('the same order history uploaded twice proposes nothing and changes nothing', async () => {
     const first = renderEMakler([{ file: ordersFile(BUY_ALPHA), type: 'order_history' }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
     first.unmount()
 
     renderEMakler([{ file: ordersFile(BUY_ALPHA), type: 'order_history' }])
@@ -222,7 +228,7 @@ describe('eMakler import — holdings missing from the files', () => {
     const keeps = screen.getAllByRole('radio', { name: 'Keep' }) as HTMLInputElement[]
     expect(keeps.map((r) => r.checked)).toEqual([true, true])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(openNames('mb')).toEqual(['ALPHA×10', 'BETA×10', 'GAMMA×10'])
     expect(closed('mb')).toEqual([])
@@ -237,9 +243,7 @@ describe('eMakler import — holdings missing from the files', () => {
     // BETA is closed by its sale, so only GAMMA is listed as missing.
     expect(screen.getAllByRole('radio', { name: 'Keep' })).toHaveLength(1)
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }))
-    })
+    await confirmEMakler()
 
     await waitFor(() => expect(closed('mb')).toEqual(['BETA 2026-03-01']))
     expect(openNames('mb')).toEqual(['ALPHA×10', 'GAMMA×10'])
@@ -255,7 +259,7 @@ describe('eMakler import — order history and existing holdings', () => {
     await screen.findByText('Kept')
     expect(screen.getByText(/Order history alone doesn’t change holdings you already have/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(account('mb').holdings.find((h) => h.id === 'alpha')).toMatchObject({ quantity: 10, purchasePrice: 50, currentPrice: 60 })
     expect(portfolio.transactions.filter((t) => t.accountId === 'mb' && t.type === 'buy')).toMatchObject([{ quantity: 1, amountPLN: -55, ticker: 'ALPHA' }])
@@ -277,9 +281,7 @@ describe('eMakler import — a holding the upload sold part of', () => {
     expect(amount.value).toBe('420') // 7 left × 60
     fireEvent.change(screen.getByLabelText('Date sold'), { target: { value: '2026-03-05' } })
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }))
-    })
+    await confirmEMakler()
 
     await waitFor(() => expect(closed('mb')).toEqual(['BETA 2026-03-05']))
     const beta = portfolio.transactions.filter((t) => t.ticker === 'BETA')
@@ -311,7 +313,7 @@ describe('eMakler import — order history updates the holdings it kept (#30 cas
   it('proposes the new quantity from the position walk, and confirming applies it', async () => {
     localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([alphaBuy]))
     renderEMakler([{ file: ordersFile(BUY_ONE_ALPHA), type: 'order_history' }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(screen.getByRole('row', { name: /ALPHA\s*10\s*→\s*11 shares/ })).toBeTruthy()
     expect(account('mb').holdings.find((h) => h.id === 'alpha')!.quantity).toBe(10)
@@ -323,7 +325,7 @@ describe('eMakler import — order history updates the holdings it kept (#30 cas
   it('a full sale closes the holding on the sale’s day', async () => {
     localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([alphaBuy]))
     renderEMakler([{ file: ordersFile(SELL_ALL_ALPHA), type: 'order_history' }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(screen.getByRole('row', { name: /ALPHA\s*Sold out\s*→\s*close on 7 Mar 2026\s*·\s*800 PLN/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
@@ -332,7 +334,7 @@ describe('eMakler import — order history updates the holdings it kept (#30 cas
 
   it('a holding whose orders don’t explain it is left alone and flagged', async () => {
     renderEMakler([{ file: ordersFile(BUY_ONE_ALPHA), type: 'order_history' }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
+    await confirmEMakler()
 
     expect(screen.getByText(/don’t explain the 10 shares you hold/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))

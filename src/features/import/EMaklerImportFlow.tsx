@@ -4,7 +4,7 @@
  * The upload step, file detection, and Modal wrapper are handled by
  * UnifiedImportModal.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePortfolio, type ImportAction } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import {
@@ -16,8 +16,13 @@ import {
 import {
   buildEMaklerImport,
   importedEMaklerOrderKeys,
+  withSplits,
+  type EMaklerHoldingResult,
   type EMaklerImportResult,
 } from '@/importers/eMaklerImport'
+import { resolveTransactionTicker } from '@/domain/calculations'
+import { splitsOf, type SplitBook } from '@/domain/splits'
+import { lookUpMissingSplits, type SplitStock } from '@/services/market-data/splitLookup'
 import { formatPLN } from '@/utils/formatters'
 import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { Button } from '@/components/ui/Button'
@@ -134,6 +139,14 @@ async function processEMaklerFiles(
   }
 }
 
+/**
+ * The position key a new holding is saved under: the typed ticker, or the one
+ * its name resolves to, as `holdingPositionKey` reads it once saved.
+ */
+function newHoldingKey(h: EMaklerHoldingResult, typed: string | undefined): string | undefined {
+  return resolveTransactionTicker({ ticker: typed?.trim() || undefined, instrument: h.name })
+}
+
 /** Pre-populate ticker inputs from the static instrument lookup, keyed by holding index. */
 function initialTickerInputs(result: EMaklerImportResult): Record<number, string> {
   const initial: Record<number, string> = {}
@@ -157,7 +170,7 @@ export function EMaklerImportFlow({
   onDoneChange,
   devSeed,
 }: EMaklerImportFlowProps) {
-  const { accounts, transactions, importHoldings, importTransactions, closeImportedHoldings } = usePortfolio()
+  const { accounts, transactions, splits, importHoldings, importTransactions, closeImportedHoldings } = usePortfolio()
   const settings = useSettings()
 
   // Wizard state
@@ -178,6 +191,10 @@ export function EMaklerImportFlow({
   // Holdings missing from a portfolio file: kept unless marked as sold.
   const [soldChoices, setSoldChoices] = useState<SoldChoices>({})
   const [today] = useState(todayISO)
+
+  // Splits being looked up, and the confirm waiting for them.
+  const lookups = useRef<Promise<void>>(Promise.resolve())
+  const [confirming, setConfirming] = useState(false)
 
   // Done
   const [doneStats, setDoneStats] = useState<SyncStats>(devSeed?.state?.doneStats ?? { updated: 0, added: 0, closed: 0 })
@@ -236,6 +253,53 @@ export function EMaklerImportFlow({
   // Dev showcase can inject a mixed add/update/sold preview directly.
   const previewRows = devSeed?.state?.previewRows ?? computedPreviewRows
 
+  /**
+   * A new holding with the cost worked out again with its stock's splits
+   * (#128): the files are read before its ticker is typed, so their cost
+   * can't count them. Other rows don't take their cost from the orders.
+   */
+  function withRowSplits(row: EMaklerPreviewRow, i: number, book: SplitBook): EMaklerHoldingResult | undefined {
+    const h = row.importHolding
+    if (!h || row.action !== 'add') return h
+    return withSplits(h, splitsOf(book, newHoldingKey(h, tickerInputs[i])))
+  }
+
+  /** The ticker each uploaded order is filed under: its holding's, or the one typed for a new holding. */
+  function uploadTickers(): Map<string, string> {
+    const tickers = new Map<string, string>()
+    for (const h of account?.holdings ?? []) {
+      if (h.ticker && !h.isSynthetic) tickers.set(holdingKey(h.name, h.exchange), h.ticker)
+    }
+    previewRows.forEach((row, i) => {
+      const typed = row.action === 'add' ? tickerInputs[i]?.trim().toUpperCase() : undefined
+      if (row.importHolding && typed) tickers.set(holdingKey(row.importHolding.name, row.importHolding.exchange), typed)
+    })
+    return tickers
+  }
+
+  /**
+   * Look up the splits of the stocks this upload trades and the new holdings
+   * it adds, where they aren't known yet. Lookups run one after another, so a
+   * later one skips what an earlier one found.
+   */
+  function lookUpUploadSplits(): Promise<void> {
+    if (!importResult || devSeed) return lookups.current
+    const tickers = uploadTickers()
+    const txns = eMaklerTransactions(importResult, accountId, (name, exchange) => tickers.get(holdingKey(name, exchange)), '')
+    const stocks: SplitStock[] = previewRows.flatMap((row, i) => {
+      const h = row.importHolding
+      const key = h && row.action === 'add' && h.costWalk ? newHoldingKey(h, tickerInputs[i]) : undefined
+      return h && key ? [{ key, ticker: key, exchange: h.exchange, from: h.purchaseDate }] : []
+    })
+    lookups.current = lookups.current.then(() => lookUpMissingSplits(accounts, [...transactions, ...txns], settings, stocks))
+    return lookups.current
+  }
+
+  // Once the preview opens, for the tickers filled in from the instrument list.
+  useEffect(() => {
+    if (step === 'preview') void lookUpUploadSplits()
+  }, [step, plan]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const closeCount = Object.keys(soldChoices).length
   const soldErrors = useMemo(
     () => soldChoiceErrors(soldChoices, missingHoldings, account, transactions, today),
@@ -270,17 +334,21 @@ export function EMaklerImportFlow({
 
   // ─── Confirm import ───────────────────
 
-  function handleConfirm() {
-    if (!importResult) return
+  async function handleConfirm() {
+    if (!importResult || confirming) return
+    setConfirming(true)
+    // Splits of the tickers typed since the preview opened (#128).
+    await lookUpUploadSplits()
+    const book = loadSplitBook(accounts)
 
     const actions: ImportAction[] = []
 
     for (let i = 0; i < previewRows.length; i++) {
       const row = previewRows[i]
       // Kept rows change nothing: their orders are recorded below.
-      if (!row.importHolding || row.action === 'kept') continue
+      const h = withRowSplits(row, i, book)
+      if (!h || row.action === 'kept') continue
 
-      const h = row.importHolding
       const category = categoryOverrides[i] ?? h.category
 
       let purchasePricePLN = h.purchasePrice
@@ -320,14 +388,7 @@ export function EMaklerImportFlow({
 
     // Record the executed orders (buys and sells), filed under the holding's
     // ticker where the account holds the instrument or one was typed for it.
-    const tickers = new Map<string, string>()
-    for (const h of account?.holdings ?? []) {
-      if (h.ticker && !h.isSynthetic) tickers.set(holdingKey(h.name, h.exchange), h.ticker)
-    }
-    previewRows.forEach((row, i) => {
-      const typed = row.action === 'add' ? tickerInputs[i]?.trim().toUpperCase() : undefined
-      if (row.importHolding && typed) tickers.set(holdingKey(row.importHolding.name, row.importHolding.exchange), typed)
-    })
+    const tickers = uploadTickers()
     const txns = eMaklerTransactions(importResult, accountId, (name, exchange) => tickers.get(holdingKey(name, exchange)), new Date().toISOString())
     let log = transactions
     if (txns.length > 0) log = importTransactions(txns, accountId).mergedTransactions
@@ -341,7 +402,7 @@ export function EMaklerImportFlow({
 
     // Order history alone kept the holdings it has orders for; offer the
     // changes its trades imply, the same step as the XTB and Revolut imports.
-    const rows = ordersOnlyMode && account ? planHoldingSync(account, log, txns, loadSplitBook(accounts)) : []
+    const rows = ordersOnlyMode && account ? planHoldingSync(account, log, txns, book) : []
     if (rows.length > 0) {
       setSyncRows(rows)
       setSyncLog(log)
@@ -443,7 +504,7 @@ export function EMaklerImportFlow({
                   </thead>
                   <tbody>
                     {previewRows.map((row, i) => {
-                      const h = row.importHolding
+                      const h = withRowSplits(row, i, splits)
                       const fxTitle = h ? costHint(h) : undefined
                       // Sold and kept rows show the holding as it stands, read as
                       // disabled: dim every cell but the status badge.
@@ -478,6 +539,7 @@ export function EMaklerImportFlow({
                                 placeholder="e.g. AAA"
                                 value={tickerInputs[i] ?? ''}
                                 onChange={(e) => setTickerInputs((prev) => ({ ...prev, [i]: e.target.value }))}
+                                onBlur={() => void lookUpUploadSplits()}
                                 maxLength={12}
                                 className="w-full bg-transparent text-xs uppercase text-foreground placeholder:normal-case placeholder:text-accent focus:outline-none"
                               />
@@ -589,13 +651,13 @@ export function EMaklerImportFlow({
 
         <div className="border-t border-borderLight p-5 flex items-center gap-2">
           <p className="flex-1 min-w-0 truncate text-sm font-medium text-accent tracking-[-0.35px]">{footerCounter}</p>
-          <Button variant="secondary" onClick={onBack} className="w-20">Back</Button>
+          <Button variant="secondary" onClick={onBack} disabled={confirming} className="w-20">Back</Button>
           <Button
             variant="primary"
-            onClick={handleConfirm}
-            disabled={(previewRows.length === 0 && closeCount === 0) || soldInvalid}
+            onClick={() => void handleConfirm()}
+            disabled={(previewRows.length === 0 && closeCount === 0) || soldInvalid || confirming}
           >
-            Confirm Import
+            {confirming ? 'Importing…' : 'Confirm Import'}
           </Button>
         </div>
       </div>
