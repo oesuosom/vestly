@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Transaction } from '@/types'
-import { buildEMaklerImport, importedEMaklerOrderKeys } from './eMaklerImport'
+import { buildEMaklerImport, importedEMaklerOrderKeys, withSplits } from './eMaklerImport'
 import { parseEMaklerNumber, type EMaklerOrderRow, type EMaklerPortfolioRow } from './eMaklerParser'
 
 // Made-up USD/PLN rates by day. Days missing here have no rate at all.
@@ -225,6 +225,60 @@ describe('buildEMaklerImport — cost is the average of the buys (#101)', () => 
 
     expect(holdings[0]).toMatchObject({ purchasePrice: 0, status: 'missing_cost_basis' })
     expect(warnings).toEqual(['Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.'])
+  })
+})
+
+describe('withSplits — the cost again with the stock’s splits (#128)', () => {
+  const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', ...o })
+  const usdPortfolio = (quantity: number) =>
+    portfolio({ name: 'SAMPLE CORP', exchange: 'US', quantity, currentPrice: 160, priceCurrency: 'USD', totalValuePLN: quantity * 600 })
+  const twoBuys = [
+    usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
+    usd({ quantityExecuted: 10, price: 150, date: '2026-02-02T10:00:00.000Z' }),
+  ]
+  // 2-for-1 between the buys: the first 10 are 20 today, so 30 are held.
+  const split = [{ date: '2026-01-20', ratio: 2 }]
+
+  it('with the order history alone: the quantity and the average are per share held today', async () => {
+    const { holdings } = await buildEMaklerImport([], twoBuys, new Set(), DEFAULT_SETTINGS)
+    const h = withSplits(holdings[0], split)
+
+    // (10 × 100 × 4.0 + 10 × 150 × 3.8) / 30 PLN; 2,500 USD / 30
+    expect(h).toMatchObject({ quantity: 30, purchaseDate: '2026-01-05', buyCount: 2, status: 'complete' })
+    expect(h.purchasePrice).toBeCloseTo(9700 / 30)
+    expect(h.originalPurchasePrice).toBeCloseTo(2500 / 30)
+    expect(h.nbpRateUsed).toBeCloseTo(3.88)
+  })
+
+  it('with a portfolio file: the file’s quantity stays, the average is per share held today', async () => {
+    const { holdings } = await buildEMaklerImport([usdPortfolio(30)], twoBuys, new Set(), DEFAULT_SETTINGS)
+    const h = withSplits(holdings[0], split)
+
+    expect(h.quantity).toBe(30)
+    expect(h.purchasePrice).toBeCloseTo(9700 / 30)
+  })
+
+  it('a split before the first buy changes nothing', async () => {
+    const { holdings } = await buildEMaklerImport([], twoBuys, new Set(), DEFAULT_SETTINGS)
+    const h = withSplits(holdings[0], [{ date: '2025-12-01', ratio: 2 }])
+
+    expect(h.quantity).toBe(20)
+    expect(h.purchasePrice).toBeCloseTo(485)
+  })
+
+  it('returns the holding as it is without splits, or without orders behind it', async () => {
+    const { holdings } = await buildEMaklerImport([usdPortfolio(20)], twoBuys, new Set(), DEFAULT_SETTINGS)
+    expect(withSplits(holdings[0], [])).toBe(holdings[0])
+
+    const { holdings: noOrders } = await buildEMaklerImport([usdPortfolio(20)], [], new Set(), DEFAULT_SETTINGS)
+    expect(withSplits(noOrders[0], split)).toBe(noOrders[0])
+  })
+
+  it('still leaves the cost to be entered when a buy’s rate is missing', async () => {
+    const orders = [...twoBuys, usd({ quantityExecuted: 1, price: 150, date: '2026-03-09T10:00:00.000Z' })]
+    const { holdings } = await buildEMaklerImport([usdPortfolio(31)], orders, new Set(), DEFAULT_SETTINGS)
+
+    expect(withSplits(holdings[0], split)).toMatchObject({ purchasePrice: 0, status: 'missing_cost_basis' })
   })
 })
 

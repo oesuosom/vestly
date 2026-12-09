@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **eMakler imports count stock splits in a new holding's cost** — the cost was worked out from
+  the order history before the ticker was typed, and splits are looked up by ticker. A stock
+  bought as 10 shares for 1,000 PLN before a 2-for-1 split was saved as 20 shares at 100 PLN with
+  the portfolio file, or 10 at 100 PLN with the order history alone. The preview now looks the
+  split up once the ticker is filled in, shows 20 shares at 50 PLN, and saves that. The orders are
+  kept as eMakler recorded them (#128).
 - **Stock splits no longer break average cost, realized gains or the holdings check** — buys
   and sales from before a split were counted in the old share count everywhere but the chart. An
   XTB import of 10 shares bought before a 2-for-1 split created a holding of 10 at twice the

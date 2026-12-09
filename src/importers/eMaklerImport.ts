@@ -10,7 +10,7 @@ import { EXCHANGE_CODES } from '@/domain/exchanges'
 import { currencyCode } from '@/domain/priceCurrency'
 import { todayISO } from '@/utils/today'
 import { openPosition } from '@/domain/position'
-import type { Transaction } from '@/types'
+import type { StockSplit, Transaction } from '@/types'
 
 // ─────────────────────────────────────────
 // Orders already imported
@@ -52,6 +52,12 @@ export type EMaklerHoldingResult = {
    * order's. Saved on the holding; absent when the file's value isn't a code.
    */
   currency?: string
+  /**
+   * The orders the cost was worked out from, so it can be worked out again
+   * with the stock's splits once its ticker is known (`withSplits`, #128).
+   * Absent when no order matched.
+   */
+  costWalk?: CostWalk
 }
 
 export type EMaklerTransactionData = {
@@ -183,7 +189,7 @@ async function resolveNbpRate(
  *
  * Scenarios:
  *   portfolio + orders → full data; purchasePrice is the average cost of the units
- *                        the orders leave held (`costFromOrders`)
+ *                        the orders leave held (`walkCost`)
  *   portfolio only    → all holdings get status = 'missing_cost_basis'
  *   orders only       → holdings for the instruments the file buys anew, at the
  *                        quantity and average cost the orders leave; currentPrice 0
@@ -256,10 +262,11 @@ export async function buildEMaklerImport(
     const bought = new Set(freshOrderRows.filter((o) => o.side === 'buy').map(holdingKey))
 
     for (const key of bought) {
-      const cost = await costFromOrders(ordersByKey.get(key) ?? [], settings)
-      if (!cost) continue // sold out
-      const { latestBuy } = cost
-      warnings.push(...missingRateWarnings(cost, latestBuy.name))
+      const walk = await costWalkOf(ordersByKey.get(key) ?? [], settings, true)
+      const cost = walk && walkCost(walk)
+      if (!walk || !cost) continue // sold out
+      const { latestBuy } = walk
+      warnings.push(...missingRateWarnings(walk, latestBuy.name))
       holdings.push({
         name: latestBuy.name,
         exchange: latestBuy.exchange,
@@ -267,8 +274,9 @@ export async function buildEMaklerImport(
         currentPrice: 0, // unknown — no portfolio snapshot; will be set by price refresh
         priceCurrency: latestBuy.currency,
         ...withCurrency(latestBuy.currency),
-        ...costFields(cost),
+        ...costFields(walk, cost),
         category: inferCategory(latestBuy.name),
+        costWalk: walk,
       })
     }
 
@@ -288,8 +296,9 @@ export async function buildEMaklerImport(
           ? row.totalValuePLN / row.quantity
           : 0
 
-    const cost = await costFromOrders(ordersByKey.get(holdingKey(row)) ?? [], settings)
-    if (!cost) {
+    const walk = await costWalkOf(ordersByKey.get(holdingKey(row)) ?? [], settings, false)
+    const cost = walk && walkCost(walk)
+    if (!walk || !cost) {
       // No buys in the file, or the file sells everything it buys: the cost
       // of the units held is unknown.
       holdings.push({
@@ -310,16 +319,17 @@ export async function buildEMaklerImport(
       continue
     }
 
-    warnings.push(...missingRateWarnings(cost, row.name))
+    warnings.push(...missingRateWarnings(walk, row.name))
     holdings.push({
       name: row.name,
       exchange: row.exchange,
       quantity: row.quantity,
       currentPrice: currentPricePLN,
-      priceCurrency: cost.latestBuy.currency,
+      priceCurrency: walk.latestBuy.currency,
       ...withCurrency(row.priceCurrency),
-      ...costFields(cost),
+      ...costFields(walk, cost),
       category: inferCategory(row.name),
+      costWalk: walk,
     })
   }
 
@@ -335,10 +345,35 @@ function holdingKey(row: { name: string; exchange: string }): string {
   return `${row.name}|${row.exchange}`
 }
 
-/** What one instrument's orders say is still held, and what it cost: see `costFromOrders`. */
+/** One order as the cost walk sees it: a buy's gross cost in PLN and in its own currency, or a sale (no cost). */
+type CostOrder = {
+  side: 'buy' | 'sell'
+  /** ISO datetime, as in the file. */
+  date: string
+  quantity: number
+  grossPLN: number
+  grossOriginal: number
+  key: string
+}
+
+/**
+ * One instrument's orders, ready for the cost walk: each buy converted to PLN
+ * at its own day's rate. Kept on the holding so the cost can be worked out
+ * again with the stock's splits once its ticker is known (#128).
+ */
+export type CostWalk = {
+  orders: CostOrder[]
+  /** Days of buys whose exchange rate couldn't be found. */
+  missingRates: string[]
+  latestBuy: EMaklerOrderRow
+  /** The holding's quantity is what the orders leave (order history alone), not the portfolio file's. */
+  quantityFromOrders: boolean
+}
+
+/** What one instrument's orders say is still held, and what it cost: see `walkCost`. */
 type OrdersCost = {
   quantity: number
-  /** Average cost per unit in PLN, each buy converted at its own day's rate. Not usable while `missingRates` has any. */
+  /** Average cost per unit in PLN, each buy converted at its own day's rate. Not usable while the walk has `missingRates`. */
   averageCostPLN: number
   /** The same average in the instrument's own currency. */
   averageCostOriginal: number
@@ -346,26 +381,20 @@ type OrdersCost = {
   openedOn: string
   /** Buys since then. */
   buys: number
-  latestBuy: EMaklerOrderRow
-  /** Days of buys whose exchange rate couldn't be found. */
-  missingRates: string[]
 }
 
-/**
- * The units one instrument's orders leave held and their average cost, by the
- * app's one average-cost rule (`openPosition`, as for XTB and Revolut): every
- * buy converted to PLN at its own day's rate, sales taking units out at the
- * average without changing it, and a position sold to zero starting again
- * from its next buy. Null when nothing is held or nothing was bought.
- */
-async function costFromOrders(orders: EMaklerOrderRow[], settings?: ProviderSettings): Promise<OrdersCost | null> {
+/** One instrument's orders with their rates (see `CostWalk`). Null when the orders have no buy. */
+async function costWalkOf(
+  orders: EMaklerOrderRow[],
+  settings: ProviderSettings | undefined,
+  quantityFromOrders: boolean,
+): Promise<CostWalk | null> {
   const buys = orders.filter((o) => o.side === 'buy')
   if (buys.length === 0) return null
 
-  const inPLN: Transaction[] = []
-  const inOriginal: Transaction[] = []
+  const costOrders: CostOrder[] = []
   const missingRates = new Set<string>()
-  for (const [i, o] of orders.entries()) {
+  for (const o of orders) {
     const day = o.date.slice(0, 10)
     // A sale's amount plays no part in the cost, so only buys need a rate.
     let rate = 0
@@ -375,16 +404,35 @@ async function costFromOrders(orders: EMaklerOrderRow[], settings?: ProviderSett
       rate = resolved.rate
     }
     const gross = o.side === 'buy' ? o.price * o.quantityExecuted : 0
-    const row = {
-      id: String(i), accountId: '', type: o.side, date: o.date, quantity: o.quantityExecuted,
-      externalId: o.deduplicationKey, source: 'emakler_import' as const, createdAt: o.date,
-    }
-    inPLN.push({ ...row, amountPLN: -gross * rate })
-    inOriginal.push({ ...row, amountPLN: -gross })
+    costOrders.push({
+      side: o.side, date: o.date, quantity: o.quantityExecuted,
+      grossPLN: gross * rate, grossOriginal: gross, key: o.deduplicationKey,
+    })
   }
+  return {
+    orders: costOrders,
+    missingRates: [...missingRates].sort(),
+    latestBuy: buys.reduce((a, b) => (a.date > b.date ? a : b)),
+    quantityFromOrders,
+  }
+}
 
-  const held = openPosition(inPLN)
-  const heldOriginal = openPosition(inOriginal)
+/**
+ * The units one instrument's orders leave held and their average cost, by the
+ * app's one average-cost rule (`openPosition`, as for XTB and Revolut): sales
+ * take units out at the average without changing it, and a position sold to
+ * zero starts again from its next buy. With the stock's `splits`, orders
+ * before a split count in today's share count (#128). Null when nothing is
+ * held.
+ */
+function walkCost(walk: CostWalk, splits: readonly StockSplit[] = []): OrdersCost | null {
+  const rows = (amount: (o: CostOrder) => number): Transaction[] =>
+    walk.orders.map((o, i) => ({
+      id: String(i), accountId: '', type: o.side, date: o.date, quantity: o.quantity,
+      amountPLN: -amount(o), externalId: o.key, source: 'emakler_import' as const, createdAt: o.date,
+    }))
+  const held = openPosition(rows((o) => o.grossPLN), undefined, splits)
+  const heldOriginal = openPosition(rows((o) => o.grossOriginal), undefined, splits)
   if (!held || !heldOriginal) return null
   return {
     quantity: held.quantity,
@@ -392,17 +440,15 @@ async function costFromOrders(orders: EMaklerOrderRow[], settings?: ProviderSett
     averageCostOriginal: heldOriginal.averageCostPLN,
     openedOn: held.openedOn,
     buys: held.inflows,
-    latestBuy: buys.reduce((a, b) => (a.date > b.date ? a : b)),
-    missingRates: [...missingRates].sort(),
   }
 }
 
-/** The holding's cost fields from `costFromOrders`; no cost while a buy's rate is missing. */
-function costFields(cost: OrdersCost): Pick<
+/** The holding's cost fields from `walkCost`; no cost while a buy's rate is missing. */
+function costFields(walk: CostWalk, cost: OrdersCost): Pick<
   EMaklerHoldingResult,
   'purchasePrice' | 'purchaseDate' | 'originalPurchasePrice' | 'nbpRateUsed' | 'buyCount' | 'status'
 > {
-  const complete = cost.missingRates.length === 0
+  const complete = walk.missingRates.length === 0
   return {
     purchasePrice: complete ? cost.averageCostPLN : 0,
     purchaseDate: cost.openedOn,
@@ -413,11 +459,29 @@ function costFields(cost: OrdersCost): Pick<
   }
 }
 
-function missingRateWarnings(cost: OrdersCost, name: string): string[] {
-  if (cost.missingRates.length === 0) return []
+function missingRateWarnings(walk: CostWalk, name: string): string[] {
+  if (walk.missingRates.length === 0) return []
   return [
-    `Could not resolve ${cost.latestBuy.currency}/PLN rate for ${name} on ${cost.missingRates.join(', ')}. Enter purchase price manually.`,
+    `Could not resolve ${walk.latestBuy.currency}/PLN rate for ${name} on ${walk.missingRates.join(', ')}. Enter purchase price manually.`,
   ]
+}
+
+/**
+ * The holding with its cost worked out again with the stock's splits (#128):
+ * the import works the cost out before the ticker is typed, and splits are
+ * known by ticker. Orders before a split count in today's share count, so the
+ * average cost is per share held today; with order history alone the quantity
+ * is too. Returned as it is without splits or orders.
+ */
+export function withSplits(h: EMaklerHoldingResult, splits: readonly StockSplit[]): EMaklerHoldingResult {
+  if (!h.costWalk || splits.length === 0) return h
+  const cost = walkCost(h.costWalk, splits)
+  if (!cost) return h
+  return {
+    ...h,
+    ...costFields(h.costWalk, cost),
+    ...(h.costWalk.quantityFromOrders && { quantity: cost.quantity }),
+  }
 }
 
 // ─────────────────────────────────────────

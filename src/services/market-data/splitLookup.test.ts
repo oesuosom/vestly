@@ -58,6 +58,13 @@ describe('stocksToLookUp', () => {
     expect(stocksToLookUp([account([])], [buy('NEWS', '2026-01-02T10:00:00.000Z')], null, {}).map((s) => s.key)).toEqual(['NEWS'])
   })
 
+  it('a stock given as extra, e.g. a holding an eMakler import is about to add, unless it was looked up from early enough (#128)', () => {
+    const extra = [{ key: 'EXMP', ticker: 'EXMP', exchange: 'PL', from: '2026-01-02' }]
+    expect(stocksToLookUp([account([])], [], null, {}, extra)).toEqual(extra)
+    const lookups = { EXMP: { splits: [], from: '2026-01-01', checkedAt: '2026-11-01T00:00:00.000Z' } }
+    expect(stocksToLookUp([account([])], [], null, lookups, extra)).toEqual([])
+  })
+
   it('never crypto, bonds, or a row with no exchange', () => {
     const accounts = [account([
       holding('c', 'BTC', { exchange: 'CC', category: 'crypto' }),
