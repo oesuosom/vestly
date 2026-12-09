@@ -23,19 +23,6 @@ export default defineConfig({
       },
       // Proxy Yahoo Finance chart requests to avoid CORS restrictions.
       // Usage: fetch('/api/yahoo/v8/finance/chart/USDPLN=X')
-      // /api/yahoo2 is a fallback host (query2) rotated in on 429 responses.
-      '/api/yahoo2': {
-        target: 'https://query2.finance.yahoo.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/yahoo2/, ''),
-        configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq) => {
-            proxyReq.setHeader('User-Agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36')
-            proxyReq.setHeader('Accept', 'application/json, text/plain, */*')
-            proxyReq.setHeader('Accept-Language', 'en-US,en;q=0.9')
-          })
-        },
-      },
       '/api/yahoo': {
         target: 'https://query1.finance.yahoo.com',
         changeOrigin: true,

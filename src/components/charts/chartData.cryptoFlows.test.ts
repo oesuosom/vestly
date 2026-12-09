@@ -51,7 +51,7 @@ function chart(accounts: Account[], transactions: Transaction[], dateRange: Date
   }
   const coverage: HistoryCoverage = {
     historiesMap: new Map(historicalPrices.histories.map((h) => [h.holdingId, h.prices])),
-    missing: [], noHistory: false, allFailed: false, offProviders: [],
+    missing: [], noHistory: false, allFailed: false, yahooRefused: false, offProviders: [],
   }
   return buildChartData({ snapshots: [], accounts, transactions, dateRange, historicalPrices, coverage })
 }

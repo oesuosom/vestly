@@ -61,7 +61,7 @@ function coverageOf(histories: Histories, missing: Holding[] = []): { historical
   const coverage: HistoryCoverage = {
     historiesMap: new Map(historicalPrices.histories.filter((h) => !missing.some((m) => m.id === h.holdingId)).map((h) => [h.holdingId, h.prices])),
     missing: missing.map((h) => ({ holding: h, off: [] })),
-    noHistory: false, allFailed: false, offProviders: [],
+    noHistory: false, allFailed: false, yahooRefused: false, offProviders: [],
   }
   return { historicalPrices, coverage }
 }

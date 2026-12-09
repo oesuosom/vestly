@@ -10,8 +10,19 @@ import { canFetchHistory } from '@/domain/historyCoverage'
 import { todayISO } from '@/utils/today'
 import { splitFactorAfter } from '@/domain/splits'
 
-// Rotate between query1 and query2 on 429 — they share backends but separate rate-limit buckets.
-const YAHOO_BASES = ['/api/yahoo', '/api/yahoo2']
+const YAHOO_BASE = '/api/yahoo'
+
+/**
+ * Yahoo answered 429. It turns away clients that don't connect like a browser
+ * (#126), whatever their headers or how often they ask, so asking again
+ * (or on query2) doesn't help.
+ */
+export class YahooRefusedError extends Error {
+  constructor(symbol: string) {
+    super(`Yahoo refused the request for ${symbol} (HTTP 429)`)
+    this.name = 'YahooRefusedError'
+  }
+}
 
 // ─────────────────────────────────────────
 // Yahoo v8/finance/chart historical response
@@ -88,6 +99,8 @@ type FetchedSeries = {
    * prices are in today's share count (#123).
    */
   splits?: StockSplit[]
+  /** Yahoo refused the request, and EODHD is off: nothing else could answer (#126). */
+  refusedBy?: 'yahoo'
   /**
    * On a catch-up: a split happened after the day it started from, so every
    * cached price before it is in the old share count and the whole history
@@ -129,19 +142,15 @@ function unixDay(date: string): number {
 // Daily closes from `from` (the purchase date for a full history, the last
 // cached day when extending) up to now. Asked for by date rather than a fixed
 // range, so a holding bought more than 5 years ago gets its whole history (#119).
-async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, from = holding.purchaseDate, retries = 1, attempt = 0): Promise<FetchedSeries> {
+// A 429 throws `YahooRefusedError` straight away: no wait, no second try (#126).
+async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, from = holding.purchaseDate): Promise<FetchedSeries> {
   assertProviderOn(settings, 'yahoo')
-  const base = YAHOO_BASES[attempt % YAHOO_BASES.length]
   const symbol = toYahooTicker(holding.ticker!, holding.exchange!)
-  const url = `${base}/v8/finance/chart/${symbol}?interval=1d&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`
+  const url = `${YAHOO_BASE}/v8/finance/chart/${symbol}?interval=1d&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`
 
   const res = await fetch(url)
 
-  if (res.status === 429 && retries > 0) {
-    await new Promise((r) => setTimeout(r, 3000))
-    return fetchTickerHistory(holding, settings, from, retries - 1, attempt + 1)
-  }
-
+  if (res.status === 429) throw new YahooRefusedError(symbol)
   if (!res.ok) throw new Error(`Yahoo historical: HTTP ${res.status} for ${symbol}`)
 
   const data = (await res.json()) as YahooHistoricalResponse
@@ -190,7 +199,7 @@ async function fetchTickerHistory(holding: Holding, settings: ProviderSettings, 
  */
 export async function fetchYahooSplits(ticker: string, exchange: string, from: string): Promise<StockSplit[]> {
   const symbol = toYahooTicker(ticker, exchange)
-  const res = await fetch(`${YAHOO_BASES[0]}/v8/finance/chart/${symbol}?interval=1mo&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`)
+  const res = await fetch(`${YAHOO_BASE}/v8/finance/chart/${symbol}?interval=1mo&period1=${unixDay(from)}&period2=${Math.floor(Date.now() / 1000)}&events=split`)
   if (!res.ok) throw new Error(`Yahoo splits: HTTP ${res.status} for ${symbol}`)
   const data = (await res.json()) as YahooHistoricalResponse
   const result = data.chart?.result?.[0]
@@ -542,8 +551,9 @@ export async function buildHistoricalPricesCache(
     }
     try {
       return await tryYahoo()
-    } catch {
-      return none
+    } catch (err) {
+      // With EODHD off, Yahoo was the only way: the chart says it refused (#126).
+      return err instanceof YahooRefusedError && !eodhdOn ? { ...none, refusedBy: 'yahoo' } : none
     }
   }
 
@@ -557,6 +567,7 @@ export async function buildHistoricalPricesCache(
         let reportedCurrency: string | undefined
         let source: HistorySource | undefined
         let splits: StockSplit[] | undefined
+        let refusedBy: 'yahoo' | undefined
         const isCrypto = holding.category === 'crypto'
         const cryptoTicker = holding.ticker?.replace(/-USD$/, '')
 
@@ -594,6 +605,7 @@ export async function buildHistoricalPricesCache(
           // A full fetch brings the splits; a catch-up keeps the ones it had (one
           // since would have fetched it in full), and so does a fetch that failed.
           splits = series.splits ?? existingSplits
+          refusedBy = series.refusedBy
         } else {
           // Bonds / manually-entered holdings without ticker — synchronous, no delay needed
           fetched = interpolateBondHistory(holding)
@@ -606,6 +618,8 @@ export async function buildHistoricalPricesCache(
           ...(reportedCurrency && { reportedCurrency }),
           ...(source && { source }),
           ...(splits && { splits }),
+          // Only while there's nothing to draw: the chart says why (#126).
+          ...(refusedBy && prices.length === 0 && { refusedBy }),
         } satisfies HoldingPriceHistory
       })
     )

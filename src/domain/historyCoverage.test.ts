@@ -211,3 +211,39 @@ describe('chart line without price history', () => {
     expect(points[points.length - 1].totalValue).toBe(2000 + 1000)
   })
 })
+
+describe('Yahoo refused the history (#126)', () => {
+  const refused = (...ids: string[]): HistoricalPricesCache => ({
+    ...cache([]),
+    histories: ids.map((holdingId) => ({ holdingId, prices: [], refusedBy: 'yahoo' as const })),
+  })
+
+  it('says so on the chart when Yahoo refused every holding', () => {
+    const coverage = getHistoryCoverage([account([stock, usStock])], on, refused('s1', 's2'))
+    expect(coverage).toMatchObject({ allFailed: true, yahooRefused: true })
+    expect(missingHistoryMessage(coverage)).toBeNull()
+  })
+
+  it('names Yahoo in the pill when it refused the holdings left out', () => {
+    const one = getHistoryCoverage([account([stock, bond])], on, { ...cache(['b1']), histories: [...cache(['b1']).histories, ...refused('s1').histories] })
+    expect(one.yahooRefused).toBe(false)
+    expect(missingHistoryMessage(one)).toBe("Przykład SA isn't in this chart: Yahoo Finance refused the request.")
+
+    const two = getHistoryCoverage([account([stock, usStock, bond])], on, { ...cache(['b1']), histories: [...cache(['b1']).histories, ...refused('s1', 's2').histories] })
+    expect(missingHistoryMessage(two)).toBe("Przykład SA and Example Corp aren't in this chart: Yahoo Finance refused the request.")
+  })
+
+  it('keeps the general wording when something else failed too', () => {
+    const histories = [...refused('s1').histories, { holdingId: 'c1', prices: [] }]
+    const some = getHistoryCoverage([account([stock, btc, bond])], on, { ...cache(['b1']), histories: [...cache(['b1']).histories, ...histories] })
+    expect(missingHistoryMessage(some)).toBe("Przykład SA and Bitcoin aren't in this chart: their price history couldn't be loaded.")
+
+    const all = getHistoryCoverage([account([stock, btc])], on, { ...cache([]), histories })
+    expect(all).toMatchObject({ allFailed: true, yahooRefused: false })
+  })
+
+  it('names the provider that is off rather than Yahoo once a switch keeps it out', () => {
+    const coverage = getHistoryCoverage([account([stock])], off, refused('s1'))
+    expect(coverage).toMatchObject({ noHistory: true, yahooRefused: false })
+  })
+})

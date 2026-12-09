@@ -50,7 +50,7 @@ function coverageOf(prices: HistoricalPricesCache, missing: Holding[] = []): His
       .map((h) => [h.holdingId, h.prices])),
     missing: missing.map((holding) => ({ holding, off: [] })),
     noHistory: false,
-    allFailed: false,
+    allFailed: false, yahooRefused: false,
     offProviders: [],
   }
 }

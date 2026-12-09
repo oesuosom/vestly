@@ -10,7 +10,7 @@ import { usePortfolioInsight } from '@/hooks/usePortfolioInsight'
 import { isProviderOn } from '@/services/providers'
 import { getHistoryCoverage, missingHistoryMessage } from '@/domain/historyCoverage'
 import { useOpenSettings } from '@/features/settings/openSettings'
-import { MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed } from '@/components/charts/HistoryNotices'
+import { MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed, YahooRefusedHistory } from '@/components/charts/HistoryNotices'
 import {
   getAllTimeSummary,
   getCategoryAllocation,
@@ -258,7 +258,9 @@ export function Overview() {
         <div className="h-[384px] flex items-center justify-center">
           {coverage.noHistory
             ? <NoPriceHistory off={coverage.offProviders} onOpenMarketData={() => openSettings('market-data')} />
-            : <PriceHistoryLoadFailed onRetry={retryHistory} />}
+            : coverage.yahooRefused
+              ? <YahooRefusedHistory onOpenMarketData={() => openSettings('market-data')} />
+              : <PriceHistoryLoadFailed onRetry={retryHistory} />}
         </div>
       ) : (
         <>

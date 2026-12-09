@@ -16,7 +16,7 @@ import { isProviderOn, isProviderSwitchedOn } from '@/services/providers'
 import { getHistoryCoverage, missingHistoryMessage } from '@/domain/historyCoverage'
 import { useOpenSettings } from '@/features/settings/openSettings'
 import { AccountInsightPanel, type AiAvailability } from '@/features/accounts/AccountInsightPanel'
-import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed } from '@/components/charts/HistoryNotices'
+import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed, YahooRefusedHistory } from '@/components/charts/HistoryNotices'
 import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
 import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
@@ -608,7 +608,9 @@ export function AccountDetail() {
               {coverage.noHistory
                 ? <NoPriceHistory off={coverage.offProviders} onOpenMarketData={() => openSettings('market-data')} />
                 : coverage.allFailed
-                  ? <PriceHistoryLoadFailed onRetry={retryHistory} />
+                  ? coverage.yahooRefused
+                    ? <YahooRefusedHistory onOpenMarketData={() => openSettings('market-data')} />
+                    : <PriceHistoryLoadFailed onRetry={retryHistory} />
                   : emptyChart && <ChartMessage title={emptyChart.title} body={emptyChart.body} />}
             </div>
           ) : (
