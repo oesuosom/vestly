@@ -17,6 +17,7 @@ import { usePortfolio } from '@/context/PortfolioContext'
 import { formatDate, formatMonth, formatQuantity } from '@/utils/formatters'
 import { transactionDay } from '@/domain/transactionDay'
 import { useSettings } from '@/context/SettingsContext'
+import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
 import { ChevronDownSmall, CircleCheck, CircleCross, Skip } from '@/generated/icons'
 import { doneMessage } from './doneSummary'
 import { useXTBReconcile, type HoldingsCheckSummary, type ReconcileStage } from './useXTBReconcile'
@@ -162,9 +163,12 @@ export function XTBTransactionFlow({
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Import confirm ─────────────────────
-  function handleConfirmImport() {
+  async function handleConfirmImport() {
     if (!parseResult) return
     setStep('importing')
+    // Splits of stocks the file trades that aren't known yet, so the holdings
+    // it proposes are in today's share count (#124).
+    await lookUpMissingSplits(accounts, [...transactions, ...parseResult.transactions], settings)
 
     const { added, mergedTransactions, nextAccounts } = importTransactions(
       parseResult.transactions,
@@ -225,7 +229,7 @@ export function XTBTransactionFlow({
         parseResult={parseResult}
         accountName={accountName}
         isImporting={step === 'importing'}
-        onConfirm={handleConfirmImport}
+        onConfirm={() => void handleConfirmImport()}
         onBack={onBack}
       />
     )

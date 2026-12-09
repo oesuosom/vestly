@@ -2,6 +2,7 @@ import type { Account, AssetCategory, Holding, Transaction } from '@/types'
 import { positionKey } from './calculations'
 import { holdingPositionKey } from './closePosition'
 import { walkPosition } from './position'
+import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
 /**
@@ -169,12 +170,19 @@ export function missingLots(statement: StatementHolding, purchases: Transaction[
  *
  * @param account      The account as the import left it.
  * @param transactions The whole log after the import.
+ * @param splits       The stocks' splits: rows before one count in today's
+ *                     share count, as the broker's do (#124).
  * @returns The instruments that match, and one difference per instrument that
  *          doesn't: free shares, then the broker holding more, gone, and
  *          Vestly holding more, each by name. Positions that aren't instruments (bond
  *          lots, holdings with no ticker) are never compared.
  */
-export function checkHoldings(statement: HoldingsStatement, account: Account, transactions: Transaction[]): HoldingsCheck {
+export function checkHoldings(
+  statement: HoldingsStatement,
+  account: Account,
+  transactions: Transaction[],
+  splits: SplitBook = NO_SPLITS,
+): HoldingsCheck {
   const tradeFees = pairTradeFees(transactions)
   const rowsByKey = new Map<string, Transaction[]>()
   for (const t of transactions) {
@@ -187,7 +195,7 @@ export function checkHoldings(statement: HoldingsStatement, account: Account, tr
   }
   const held = (key: string) => {
     const rows = rowsByKey.get(key)
-    return rows ? round8(walkPosition(rows, tradeFees).quantity) : 0
+    return rows ? round8(walkPosition(rows, tradeFees, splitsOf(splits, key)).quantity) : 0
   }
   const holdingsFor = (key: string) =>
     account.holdings.filter((h) => !h.isSynthetic && h.category !== 'bond' && holdingPositionKey(h) === key)

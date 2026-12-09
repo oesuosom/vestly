@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -34,6 +35,9 @@ import {
   type ClosePlan,
 } from '@/domain/closePosition'
 import { RecoveryScreen } from '@/components/layout/RecoveryScreen'
+import { buildSplitBook, type SplitBook } from '@/domain/splits'
+import { HISTORICAL_PRICES_UPDATED_EVENT, loadHistoricalPricesCache } from '@/storage/historicalPriceStorage'
+import { loadSplitBook, loadSplitLookups, STOCK_SPLITS_UPDATED_EVENT } from '@/storage/splitStorage'
 
 // ─────────────────────────────────────────
 // Import action types (used by importHoldings)
@@ -110,6 +114,12 @@ type PortfolioActions = {
    * open holding in the account shares its ticker.
    */
   reopenPosition: (holdingId: string) => boolean
+  /**
+   * Every stock's splits (#124): pass them to anything that walks a position
+   * (average cost, realized gains, Close position), so rows before a split
+   * count in today's share count.
+   */
+  splits: SplitBook
   importSnapshot: (snapshot: Snapshot) => void
   importHoldings: (accountId: string, actions: ImportAction[]) => { updated: number; added: number }
   /**
@@ -341,6 +351,22 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     transactionsRef.current = transactions
   }, [transactions])
 
+  // What the split book is built from: read again when either is saved.
+  const [splitSources, setSplitSources] = useState(() => ({ history: loadHistoricalPricesCache(), lookups: loadSplitLookups() }))
+  useEffect(() => {
+    const reload = () => setSplitSources({ history: loadHistoricalPricesCache(), lookups: loadSplitLookups() })
+    window.addEventListener(HISTORICAL_PRICES_UPDATED_EVENT, reload)
+    window.addEventListener(STOCK_SPLITS_UPDATED_EVENT, reload)
+    return () => {
+      window.removeEventListener(HISTORICAL_PRICES_UPDATED_EVENT, reload)
+      window.removeEventListener(STOCK_SPLITS_UPDATED_EVENT, reload)
+    }
+  }, [])
+  const splits = useMemo(
+    () => buildSplitBook(accounts, splitSources.history, splitSources.lookups),
+    [accounts, splitSources],
+  )
+
   // Multi-tab sync: adopt writes made by other tabs. The `storage` event only
   // fires in tabs that did NOT perform the write, so this cannot loop — and
   // without it two open tabs silently overwrite each other (last write wins).
@@ -569,7 +595,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const now = new Date().toISOString()
       // Planned once, outside any updater, so StrictMode's double-run can't
       // mint two sets of ids.
-      const plan = planClose(holding, account, transactionsRef.current, input, now)
+      const plan = planClose(holding, account, transactionsRef.current, input, now, [], loadSplitBook(accountsRef.current))
 
       // flushSync: see addHolding — Cash below is recalculated from exactly
       // the log that was committed.
@@ -775,17 +801,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       let log = transactions
       const added: Transaction[] = []
       const closed: { id: string; date: string }[] = []
+      const splits = loadSplitBook(accountsRef.current)
       for (const close of closes) {
         const holding = account.holdings.find((h) => h.id === close.holdingId)
         if (!holding || holding.isSynthetic || findSharedPositionHolding(holding, account)) continue
         let rows: Transaction[]
         let date: string
         if ('input' in close) {
-          const plan = planClose(holding, account, log, close.input, now, close.priorSales)
+          const plan = planClose(holding, account, log, close.input, now, close.priorSales, splits)
           rows = plan.transactions
           date = close.input.date
         } else {
-          const plan = planCloseFromSales(holding, account, log, close.sales, now)
+          const plan = planCloseFromSales(holding, account, log, close.sales, now, splits)
           if (!plan) continue
           rows = plan.filledInBuy ? [plan.filledInBuy] : []
           date = plan.date
@@ -985,6 +1012,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         deleteHolding,
         closePosition,
         reopenPosition,
+        splits,
         importSnapshot,
         importHoldings,
         closeImportedHoldings,

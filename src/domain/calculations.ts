@@ -1,6 +1,7 @@
 import type { Account, AllocationGroup, AllocationTargets, CategoryAllocation, Holding, Transaction, TransactionType } from '@/types'
 import { staticLookupInstrument } from './instrumentLookup'
 import { walkPosition, type Position } from './position'
+import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
 /** Calculate the current market value of a single holding. */
@@ -188,18 +189,22 @@ export function resolveTransactionTicker(
  *
  * Uses `resolveTransactionTicker` so ticker-less transactions (imported before
  * their ticker was known) are matched via their instrument name.
+ *
+ * Rows before one of the stock's `splits` count in today's share count (#124).
  */
 export function calculateAverageCostBasis(
   transactions: Transaction[],
   accountId: string,
-  ticker: string
+  ticker: string,
+  splits: SplitBook = NO_SPLITS,
 ): Position {
   const tickerUpper = ticker.toUpperCase()
   return walkPosition(
     transactions.filter(
       (t) => t.accountId === accountId && resolveTransactionTicker(t) === tickerUpper
     ),
-    pairTradeFees(transactions)
+    pairTradeFees(transactions),
+    splitsOf(splits, tickerUpper),
   )
 }
 
@@ -323,8 +328,10 @@ export type AccountPosition = {
  *
  * A position with `unexplainedQuantity > 0` sold or sent more than the log
  * recorded coming in — its history is incomplete.
+ *
+ * Rows before a stock's split count in today's share count (`splits`, #124).
  */
-export function getPositions(transactions: Transaction[]): AccountPosition[] {
+export function getPositions(transactions: Transaction[], splits: SplitBook = NO_SPLITS): AccountPosition[] {
   const groups = new Map<string, { accountId: string; ticker: string; rows: Transaction[] }>()
   for (const t of transactions) {
     const ticker = positionKey(t)
@@ -339,7 +346,7 @@ export function getPositions(transactions: Transaction[]): AccountPosition[] {
   return [...groups.values()].map(({ accountId, ticker, rows }) => ({
     accountId,
     ticker,
-    position: walkPosition(rows, tradeFees),
+    position: walkPosition(rows, tradeFees, splitsOf(splits, ticker)),
   }))
 }
 
@@ -350,8 +357,8 @@ export function getPositions(transactions: Transaction[]): AccountPosition[] {
  * Each account's position in a ticker is worked out on its own, so one
  * account's purchases never change the profit on another account's sale.
  */
-export function getRealizedPnL(transactions: Transaction[]): number {
-  return getPositions(transactions).reduce((sum, p) => sum + p.position.realizedProfitPLN, 0)
+export function getRealizedPnL(transactions: Transaction[], splits: SplitBook = NO_SPLITS): number {
+  return getPositions(transactions, splits).reduce((sum, p) => sum + p.position.realizedProfitPLN, 0)
 }
 
 /** Sum total unrealized P&L across all accounts. */
@@ -406,7 +413,8 @@ export function getTotalCostBasis(accounts: Account[]): number {
 export function recalculateCostBases(
   accounts: Account[],
   transactions: Transaction[],
-  accountId: string
+  accountId: string,
+  splits: SplitBook = NO_SPLITS,
 ): Account[] {
   const now = new Date().toISOString()
   return accounts.map((acc) => {
@@ -416,7 +424,7 @@ export function recalculateCostBases(
       holdings: acc.holdings.map((h) => {
         if (h.isSynthetic) return h
         if (!h.ticker) return h
-        const { averageCostPLN, quantity } = calculateAverageCostBasis(transactions, acc.id, h.ticker)
+        const { averageCostPLN, quantity } = calculateAverageCostBasis(transactions, acc.id, h.ticker, splits)
         if (quantity === 0) return h  // no open position in the log, leave unchanged
         return { ...h, purchasePrice: averageCostPLN, updatedAt: now }
       }),

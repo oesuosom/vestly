@@ -23,6 +23,7 @@ import {
   type UnresolvedRow,
 } from '@/importers/xtbPostProcessing'
 import { usePortfolio } from '@/context/PortfolioContext'
+import { loadSplitBook } from '@/storage/splitStorage'
 import { useSettings } from '@/context/SettingsContext'
 import type { Account, AssetCategory, Transaction } from '@/types'
 import { holdingClause } from './doneSummary'
@@ -149,7 +150,7 @@ export function useXTBReconcile({
   ): boolean {
     const account = accountsNow.find((a) => a.id === accountId)
     if (!statement || !account) return false
-    const check = checkHoldings(statement, account, transactionsNow)
+    const check = checkHoldings(statement, account, transactionsNow, loadSplitBook(accountsNow))
     // The statement's price currency goes on every holding of its instruments, matching or not.
     const withCurrencies = applyStatementCurrencies(accountsNow, accountId, statement)
     const priced = applyStatementPrices(withCurrencies, accountId, check.matching, new Date().toISOString())
@@ -170,7 +171,7 @@ export function useXTBReconcile({
     parts: string[],
     statement: HoldingsStatement | undefined = openPositions,
   ): boolean {
-    const diffRows = computeCostBasisDiff(accountsNow, transactionsNow, accountId)
+    const diffRows = computeCostBasisDiff(accountsNow, transactionsNow, accountId, loadSplitBook(accountsNow))
     if (diffRows.length === 0) return startHoldingsCheck(accountsNow, transactionsNow, parts, statement)
     setCostBasisRows(diffRows)
     setCbAccountsSnapshot(accountsNow)
@@ -189,7 +190,7 @@ export function useXTBReconcile({
     statement: HoldingsStatement | undefined = openPositions,
   ): boolean {
     const account = accountsNow.find((a) => a.id === accountId)
-    const rows = account ? planHoldingSync(account, transactionsNow, imported) : []
+    const rows = account ? planHoldingSync(account, transactionsNow, imported, loadSplitBook(accountsNow)) : []
     if (rows.length === 0) return beginCostBasis(accountsNow, transactionsNow, parts, statement)
     setSyncRows(rows)
     setSyncAccountsSnapshot(accountsNow)
@@ -213,6 +214,7 @@ export function useXTBReconcile({
       nextAccounts,
       accountId,
       instrumentAliases,
+      loadSplitBook(nextAccounts),
     )
 
     if (matched.length > 0 || unresolved.length > 0) {
@@ -331,7 +333,7 @@ export function useXTBReconcile({
   }
 
   function handleConfirmCostBasis() {
-    const recalculated = recalculateCostBases(cbAccountsSnapshot, cbTransactionsSnapshot, accountId)
+    const recalculated = recalculateCostBases(cbAccountsSnapshot, cbTransactionsSnapshot, accountId, loadSplitBook(cbAccountsSnapshot))
     replaceAccounts(recalculated)
 
     const parts = [...extraParts]
@@ -354,6 +356,7 @@ export function useXTBReconcile({
       transactions: hcTransactionsSnapshot,
       accountId,
       rates: canConvertOpenPrice(settings) ? nbpRates(settings) : null,
+      splits: loadSplitBook(hcAccountsSnapshot),
     })
     const relinked = resolveDividendLinks(applied.transactions, applied.accounts)
     replaceAccounts(applied.accounts)

@@ -2,12 +2,15 @@ import { useId, useMemo, useState } from 'react'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { ChevronDownSmall } from '@/generated/icons'
 import { closedPositionResult } from '@/domain/closePosition'
+import { NO_SPLITS, type SplitBook } from '@/domain/splits'
 import { formatDate, formatPLN, formatPercent } from '@/utils/formatters'
 import type { Holding, Transaction } from '@/types'
 
 type ClosedPositionsProps = {
   holdings: Holding[]
   transactions: Transaction[]
+  /** The stocks' splits, so a sale after one is counted right (#124). */
+  splits?: SplitBook
   /** Open a closed holding in the (read-only) holding panel. */
   onSelect: (holdingId: string) => void
 }
@@ -17,7 +20,7 @@ type ClosedPositionsProps = {
  * first, each with its realized profit. Collapsed by default; the caller
  * renders nothing when the account has none.
  */
-export function ClosedPositions({ holdings, transactions, onSelect }: ClosedPositionsProps) {
+export function ClosedPositions({ holdings, transactions, splits = NO_SPLITS, onSelect }: ClosedPositionsProps) {
   const [expanded, setExpanded] = useState(false)
   const listId = useId()
 
@@ -25,8 +28,8 @@ export function ClosedPositions({ holdings, transactions, onSelect }: ClosedPosi
     () =>
       [...holdings]
         .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
-        .map((h) => ({ holding: h, closed: closedPositionResult(h, transactions) })),
-    [holdings, transactions],
+        .map((h) => ({ holding: h, closed: closedPositionResult(h, transactions, splits) })),
+    [holdings, transactions, splits],
   )
 
   return (

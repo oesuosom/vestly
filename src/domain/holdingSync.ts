@@ -2,6 +2,7 @@ import type { Account, Holding, Transaction } from '@/types'
 import { positionKey } from './calculations'
 import { findSharedPositionHolding, holdingPositionKey, moveToClosed, planCloseFromSales } from './closePosition'
 import { walkPosition, walkSales } from './position'
+import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
 /**
@@ -70,10 +71,17 @@ function round8(n: number): number {
  * @param transactions The whole log after the import.
  * @param imported     The rows the import added. Rows the import skipped as
  *                     duplicates are ignored (they aren't in `transactions`).
+ * @param splits       The stocks' splits: rows before one count in today's
+ *                     share count (#124).
  * @returns One row per open holding the import traded whose quantity changed,
  *          or that can't be updated. Holdings already matching are left out.
  */
-export function planHoldingSync(account: Account, transactions: Transaction[], imported: Transaction[]): HoldingSyncRow[] {
+export function planHoldingSync(
+  account: Account,
+  transactions: Transaction[],
+  imported: Transaction[],
+  splits: SplitBook = NO_SPLITS,
+): HoldingSyncRow[] {
   const logIds = new Set(transactions.map((t) => t.id))
   const added = imported.filter((t) => t.accountId === account.id && logIds.has(t.id))
   const addedIds = new Set(added.map((t) => t.id))
@@ -91,9 +99,10 @@ export function planHoldingSync(account: Account, transactions: Transaction[], i
     if (holding.isSynthetic) continue
     const key = holdingPositionKey(holding)
     if (!tradedKeys.has(key)) continue
+    const stockSplits = splitsOf(splits, key)
 
     const positionRows = transactions.filter((t) => t.accountId === account.id && positionKey(t) === key)
-    const after = walkPosition(positionRows, tradeFees)
+    const after = walkPosition(positionRows, tradeFees, stockSplits)
     const quantity = round8(after.quantity)
     if (Math.abs(quantity - holding.quantity) < QUANTITY_EPSILON) continue
 
@@ -102,7 +111,7 @@ export function planHoldingSync(account: Account, transactions: Transaction[], i
       continue
     }
 
-    const before = walkPosition(positionRows.filter((t) => !addedIds.has(t.id)), tradeFees)
+    const before = walkPosition(positionRows.filter((t) => !addedIds.has(t.id)), tradeFees, stockSplits)
     const explained =
       Math.abs(before.quantity - holding.quantity) < QUANTITY_EPSILON &&
       after.unexplainedQuantity <= before.unexplainedQuantity + QUANTITY_EPSILON
@@ -117,12 +126,12 @@ export function planHoldingSync(account: Account, transactions: Transaction[], i
     }
 
     const fileRows = added.filter((t) => positionKey(t) === key)
-    const plan = planCloseFromSales(holding, account, transactions, fileRows)
+    const plan = planCloseFromSales(holding, account, transactions, fileRows, undefined, splits)
     if (!plan) {
       rows.push({ kind: 'unexplained', holding, reason: 'history', quantity })
       continue
     }
-    const results = walkSales(positionRows, tradeFees)
+    const results = walkSales(positionRows, tradeFees, stockSplits)
     const proceedsPLN = plan.sales.reduce((sum, t) => sum + (results.get(t.id)?.proceedsPLN ?? 0), 0)
     rows.push({ kind: 'close', holding, date: plan.date, proceedsPLN, sales: fileRows })
   }

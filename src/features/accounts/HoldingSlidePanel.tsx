@@ -142,8 +142,8 @@ const TYPE_LABELS: Record<TransactionType, string> = {
  * it — the same ones Delete would remove, so the two never disagree.
  */
 function ClosedHoldingDetails({ holding }: { holding: Holding }) {
-  const { accounts, transactions } = usePortfolio()
-  const closed = closedPositionResult(holding, transactions)
+  const { accounts, transactions, splits } = usePortfolio()
+  const closed = closedPositionResult(holding, transactions, splits)
   const own = findHoldingTransactions(holding, accounts, transactions)
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))

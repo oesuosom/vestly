@@ -2,6 +2,7 @@ import { calculateAverageCostBasis } from '@/domain/calculations'
 import type { Account, AssetCategory, InstrumentAlias, Transaction, TransactionType } from '@/types'
 import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { openPosition } from '@/domain/position'
+import { NO_SPLITS, splitsOf, type SplitBook } from '@/domain/splits'
 import { pairTradeFees } from '@/domain/tradeFees'
 
 // ─────────────────────────────────────────
@@ -26,11 +27,13 @@ export type CostBasisDiffRow = {
  *
  * Scoped to a single account so that holdings and transactions from other
  * accounts (e.g. BTC in a crypto account) are never pulled into an XTB import.
+ * Rows before a split count in today's share count (`splits`, #124).
  */
 export function computeCostBasisDiff(
   accounts: Account[],
   transactions: Transaction[],
   accountId: string,
+  splits: SplitBook = NO_SPLITS,
 ): CostBasisDiffRow[] {
   const account = accounts.find(a => a.id === accountId)
   if (!account) return []
@@ -39,7 +42,7 @@ export function computeCostBasisDiff(
   for (const h of account.holdings) {
     if (h.isSynthetic) continue
     if (!h.ticker) continue
-    const { averageCostPLN, quantity } = calculateAverageCostBasis(transactions, accountId, h.ticker)
+    const { averageCostPLN, quantity } = calculateAverageCostBasis(transactions, accountId, h.ticker, splits)
     if (quantity === 0) continue  // no open position in the log, nothing to propose
     if (Math.abs(averageCostPLN - h.purchasePrice) < 0.001) continue
     rows.push({
@@ -108,12 +111,17 @@ function resolveInstrumentName(
  * When a transaction has no ticker, the instrument name is checked against
  * user-defined aliases and the built-in static lookup so that previously
  * imported transactions are resolved retroactively.
+ *
+ * A ticker's rows before one of its `splits` count in today's share count, so
+ * a holding is proposed at what the broker holds today (#124). An instrument
+ * with no ticker has no splits to go by.
  */
 export function computeUnmatchedInstruments(
   transactions: Transaction[],
   accounts: Account[],
   accountId: string,
-  instrumentAliases?: Record<string, InstrumentAlias>
+  instrumentAliases?: Record<string, InstrumentAlias>,
+  splits: SplitBook = NO_SPLITS,
 ): UnmatchedResult {
   // Build a set of tickers already held in this account, plus a name→ticker
   // map mirroring the parser's holdingNameMap. This is needed for buy-only
@@ -205,7 +213,7 @@ export function computeUnmatchedInstruments(
 
   const matched: UnmatchedRow[] = []
   for (const [ticker, group] of byTicker) {
-    const held = openPosition(group.rows, tradeFees)
+    const held = openPosition(group.rows, tradeFees, splitsOf(splits, ticker))
     if (!held) continue
     matched.push({
       instrument: group.instrument,

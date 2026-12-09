@@ -28,6 +28,7 @@ import { CircleInfo } from '@/generated/icons'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import type { MissingHolding } from '@/domain/missingHoldings'
 import { planHoldingSync, type HoldingSyncRow } from '@/domain/holdingSync'
+import { loadSplitBook } from '@/storage/splitStorage'
 import { buildSyncSummary, type SyncStats } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { useApplyHoldingSync } from './useApplyHoldingSync'
@@ -340,7 +341,7 @@ export function EMaklerImportFlow({
 
     // Order history alone kept the holdings it has orders for; offer the
     // changes its trades imply, the same step as the XTB and Revolut imports.
-    const rows = ordersOnlyMode && account ? planHoldingSync(account, log, txns) : []
+    const rows = ordersOnlyMode && account ? planHoldingSync(account, log, txns, loadSplitBook(accounts)) : []
     if (rows.length > 0) {
       setSyncRows(rows)
       setSyncLog(log)

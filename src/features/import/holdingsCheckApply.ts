@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { calculateAverageCostBasis } from '@/domain/calculations'
 import { holdingPositionKey } from '@/domain/closePosition'
+import { NO_SPLITS, splitFactorAfter, splitsOf, type SplitBook } from '@/domain/splits'
 import {
   applyStatementPrices,
   currencyForRate,
@@ -133,6 +134,9 @@ const fmt = (n: number) => String(round8(n))
  * prices and categories on every holding that matches (before or after).
  *
  * @param checked Keys (`HoldingDifference.key`) of the rows ticked.
+ * @param splits  The stocks' splits. XTB's lots are in today's share count;
+ *                a row dated before a split is saved in its own day's count,
+ *                as an import records it, so the walk counts it once (#124).
  * @throws when a currency or rate can't be found; nothing is applied then.
  */
 export async function applyHoldingsCheck({
@@ -143,11 +147,13 @@ export async function applyHoldingsCheck({
   accountId,
   rates,
   now = new Date().toISOString(),
+  splits = NO_SPLITS,
 }: {
   check: HoldingsCheck
   checked: ReadonlySet<string>
   accounts: Account[]
   transactions: Transaction[]
+  splits?: SplitBook
   accountId: string
   rates: RateSource | null
   now?: string
@@ -170,6 +176,8 @@ export async function applyHoldingsCheck({
     return found
   }
 
+  /** How many of today's shares one share bought when the lot opened was. */
+  const factorAt = (s: StatementHolding, lot: StatementLot) => splitFactorAfter(splitsOf(splits, s.key), lot.openDate.slice(0, 10))
   const base = (s: StatementHolding, lot: StatementLot): Omit<Transaction, 'type' | 'amountPLN'> => ({
     id: uuidv4(),
     accountId,
@@ -177,7 +185,7 @@ export async function applyHoldingsCheck({
     instrument: s.name,
     ticker: s.ticker,
     exchange: s.exchange,
-    quantity: lot.quantity,
+    quantity: lot.quantity / factorAt(s, lot),
     externalId: lotExternalId(lot),
     source: 'xtb_import',
     affectsCash: false,
@@ -200,9 +208,9 @@ export async function applyHoldingsCheck({
           ...base(d.statement, lot),
           type: 'buy',
           amountPLN: -costPLN,
-          pricePerUnitPLN: unitPLN,
+          pricePerUnitPLN: unitPLN * factorAt(d.statement, lot),
           originalCurrency: divisor === 100 ? 'GBX' : currency,
-          pricePerUnitOriginal: lot.openPrice,
+          pricePerUnitOriginal: lot.openPrice * factorAt(d.statement, lot),
           comment: `Added from XTB’s Open Positions: ${fmt(lot.quantity)} @ ${lot.openPrice} ${divisor === 100 ? 'GBX' : currency}`,
         })
       }
@@ -220,7 +228,7 @@ export async function applyHoldingsCheck({
   for (const s of fixed) {
     const account = nextAccounts.find((a) => a.id === accountId)
     if (!account) break
-    const position = calculateAverageCostBasis(nextTransactions, accountId, s.key)
+    const position = calculateAverageCostBasis(nextTransactions, accountId, s.key, splits)
     const same = account.holdings.filter((h) => !h.isSynthetic && h.category !== 'bond' && holdingPositionKey(h) === s.key)
     if (same.length > 1) continue // can't tell which one: left as it is
     const purchaseDate = [...s.lots].map((l) => l.openDate.slice(0, 10)).sort()[0]
