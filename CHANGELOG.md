@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The chart says when Yahoo Finance refuses price history** — Yahoo answers every request
+  from Vestly with "429 Too Many Requests", because it turns away anything that doesn't connect
+  like a browser. With EODHD off, the chart said only "Couldn't load price history", and Try
+  again couldn't help. It now says Yahoo Finance is refusing requests and that an EODHD key in
+  Market data gets around it, with a button that opens Market data; the pill over a chart that
+  leaves holdings out names Yahoo too. A refused request no longer waits 3 seconds and asks
+  again (#126).
 - **eMakler imports count stock splits in a new holding's cost** — the cost was worked out from
   the order history before the ticker was typed, and splits are looked up by ticker. A stock
   bought as 10 shares for 1,000 PLN before a 2-for-1 split was saved as 20 shares at 100 PLN with

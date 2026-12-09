@@ -253,6 +253,12 @@ export type HoldingPriceHistory = {
    * it did. Saved on a holding that has no currency yet.
    */
   reportedCurrency?: string
+  /**
+   * Yahoo refused the request (HTTP 429) with EODHD off, so there are no
+   * prices: the chart says so and points to an EODHD key (#126). Set only on
+   * an empty history; the next fetch that answers drops it.
+   */
+  refusedBy?: 'yahoo'
 }
 
 export type HistoricalPricesCache = {

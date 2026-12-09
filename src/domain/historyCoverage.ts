@@ -15,6 +15,8 @@ export type MissingHistory = {
   holding: Holding
   /** Providers that would have to be switched on. Empty when they're on but there's no data (failed, or still loading). */
   off: ProviderId[]
+  /** Yahoo refused its history with EODHD off (#126): an EODHD key gets around it. */
+  refused?: boolean
 }
 
 export type HistoryCoverage = {
@@ -30,6 +32,8 @@ export type HistoryCoverage = {
    * state rather than the "No price history … off" message or a pill.
    */
   allFailed: boolean
+  /** Every holding left out failed because Yahoo refused it (#126): the chart says so instead. */
+  yahooRefused: boolean
   /** The providers named in the chart's message, in Settings order. */
   offProviders: ProviderId[]
 }
@@ -72,6 +76,7 @@ export function getHistoryCoverage(
   options: { retrying?: boolean } = {},
 ): HistoryCoverage {
   const cached = new Map((historicalPrices?.histories ?? []).map((h) => [h.holdingId, h.prices]))
+  const refused = new Set((historicalPrices?.histories ?? []).flatMap((h) => (h.refusedBy === 'yahoo' ? [h.holdingId] : [])))
   const historiesMap = new Map<string, HoldingPricePoint[]>()
   const missing: MissingHistory[] = []
   let invested = 0
@@ -92,7 +97,9 @@ export function getHistoryCoverage(
       // keeps today's loading behaviour, so it doesn't drop out of the line and
       // come back. An entry with no prices means the fetch ran and found nothing.
       // While Try again runs, an empty series is loading again too.
-      else if (off.length > 0 || (prices !== undefined && !options.retrying)) missing.push({ holding, off })
+      else if (off.length > 0 || (prices !== undefined && !options.retrying)) {
+        missing.push({ holding, off, ...(off.length === 0 && refused.has(holding.id) && { refused: true }) })
+      }
     }
     // Closed holdings keep any series cached while they were open; they're never
     // fetched again, so no switch affects them.
@@ -107,7 +114,8 @@ export function getHistoryCoverage(
   const allMissing = invested > 0 && missing.length === invested
   const noHistory = allMissing && missing.every((m) => m.off.length > 0)
   const allFailed = allMissing && missing.every((m) => m.off.length === 0)
-  return { historiesMap, missing, noHistory, allFailed, offProviders }
+  const yahooRefused = allFailed && missing.every((m) => m.refused)
+  return { historiesMap, missing, noHistory, allFailed, yahooRefused, offProviders }
 }
 
 /**
@@ -124,6 +132,8 @@ export function noHistoryMessage(off: ProviderId[]): string {
  *   "Bitcoin isn't in this chart: CoinGecko is off."
  *   "Bitcoin and Ethereum aren't in this chart: CoinGecko is off."
  *   "5 coins aren't in this chart: CoinGecko is off." / "3 holdings aren't in this chart: …"
+ * When Yahoo refused every one of them with EODHD off (#126):
+ *   "EXAMPLE SA isn't in this chart: Yahoo Finance refused the request."
  * Otherwise, for holdings whose providers are on but whose history came back empty:
  *   "Bitcoin isn't in this chart: its price history couldn't be loaded."
  *   "Bitcoin and Ethereum aren't in this chart: their price history couldn't be loaded."
@@ -139,6 +149,10 @@ export function missingHistoryMessage(coverage: Pick<HistoryCoverage, 'missing' 
     return leftOut(off, reason, reason)
   }
   if (coverage.missing.length === 0 || coverage.allFailed) return null
+  if (coverage.missing.every((m) => m.refused)) {
+    const reason = 'Yahoo Finance refused the request.'
+    return leftOut(coverage.missing, reason, reason)
+  }
   return leftOut(
     coverage.missing,
     "its price history couldn't be loaded.",

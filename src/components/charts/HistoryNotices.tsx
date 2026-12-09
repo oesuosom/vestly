@@ -48,6 +48,21 @@ export function PriceHistoryLoadFailed({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
+ * Replaces the history chart when Yahoo refused every holding's price history
+ * with EODHD off (#126). Trying again doesn't help; an EODHD key does.
+ */
+export function YahooRefusedHistory({ onOpenMarketData }: { onOpenMarketData: () => void }) {
+  return (
+    <ChartMessage
+      title="Yahoo Finance is refusing requests"
+      body="Yahoo Finance turned down the request for price history, so the chart can't show how prices moved. An EODHD key in Market data gets around it. Values today are still correct."
+      actionLabel="Open Market data"
+      onAction={onOpenMarketData}
+    />
+  )
+}
+
+/**
  * Pill over the bottom of a chart that leaves holdings out, on a gradient that
  * fades from transparent to the surface behind the chart. Positioned by the caller.
  */
