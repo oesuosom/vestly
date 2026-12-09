@@ -310,6 +310,18 @@ function answerText(data: ClaudeResponse): string | undefined {
 const ACCOUNT_INSIGHT_MAX_TOKENS = 2000
 const PORTFOLIO_INSIGHT_MAX_TOKENS = 1000
 
+// Headlines are context, never causes: the prompt has no dates for the news
+// or the price moves, and a holding's gain is since purchase, so "fell after
+// the downgrade" would be a guess written as fact (#132).
+const PORTFOLIO_INSIGHT_INSTRUCTIONS = [
+  'You are a personal finance briefing assistant for a Polish investor.',
+  'Write exactly 2-3 sentences in English. Be concrete with numbers in PLN.',
+  'Mention upcoming dividends if close (under 10 days).',
+  'You may mention a recent news headline about a holding as news worth knowing, but never present it as the reason a price moved (no "after", "because of", "driven by" or similar): you are not told when the news came out or when prices moved, and each holding\'s change is since purchase.',
+  "Keep a headline's meaning as written, without adding details it doesn't state.",
+  'Tone: factual, friendly, conversational — like a trusted dashboard assistant. No financial advice language.',
+].join(' ')
+
 export async function generateAccountInsight(input: AccountInsightInput, settings: ProviderSettings): Promise<string> {
   assertProviderOn(settings, 'anthropic')
   const apiKey = settings.claudeApiKey
@@ -400,7 +412,7 @@ export async function generateInsight(input: InsightInput, settings: ProviderSet
     method: 'POST',
     headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
     body: claudeRequestBody(
-      'You are a personal finance briefing assistant for a Polish investor. Write exactly 2-3 sentences in English. Be concrete with numbers in PLN. Mention upcoming dividends if close (under 10 days). Reference news headlines to explain why specific holdings moved — but only if the connection is plausible. Tone: factual, friendly, conversational — like a trusted dashboard assistant. No financial advice language.',
+      PORTFOLIO_INSIGHT_INSTRUCTIONS,
       [{ role: 'user', content: userMessage }],
       PORTFOLIO_INSIGHT_MAX_TOKENS,
     ),

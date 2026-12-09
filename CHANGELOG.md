@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The AI insight no longer says news caused a price move** — Claude was asked to use the
+  headlines to explain why holdings moved, though it isn't told when the news came out or when
+  prices moved, and each holding's change is since purchase. It could write that a stock fell
+  "after" an analyst's downgrade as if that were known. Headlines are now context only: Claude
+  may mention them, but not as the reason for a move, and keeps their meaning as written (#132).
 - **The AI insight gets news headlines for Polish stocks again** — Vestly read the list next to
   the "Najnowsze informacje" heading on a stock's Bankier.pl page, which turned out to be the
   heading's own "Więcej" link, so no Polish stock got any headlines. It now reads the company's
