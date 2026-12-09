@@ -24,58 +24,34 @@ export async function fetchBankierNews(
     .map((r) => r.value)
 }
 
-function parseBankierNews(html: string): string[] {
-  const parser = new DOMParser()
-  const doc = parser.parseFromString(html, 'text/html')
+const NEWS_HEADING = 'Najnowsze informacje'
 
-  // Find the "Najnowsze informacje" section heading, then its sibling/parent list
-  const headings = Array.from(doc.querySelectorAll('h2, h3, h4'))
-  const newsHeading = headings.find((el) =>
-    el.textContent?.includes('Najnowsze informacje')
+// Headlines from the "Najnowsze informacje" box on a Bankier quote page: the
+// article links in the heading's <section>, past its own header (which holds
+// a "Więcej" link). A label inside a link, like Puls Biznesu's "PB", isn't
+// part of the headline. No box, no headlines: links from elsewhere on the
+// page are the site's menu and footer, not news about the stock (#131).
+export function parseBankierNews(html: string): string[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const heading = Array.from(doc.querySelectorAll('h2, h3, h4')).find((el) =>
+    el.textContent?.includes(NEWS_HEADING)
   )
+  const box = heading?.closest('section')
+  if (!heading || !box) return []
+  const header = heading.closest('header') ?? heading
 
-  let items: Element[] = []
-
-  if (newsHeading) {
-    // Walk siblings/parent to find the <ul> or <ol> containing news <li> elements
-    let sibling = newsHeading.nextElementSibling
-    while (sibling) {
-      const lis = sibling.tagName === 'UL' || sibling.tagName === 'OL'
-        ? Array.from(sibling.querySelectorAll('li'))
-        : Array.from(sibling.querySelectorAll('ul li, ol li'))
-      if (lis.length > 0) {
-        items = lis
-        break
-      }
-      sibling = sibling.nextElementSibling
-    }
-
-    // Fallback: check parent's siblings
-    if (items.length === 0 && newsHeading.parentElement) {
-      let parentSibling = newsHeading.parentElement.nextElementSibling
-      while (parentSibling) {
-        const lis = Array.from(parentSibling.querySelectorAll('li'))
-        if (lis.length > 0) {
-          items = lis
-          break
-        }
-        parentSibling = parentSibling.nextElementSibling
-      }
-    }
+  const seen = new Set<string>()
+  const headlines: string[] = []
+  for (const link of Array.from(box.querySelectorAll('a[href]'))) {
+    if (header.contains(link)) continue
+    const href = link.getAttribute('href') ?? ''
+    if (seen.has(href)) continue
+    const copy = link.cloneNode(true) as Element
+    copy.querySelectorAll('[class*="label"]').forEach((label) => label.remove())
+    const text = copy.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+    if (text.length <= 10) continue
+    seen.add(href)
+    headlines.push(text)
   }
-
-  // Last resort: grab all <li><a> items from the page that look like news
-  if (items.length === 0) {
-    items = Array.from(doc.querySelectorAll('li')).filter((li) => {
-      const a = li.querySelector('a')
-      return a && a.textContent && a.textContent.trim().length > 20
-    })
-  }
-
-  return items
-    .map((li) => {
-      const a = li.querySelector('a')
-      return a?.textContent?.trim() ?? ''
-    })
-    .filter((text) => text.length > 10)
+  return headlines
 }

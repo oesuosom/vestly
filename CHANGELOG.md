@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The AI insight gets news headlines for Polish stocks again** — Vestly read the list next to
+  the "Najnowsze informacje" heading on a stock's Bankier.pl page, which turned out to be the
+  heading's own "Więcej" link, so no Polish stock got any headlines. It now reads the news box
+  itself, up to 3 headlines per stock, with labels like "PB" left out. A page without the news
+  box now gives no headlines, instead of whatever long links it has, like the site's menu (#131).
 - **The chart says when Yahoo Finance refuses price history** — Yahoo answers every request
   from Vestly with "429 Too Many Requests", because it turns away anything that doesn't connect
   like a browser. With EODHD off, the chart said only "Couldn't load price history", and Try

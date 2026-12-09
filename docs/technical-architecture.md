@@ -149,7 +149,7 @@ Stocks and ETFs come from EODHD when it's on, with Yahoo Finance as the fallback
 
 ### News and dividends
 
-`services/news/` pulls headlines for held tickers from Yahoo and Bankier. `market-data/eodhdDividends.ts` fetches upcoming ex-dividend dates and keeps a negative cache of tickers known to pay nothing, so they aren't re-queried for a week.
+`services/news/` pulls headlines for held tickers from Yahoo (US) and Bankier (PL). Bankier's come from the "Najnowsze informacje" box on a stock's quote page (`parseBankierNews`): the article links in that section past its header, up to 3, with labels like "PB" left out; a page without the box gives none (#131). `market-data/eodhdDividends.ts` fetches upcoming ex-dividend dates and keeps a negative cache of tickers known to pay nothing, so they aren't re-queried for a week.
 
 ---
 
