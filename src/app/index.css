@@ -289,6 +289,51 @@ svg {
   .t-spinner-bar { animation-duration: 2.4s; }
 }
 
+/* ── AI insight: generating (#113) ───────────────────────────────────────────
+   A soft light band sweeps across each skeleton bar, each bar a little after
+   the one above; a short status line shimmers while a new insight replaces an
+   older one. With reduce motion on, nothing moves: the bars stay grey and the
+   line is plain muted text. */
+:root {
+  --insight-sweep:     rgba(255, 255, 255, 0.85);
+  --insight-sweep-dur: 1.5s;
+}
+.dark {
+  --insight-sweep: rgba(255, 255, 255, 0.07);
+}
+.insight-bar {
+  position: relative;
+  overflow: hidden;
+}
+.insight-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--insight-sweep), transparent);
+  animation: insight-sweep var(--insight-sweep-dur) ease-in-out infinite;
+  animation-delay: calc(var(--insight-bar-index, 0) * 120ms);
+}
+@keyframes insight-sweep {
+  to { transform: translateX(100%); }
+}
+.insight-shimmer-text {
+  background: linear-gradient(90deg, var(--color-foreground-muted) 40%, var(--color-foreground) 50%, var(--color-foreground-muted) 60%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: insight-shimmer-text 2s linear infinite;
+}
+@keyframes insight-shimmer-text {
+  from { background-position: 100% 0; }
+  to   { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .insight-bar::after { animation: none; display: none; }
+  .insight-shimmer-text { animation: none; background: none; color: var(--color-foreground-muted); }
+}
+
 /* ── Scrollbar ──────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 5px;

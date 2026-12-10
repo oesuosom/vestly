@@ -96,6 +96,8 @@ export function usePortfolioInsight(
   const [askAgain, setAskAgain] = useState(0)
 
   const isFetchingRef = useRef(false)
+  // The numbers the running request was asked for, if one is running.
+  const askedRef = useRef<InsightNumbers | null>(null)
   // The numbers (and key) of the last request that failed: not asked again on
   // its own, so an error doesn't turn into a paid request on every re-render.
   // Refresh asks again.
@@ -136,7 +138,10 @@ export function usePortfolioInsight(
       if (saved) {
         setSummary(saved.summary)
         setCachedAt(saved.cachedAt)
-        setIsLoading(false)
+        // Still loading if a request for these numbers is running: Refresh
+        // asks again over a saved answer, and the card shows that (#113).
+        const asking = askedRef.current
+        setIsLoading(isFetchingRef.current && asking !== null && fitsSameNumbers(asking, asked))
         return
       }
     }
@@ -159,6 +164,7 @@ export function usePortfolioInsight(
     if (!ready) return
     const timer = setTimeout(() => {
       isFetchingRef.current = true
+      askedRef.current = asked
       // Cleared here, not in .finally(): `forceRefresh` is an effect dep, so
       // the reset re-runs this effect, which then hits the in-flight guard
       // above instead of asking again for the same numbers.
@@ -220,6 +226,7 @@ export function usePortfolioInsight(
         // Cleared before the state updates below, so the effect they re-run
         // can ask again straight away.
         isFetchingRef.current = false
+        askedRef.current = null
         if (fitsSameNumbers(asked, numbersRef.current)) {
           setSummary(text)
           setCachedAt(now)
@@ -232,6 +239,7 @@ export function usePortfolioInsight(
 
       run().catch((err) => {
         isFetchingRef.current = false
+        askedRef.current = null
         failedRef.current = { numbers: asked, key }
         setError(describeInsightError(err))
         setIsLoading(false)

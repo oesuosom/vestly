@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
+import { InsightRefreshing, InsightSkeleton } from '@/components/ui/InsightSkeleton'
 import { parseAccountInsightMarkup } from '@/services/claude'
 import { Synchronize } from '@/generated/icons'
 
@@ -55,21 +56,15 @@ function Message({ title, children, actions }: { title: string; children: ReactN
   )
 }
 
-/** Four bars in place of the text while an insight is generated. */
-function InsightSkeleton() {
+/** Four bars in place of the text while an insight is generated, sized like its 20px lines. */
+function AccountInsightSkeleton() {
   return (
-    <div className="flex flex-col gap-3 overflow-clip" aria-busy="true" aria-label="Generating insight" role="status">
-      {[
-        { width: 'w-[360px]', opacity: '' },
-        { width: 'w-[264px]', opacity: '' },
-        { width: 'w-[296px]', opacity: 'opacity-80' },
-        { width: 'w-[360px]', opacity: 'opacity-40' },
-      ].map((line, i) => (
-        <div key={i} className={`flex h-[30px] items-center ${line.opacity}`}>
-          <div className={`h-6 max-w-full rounded-lg bg-muted ${line.width}`} />
-        </div>
-      ))}
-    </div>
+    <InsightSkeleton
+      lines={[{ width: 'w-[360px]' }, { width: 'w-[264px]' }, { width: 'w-[296px]', fade: 'opacity-80' }, { width: 'w-[360px]', fade: 'opacity-40' }]}
+      rowClassName="h-[30px]"
+      barClassName="h-6 rounded-lg"
+      gapClassName="gap-3"
+    />
   )
 }
 
@@ -104,19 +99,28 @@ export function AccountInsightPanel({
     )
   }
 
+  // A new insight is generated over an older one: show it, and fade the old one.
+  if (summary && isLoading) {
+    return (
+      <InsightRefreshing>
+        <InsightText text={summary} />
+      </InsightRefreshing>
+    )
+  }
+
   if (summary) {
     return (
       <div className="flex flex-col gap-2">
         <InsightText text={summary} />
         {/* An older insight stays when a refresh fails. */}
-        {error && !isLoading && (
+        {error && (
           <p className="text-xs text-negative">Could not refresh — {error}</p>
         )}
       </div>
     )
   }
 
-  if (isLoading) return <InsightSkeleton />
+  if (isLoading) return <AccountInsightSkeleton />
 
   if (error) {
     return (
