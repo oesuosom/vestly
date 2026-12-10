@@ -30,10 +30,24 @@ export const KEYS = {
   NO_DIV_CACHE: 'ft_no_div_cache',
 } as const
 
-export type InsightCache = {
+/**
+ * One saved Overview insight, with the numbers it was written for: the day,
+ * the chart range, the total, the change over the range and the largest
+ * holding. Kept per range, so switching back to a range shows its answer
+ * again instead of asking Claude (#136).
+ */
+export type InsightCacheEntry = {
+  range: string
+  day: string
+  totalValue: number
+  delta: number
+  topHolding: string
   summary: string
   cachedAt: string
-  inputHash: string
+}
+
+export type InsightCache = {
+  entries: InsightCacheEntry[]
 }
 
 export type DividendCacheEntry = {
@@ -258,8 +272,13 @@ export function migrateSnapshots(): void {
   }
 }
 
-export function getInsightCache(): InsightCache | null {
-  return readKey<InsightCache | null>(KEYS.INSIGHT_CACHE, null)
+/** The saved Overview insights; anything else under the key (e.g. the one-entry shape before #136) reads as none. */
+export function getInsightCache(): InsightCache {
+  const raw = readKey<unknown>(KEYS.INSIGHT_CACHE, null)
+  const entries = raw && typeof raw === 'object' && Array.isArray((raw as InsightCache).entries)
+    ? (raw as InsightCache).entries
+    : []
+  return { entries }
 }
 
 export function saveInsightCache(cache: InsightCache): void {

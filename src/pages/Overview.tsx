@@ -63,16 +63,21 @@ export function Overview() {
   // and again if EODHD is switched on later, without a reload.
   const eodhdOn = isProviderOn(settings, 'eodhd')
   const autoFetchDoneRef = useRef(false)
+  // Until that refresh is done the total may still change, so the AI insight waits.
+  const [autoFetchSettled, setAutoFetchSettled] = useState(false)
+  const pricesRefreshing = eodhdOn && !autoFetchSettled
   useEffect(() => {
     if (isLoading || autoFetchDoneRef.current) return
     if (!eodhdOn) return
     autoFetchDoneRef.current = true
-    void fetchAllPrices(accounts, settings).then((result) => {
-      if (result.updates) applyPrices(result.updates)
-    })
+    void fetchAllPrices(accounts, settings)
+      .then((result) => {
+        if (result.updates) applyPrices(result.updates)
+      })
+      .finally(() => setAutoFetchSettled(true))
   }, [isLoading, eodhdOn]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { historicalPrices, retry: retryHistory, isRetrying } = useHistoricalPrices(accounts, settings, replaceAccounts)
+  const { historicalPrices, retry: retryHistory, isRetrying, isBuilding: historyBuilding } = useHistoricalPrices(accounts, settings, replaceAccounts)
   const openSettings = useOpenSettings()
 
   // Which holdings the chart can draw with the providers that are on.
@@ -177,7 +182,12 @@ export function Overview() {
     }
   }, [accounts, totalValue, delta, deltaPercent, period, categoryAllocation, unrealizedPnL, realizedPnL])
 
-  const insight = usePortfolioInsight(insightInput, settings)
+  // Claude is asked once the chart and prices have settled, so the insight
+  // quotes the change shown above it (#136).
+  const insight = usePortfolioInsight(insightInput, settings, {
+    range: dateRange,
+    ready: !historyBuilding && !pricesRefreshing,
+  })
 
   const earliestDate = useMemo(() => {
     const allHoldings = accounts.flatMap((a) => a.holdings)

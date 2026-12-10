@@ -161,7 +161,7 @@ Opt-in, and **the only feature that transmits portfolio data**. Disabled unless 
 
 **What is sent:** portfolio or account total in PLN, the change over the selected period, and top holdings by weight with their tickers. **What is not sent:** account numbers, transaction-level history, or any personally identifying information.
 
-Responses are cached in `ft_insight_cache` (4 h) and `ft_account_insight_<accountId>` (7 d), keyed by an `inputHash` so a changed portfolio invalidates the entry before its TTL expires. Replies use a small markup convention — `{+X}` / `{-X}` for signed values, `[TICKER]` for instruments — parsed at render time for styling.
+The Overview insight waits until the page's numbers are final (price history built, the price refresh on load done, then 600 ms without a change) and asks once with them. Its answers are kept in `ft_insight_cache` for the day, one per chart range, with the numbers each was written for (total, change, largest holding); a saved answer is shown again while the total and the change stay within 1% of the total. If the numbers move while Claude writes, the answer is saved for its own numbers but not shown, and Claude is asked again (#136). The account insight is cached in `ft_account_insight_<accountId>` (7 d), keyed by an `inputHash` so a changed account invalidates the entry before its TTL expires. Replies use a small markup convention — `{+X}` / `{-X}` for signed values, `[TICKER]` for instruments — parsed at render time for styling.
 
 ---
 
