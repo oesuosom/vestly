@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] — 2026-12-10
+
+Stock splits, price history and AI insights you can trust. A split no longer halves the chart or
+breaks average cost, realized gains, the holdings check or an eMakler import, and price history
+comes from one provider at a time instead of mixing two kinds of price. IKE/IKZE contributions
+count what you paid in. AI insights use Claude Haiku 5.5, wait for Overview's numbers, get Polish
+news again without claiming it moved a price, and show that they're being generated. A missing
+exchange rate is no longer made up, and the chart says when Yahoo Finance refuses requests.
+
 ### Changed
 
 - **The AI insight shows that it's being generated** — Claude takes a few seconds to answer, and
@@ -660,7 +669,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.5...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/oesuosom/vestly/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/oesuosom/vestly/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/oesuosom/vestly/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/oesuosom/vestly/compare/v0.0.2...v0.0.3
