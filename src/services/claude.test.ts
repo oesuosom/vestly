@@ -97,6 +97,17 @@ describe('Claude requests', () => {
     }
   })
 
+  it('tell the Overview insight that headlines are context, never the cause of a move (#132)', async () => {
+    fetchMock.mockResolvedValueOnce(reply('Up 1% this month.'))
+    await generateInsight(insightInput, settings)
+    const { system } = sentBodies()[0]
+
+    expect(system).not.toMatch(/explain why/i)
+    expect(system).toContain('never present it as the reason a price moved')
+    expect(system).toContain('you are not told when the news came out or when prices moved')
+    expect(system).toContain("Keep a headline's meaning as written")
+  })
+
   it('read the answer after the thinking block', async () => {
     fetchMock.mockResolvedValueOnce(reply('  Up 1% this month.  '))
     await expect(generateInsight(insightInput, settings)).resolves.toBe('Up 1% this month.')
