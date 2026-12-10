@@ -23,6 +23,11 @@ type UseHistoricalPricesResult = {
   retry: () => void
   /** A retry is running: series that failed count as loading, not failed, meanwhile. */
   isRetrying: boolean
+  /**
+   * A build is running, so the chart (and the change read from it) may still
+   * move. The Overview insight waits for it before asking Claude (#136).
+   */
+  isBuilding: boolean
 }
 
 // A fetched series may legitimately lag a few days behind today (weekends, holidays — the
@@ -119,6 +124,7 @@ export function useHistoricalPrices(
 
   // Guard: prevent concurrent fetches (e.g. rapid accounts updates mid-fetch)
   const isFetchingRef = useRef(false)
+  const [isBuilding, setIsBuilding] = useState(false)
 
   // Stable string that only changes when holdings are added/removed or a ticker
   // holding's price currency changes — NOT on price updates. A currency changed
@@ -175,6 +181,10 @@ export function useHistoricalPrices(
     if (!shouldRebuild) return
 
     isFetchingRef.current = true
+    // Marks the start of a fetch from outside systems (the price providers);
+    // it runs once per build, guarded by isFetchingRef, so it can't loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsBuilding(true)
     handledRetryRef.current = retryToken
 
     // Pass the existing cache unless it's fully stale (7+ days) — buildHistoricalPricesCache
@@ -202,6 +212,7 @@ export function useHistoricalPrices(
       })
       .finally(() => {
         isFetchingRef.current = false
+        setIsBuilding(false)
         if (handledRetryRef.current === retryTokenRef.current) setIsRetrying(false)
         // Providers or holdings (a price currency, say) changed, or Try again
         // was pressed, while this build ran: run once more.
@@ -234,5 +245,5 @@ export function useHistoricalPrices(
     }
   }, [])
 
-  return { historicalPrices, retry, isRetrying }
+  return { historicalPrices, retry, isRetrying, isBuilding }
 }

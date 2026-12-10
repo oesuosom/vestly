@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The AI insight waits for Overview's numbers before asking Claude** — it used to ask as soon
+  as the total was known, before the chart had finished loading price history, and ignored a
+  change that arrived while Claude was writing. The insight could quote a different change than
+  the page, and the next load asked again. It now waits until the chart and the price refresh
+  are done, asks once with the final numbers, and asks again if they move while Claude writes.
+  Each chart range keeps its own answer for the day, so switching back to a range asks nothing,
+  and a move under 1% of the total no longer asks again (#136).
 - **The AI insight no longer says news caused a price move** — Claude was asked to use the
   headlines to explain why holdings moved, though it isn't told when the news came out or when
   prices moved, and each holding's change is since purchase. It could write that a stock fell
