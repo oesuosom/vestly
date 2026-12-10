@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Packages with known security advisories are updated** — `npm audit` found 16 advisories (1
+  critical, 5 high, 10 moderate), mostly in dev tools such as Vite, Vitest and typescript-eslint,
+  plus React Router. All are fixed by minor and patch updates, and `package.json` now asks for at
+  least the fixed versions. CI now runs `npm audit` and fails on any high or critical advisory,
+  dev tools included, since Vestly runs on the Vite dev server. Dependabot checks npm packages
+  and GitHub Actions weekly, with minor and patch updates grouped into one PR (#142).
+
 ## [0.0.6] — 2026-12-10
 
 Stock splits, price history and AI insights you can trust. A split no longer halves the chart or
