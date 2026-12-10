@@ -216,6 +216,27 @@ describe('usePortfolioInsight — saved answers (#136)', () => {
   })
 })
 
+describe('usePortfolioInsight — Refresh (#113)', () => {
+  it('keeps the older answer and stays loading until the new one arrives', async () => {
+    const { result } = renderInsight({ base: input(810), options: { range: '1Y', ready: true } })
+    await settle()
+    expect(result.current.summary).toBe('Insight for 810 PLN.')
+
+    let finish: (text: string) => void = () => {}
+    generateInsight.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+    act(() => result.current.regenerate())
+    await settle()
+
+    expect(askedDeltas()).toEqual([810, 810])
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.summary).toBe('Insight for 810 PLN.')
+
+    await act(async () => finish('A new insight for 810 PLN.'))
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.summary).toBe('A new insight for 810 PLN.')
+  })
+})
+
 describe('fitsSameNumbers', () => {
   const base = { range: '1Y', day: '2026-12-10', totalValue: 20_000, delta: 810, topHolding: 'PRZ' }
 

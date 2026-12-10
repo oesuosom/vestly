@@ -40,11 +40,16 @@ describe('AccountInsightPanel', () => {
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
-  it('loading: four skeleton bars, no caption', () => {
+  it('loading: four sweeping skeleton bars, no caption (#113)', () => {
     renderPanel({ availability: 'on', isLoading: true })
     const skeleton = screen.getByRole('status', { name: 'Generating insight' })
     expect(skeleton.children).toHaveLength(4)
     expect(skeleton.textContent).toBe('')
+    const bars = skeleton.querySelectorAll('.insight-bar')
+    expect(bars).toHaveLength(4)
+    // Shown in both themes: muted is the card's own colour in dark mode.
+    bars.forEach((bar) => expect(bar.className).toContain('bg-borderLight'))
+    expect([...bars].map((bar) => bar.className.match(/\[--insight-bar-index:(\d)\]/)?.[1])).toEqual(['0', '1', '2', '3'])
   })
 
   it('error: the reason, then Open AI settings and an icon-only Try again', () => {
@@ -70,5 +75,18 @@ describe('AccountInsightPanel', () => {
     renderPanel({ availability: 'on', summary: 'An older insight.', error: 'Anthropic answered: too many requests (429).' })
     expect(screen.getByText('An older insight.')).toBeTruthy()
     expect(screen.getByText(/Could not refresh — Anthropic answered: too many requests/)).toBeTruthy()
+  })
+
+  it('a new insight over an older one: a status line, and the old text faded (#113)', () => {
+    renderPanel({ availability: 'on', summary: 'An older insight.', isLoading: true })
+    expect(screen.getByRole('status').textContent).toBe('Generating a new insight…')
+    expect(screen.getByText('An older insight.').closest('.opacity-50')).not.toBeNull()
+    expect(screen.queryByRole('status', { name: 'Generating insight' })).toBeNull()
+  })
+
+  it('nothing moves once the text arrives (#113)', () => {
+    renderPanel({ availability: 'on', summary: 'A new insight.' })
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText('A new insight.').closest('.opacity-50')).toBeNull()
   })
 })

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The AI insight shows that it's being generated** — Claude takes a few seconds to answer, and
+  the account page's grey bars didn't move, so they looked like an empty card; in dark mode they
+  couldn't be seen at all. Overview showed a small spinner instead. Both cards now show the same
+  grey bars with a soft light band sweeping across them, and a new insight generated over an
+  older one shows a "Generating a new insight…" line above the old text, faded. With reduce
+  motion turned on, nothing moves (#113).
 - **AI insights use Claude Haiku 5.5** — the Overview and account insights now ask Claude Haiku
   5.5 instead of Haiku 4.5, at about a tenth of the cost per request. The model thinks briefly
   before it answers, so its reply is read after that thinking instead of being taken as an empty

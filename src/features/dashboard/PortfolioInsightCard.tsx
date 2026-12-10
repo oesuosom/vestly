@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/Button'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { InsightRefreshing, InsightSkeleton } from '@/components/ui/InsightSkeleton'
 import { Synchronize, Sparkles } from '@/generated/icons'
 
 type PortfolioInsightCardProps = {
@@ -43,14 +43,23 @@ export function PortfolioInsightCard({
         />
       </div>
 
+      {/* Three bars sized like the summary's 14px lines, as on the account page (#113). */}
       {isLoading && !summary && (
-        <div className="flex items-center gap-2 py-1">
-          <LoadingSpinner size="sm" />
-          <span className="text-xs text-accent">Generating insight…</span>
-        </div>
+        <InsightSkeleton
+          lines={[{ width: 'w-full' }, { width: 'w-11/12' }, { width: 'w-3/5', fade: 'opacity-80' }]}
+          rowClassName="h-[22px]"
+          barClassName="h-3.5 rounded-md"
+          gapClassName="gap-1"
+        />
       )}
 
-      {summary && (
+      {summary && isLoading && (
+        <InsightRefreshing>
+          <p className="text-sm text-foregroundMuted leading-relaxed">{summary}</p>
+        </InsightRefreshing>
+      )}
+
+      {summary && !isLoading && (
         <p className="text-sm text-foregroundMuted leading-relaxed">{summary}</p>
       )}
 
