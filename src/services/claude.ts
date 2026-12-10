@@ -1,5 +1,5 @@
 import { assertProviderOn, type ProviderSettings } from './providers'
-import type { DividendCacheEntry, NewsCacheEntry } from '@/storage/portfolioStore'
+import type { DividendCacheEntry } from '@/storage/portfolioStore'
 import type { ContributionStatus } from '@/domain/contributions'
 
 export type InsightTopHolding = {
@@ -8,6 +8,13 @@ export type InsightTopHolding = {
   category: string
   valuePercent: number
   pnlPercent: number
+}
+
+/** A holding's headlines as the Overview insight sends them: titles only, newest first. */
+export type InsightNewsEntry = {
+  ticker: string
+  name: string
+  headlines: string[]
 }
 
 export type InsightInput = {
@@ -20,7 +27,7 @@ export type InsightInput = {
   realizedPnL: number
   topHoldings: InsightTopHolding[]
   upcomingDividends: DividendCacheEntry[]
-  newsHeadlines: NewsCacheEntry[]
+  newsHeadlines: InsightNewsEntry[]
 }
 
 type ClaudeResponse = {

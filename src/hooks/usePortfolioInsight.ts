@@ -3,7 +3,7 @@ import type { Holding } from '@/types'
 import { describeInsightError, generateInsight, type InsightInput, type InsightTopHolding } from '@/services/claude'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import { fetchUpcomingDividends } from '@/services/market-data/eodhdDividends'
-import { fetchNewsHeadlines } from '@/services/news'
+import { fetchNewsHeadlines, insightHeadlines } from '@/services/news'
 import {
   getInsightCache,
   saveInsightCache,
@@ -208,7 +208,7 @@ export function usePortfolioInsight(
         const insightInput: InsightInput = {
           ...baseInput,
           upcomingDividends: dividends ?? [],
-          newsHeadlines: news ?? [],
+          newsHeadlines: insightHeadlines(news ?? []),
         }
 
         const text = await generateInsight(insightInput, current)

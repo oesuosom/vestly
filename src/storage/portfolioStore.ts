@@ -63,10 +63,22 @@ export type DividendCache = {
   cachedAt: string
 }
 
+/** One stored news headline about a holding (#134). */
+export type NewsHeadline = {
+  title: string
+  /** `YYYY-MM-DD`: the day it came out (Polish time for Bankier, this device's for Yahoo). */
+  date: string
+  /** A full http(s) link to the story, or null when the source gave none that's safe to open. */
+  link: string | null
+  /** Who published it: "Bankier.pl", or the publisher Yahoo names (e.g. "Reuters"). */
+  source: string
+}
+
+/** A holding's recent headlines, newest first: up to 10 from the last 30 days. */
 export type NewsCacheEntry = {
   ticker: string
   name: string
-  headlines: string[]
+  headlines: NewsHeadline[]
 }
 
 export type NewsCache = {
@@ -293,8 +305,16 @@ export function saveDividendCache(cache: DividendCache): void {
   writeCacheKey(KEYS.DIVIDEND_CACHE, cache)
 }
 
+/**
+ * The saved news, or null when there's none or it's in another shape (titles
+ * only, before #134), so it's fetched again.
+ */
 export function getNewsCache(): NewsCache | null {
-  return readKey<NewsCache | null>(KEYS.NEWS_CACHE, null)
+  const cache = readKey<NewsCache | null>(KEYS.NEWS_CACHE, null)
+  const valid = !!cache && typeof cache.cachedAt === 'string' && Array.isArray(cache.entries) &&
+    cache.entries.every((e) => Array.isArray(e?.headlines) &&
+      e.headlines.every((h) => typeof h === 'object' && h !== null && typeof h.title === 'string' && typeof h.date === 'string'))
+  return valid ? cache : null
 }
 
 export function saveNewsCache(cache: NewsCache): void {

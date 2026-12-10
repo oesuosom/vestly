@@ -17,7 +17,7 @@ vi.mock('@/services/claude', async (importOriginal) => ({
   generateInsight: (input: InsightInput) => generateInsight(input),
 }))
 vi.mock('@/services/market-data/eodhdDividends', () => ({ fetchUpcomingDividends: async () => [] }))
-vi.mock('@/services/news', () => ({ fetchNewsHeadlines: async () => [] }))
+vi.mock('@/services/news', () => ({ fetchNewsHeadlines: async () => [], insightHeadlines: () => [] }))
 
 const settings = { ...DEFAULT_SETTINGS, anthropicEnabled: true, claudeApiKey: 'test-key' }
 
