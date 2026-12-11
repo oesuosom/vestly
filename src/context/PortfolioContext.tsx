@@ -291,6 +291,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
       // Persist immediately — the reactive useEffect may not fire before the tab closes.
       // The data is already read, so a full quota here is a save failure, not a load failure.
+      // Runs once on mount, loading from localStorage (an outside system); a
+      // failed save sets `saveError`, which doesn't re-run this effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       persist(KEYS.TRANSACTIONS, () => saveTransactions(allTransactions))
 
       // Re-run synthetic cash upsert for every account on startup so the purchaseDate

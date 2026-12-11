@@ -183,7 +183,6 @@ export function useHistoricalPrices(
     isFetchingRef.current = true
     // Marks the start of a fetch from outside systems (the price providers);
     // it runs once per build, guarded by isFetchingRef, so it can't loop.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsBuilding(true)
     handledRetryRef.current = retryToken
 

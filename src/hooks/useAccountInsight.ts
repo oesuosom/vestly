@@ -91,6 +91,9 @@ export function useAccountInsight({
     if (!forceRefresh) {
       const cached = getAccountInsightCache(account.id)
       if (cached && isFresh(cached.cachedAt, INSIGHT_TTL_MS) && cached.inputHash === inputHash) {
+        // Shows the answer saved in localStorage (an outside system) for these
+        // numbers; neither value is a dependency, so this can't loop.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSummary(cached.summary)
         setCachedAt(cached.cachedAt)
         return
