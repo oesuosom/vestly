@@ -136,6 +136,9 @@ export function usePortfolioInsight(
     if (!forceRefresh) {
       const saved = getInsightCache().entries.find((e) => fitsSameNumbers(e, asked))
       if (saved) {
+        // Shows the answer saved in localStorage (an outside system) for these
+        // numbers; none of the values set here is a dependency, so this can't loop.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSummary(saved.summary)
         setCachedAt(saved.cachedAt)
         // Still loading if a request for these numbers is running: Refresh
