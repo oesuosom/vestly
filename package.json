@@ -19,7 +19,7 @@
     "@web3icons/react": "^4.1.28",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.38.0",
-    "pdfjs-dist": "^5.5.207",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
