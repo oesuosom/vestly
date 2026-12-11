@@ -121,7 +121,8 @@ export function extractPDFLayout(file: File): Promise<LayoutPage[]> {
 async function readLayout(file: File): Promise<LayoutPage[]> {
   const pdfjsLib = await getPdfjs()
   const buffer = await file.arrayBuffer()
-  const doc = await pdfjsLib.getDocument({ data: buffer }).promise
+  const loadingTask = pdfjsLib.getDocument({ data: buffer })
+  const doc = await loadingTask.promise
 
   const pages: LayoutPage[] = []
   try {
@@ -151,7 +152,8 @@ async function readLayout(file: File): Promise<LayoutPage[]> {
       page.cleanup()
     }
   } finally {
-    await doc.destroy()
+    // pdf.js 6 frees the document through its loading task.
+    await loadingTask.destroy()
   }
   return pages
 }
