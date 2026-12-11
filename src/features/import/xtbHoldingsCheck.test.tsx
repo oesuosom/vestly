@@ -62,6 +62,16 @@ const holdings = () => Object.fromEntries(
 )
 const card = (name: string) => screen.getByRole('rowheader', { name }).closest('table')!
 
+/**
+ * Wait until Apply's changes reach `portfolio`. "Done" can show a moment
+ * before they do, and on a slow CI machine reading straight away found
+ * nothing. Both Apply tests add Spinco Example's free shares, so they're the sign.
+ */
+const appliedSaved = () => waitFor(() => {
+  expect(holdings().SPIN).toBeDefined()
+  expect(portfolio.transactions.some((t) => t.ticker === 'SPIN')).toBe(true)
+})
+
 /** Import the file and create the holdings the step before offers, up to the holdings check. */
 async function importUpToCheck(file: File) {
   renderFlow(file)
@@ -113,6 +123,7 @@ describe('the holdings check after an XTB .xlsx import', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Add 2 shares at XTB’s open price: Sample Holdings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply 2 changes' }))
     await screen.findByRole('button', { name: 'Done' })
+    await appliedSaved()
 
     const received = portfolio.transactions.filter((t) => t.ticker === 'SPIN')
     expect(received).toMatchObject([{ type: 'receive', quantity: 3, amountPLN: 0, affectsCash: false,
@@ -120,7 +131,9 @@ describe('the holdings check after an XTB .xlsx import', () => {
     expect(holdings().SPIN).toMatchObject({ quantity: 3, purchasePrice: 0, category: 'stock', currentPrice: 20, purchaseDate: '2026-02-16' })
 
     // 2 × 2.40 USD at NBP's rate from the business day before 20 Jan (19 Jan: 3.90). The currency comes from the statement, not ".UK".
-    const bought = portfolio.transactions.filter((t) => t.ticker === 'SMPL' && t.externalId.startsWith('xtb-open-position-'))
+    const openPositionBuys = () => portfolio.transactions.filter((t) => t.ticker === 'SMPL' && t.externalId.startsWith('xtb-open-position-'))
+    await waitFor(() => expect(openPositionBuys()).toHaveLength(1))
+    const bought = openPositionBuys()
     expect(bought).toMatchObject([{ type: 'buy', quantity: 2, amountPLN: -18.72, originalCurrency: 'USD', affectsCash: false }])
     expect(holdings().SMPL).toMatchObject({ quantity: 6, currentPrice: 10.4 })
     expect(holdings().SMPL.purchasePrice).toBeCloseTo((51.2 + 18.72) / 6, 8)
@@ -141,6 +154,7 @@ describe('the holdings check after an XTB .xlsx import', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply 1 change' }))
     await screen.findByRole('button', { name: 'Done' })
+    await appliedSaved()
     expect(holdings().SPIN.quantity).toBe(3)
     expect(holdings().SMPL.quantity).toBe(4)
     expect(fetchMock).not.toHaveBeenCalled()
