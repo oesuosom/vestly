@@ -80,7 +80,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    setupFiles: ['src/testSetup.ts'],
     alias: {
       // pdf.js's default build targets browsers and touches DOMMatrix at import
       // time; tests run in Node, so point them at the legacy build instead.
