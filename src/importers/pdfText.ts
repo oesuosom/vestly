@@ -213,15 +213,44 @@ async function extractImages(
 }
 
 /**
+ * The decoded pixels of a pdf.js image object.
+ *
+ * In Node pdf.js returns raw pixels in `data`. In browsers it returns an
+ * `ImageBitmap` in `bitmap` instead (and `data` is null), so draw that onto a
+ * canvas and read the pixels back.
+ */
+function imagePixels(
+  img: RawTextItem,
+): { data: ArrayLike<number>; width: number; height: number } | null {
+  if (img.data) return img
+  const bitmap = img.bitmap
+  if (!bitmap || typeof OffscreenCanvas === 'undefined') return null
+  const { width, height } = bitmap
+  if (!width || !height) return null
+  try {
+    const ctx = new OffscreenCanvas(width, height).getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(bitmap, 0, 0)
+    return { data: ctx.getImageData(0, 0, width, height).data, width, height }
+  } catch {
+    // A closed bitmap throws; treat it as unreadable rather than failing the import.
+    return null
+  }
+}
+
+/**
  * Mean RGB of a decoded image's "ink" — pixels that are neither transparent
  * nor near-white. Returns null when the image is blank.
  *
- * Handles pdf.js's 24bpp RGB and 32bpp RGBA bitmaps; other layouts (1bpp
- * grayscale masks) return null, which callers treat as "no readable colour".
+ * Handles pdf.js's 24bpp RGB and 32bpp RGBA pixels, and browser bitmaps; other
+ * layouts (1bpp grayscale masks) return null, which callers treat as "no
+ * readable colour".
  */
-function meanInkColour(img: RawTextItem): [number, number, number] | null {
-  const { width, height, data } = img
-  if (!data || !width || !height) return null
+export function meanInkColour(img: RawTextItem): [number, number, number] | null {
+  const pixels = imagePixels(img)
+  if (!pixels) return null
+  const { width, height, data } = pixels
+  if (!width || !height) return null
 
   const components = data.length / (width * height)
   if (components !== 3 && components !== 4) return null
