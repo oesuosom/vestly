@@ -15,7 +15,7 @@
     "icons": "tsx --tsconfig tsconfig.scripts.json scripts/build-icons.ts"
   },
   "dependencies": {
-    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-table": "^9.3.1",
     "@web3icons/react": "^4.1.28",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.38.0",

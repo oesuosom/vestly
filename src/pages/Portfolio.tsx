@@ -7,8 +7,11 @@ import { z } from '@/utils/tokens'
 import {
   createColumnHelper,
   flexRender,
-  getCoreRowModel,
-  useReactTable,
+  tableFeatures,
+  useTable,
+  type CellData,
+  type RowData,
+  type TableFeatures,
 } from '@tanstack/react-table'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
@@ -35,7 +38,7 @@ import { IconSwap } from '@/components/ui/IconSwap'
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  interface ColumnMeta<TData, TValue> {
+  interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue extends CellData = CellData> {
     width?: string
     align?: 'left' | 'right'
   }
@@ -78,10 +81,12 @@ const CATEGORY_LABELS: Record<AssetCategory, string> = {
 // Table column definitions
 // ─────────────────────────────────────────
 
-const columnHelper = createColumnHelper<FlatHolding>()
+// Shows the rows as they are: no sorting, filtering or other table features.
+const features = tableFeatures({})
+const columnHelper = createColumnHelper<typeof features, FlatHolding>()
 
 function buildColumns(transactions: Transaction[]) {
-  return [
+  return columnHelper.columns([
     columnHelper.accessor('name', {
       header: 'Instrument',
       cell: (info) => {
@@ -188,7 +193,7 @@ function buildColumns(transactions: Transaction[]) {
         },
       }
     ),
-  ]
+  ])
 }
 
 // ─────────────────────────────────────────
@@ -506,10 +511,10 @@ export function Portfolio() {
   }, [accounts])
 
   // TanStack Table instance
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data: filteredHoldings,
     columns,
-    getCoreRowModel: getCoreRowModel(),
   })
 
   function handleRowClick(holding: FlatHolding) {
@@ -751,7 +756,7 @@ export function Portfolio() {
                       }
                     }}
                   >
-                    {row.getVisibleCells().map((cell) => {
+                    {row.getAllCells().map((cell) => {
                       const meta = cell.column.columnDef.meta
                       return (
                         <td
