@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **XTB order confirmations fill in buy/sell again** — XTB draws "Kupno"/"Sprzedaż" as a small
+  coloured picture, and Vestly reads buy or sell from its colour. In the browser, pdf.js hands
+  that picture over in a format the importer didn't read, so every trade came in with no
+  direction and had to be set by hand. The importer now reads that format too (#156).
+
 ### Security
 
 - **Packages with known security advisories are updated** — `npm audit` found 16 advisories (1
