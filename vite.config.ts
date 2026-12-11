@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   server: {
@@ -60,17 +60,20 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Stable third-party code in its own chunks, so an app-only change
-        // doesn't make returning visitors re-download it. The object form pulls
-        // each entry's dependencies in with it (recharts → d3, redux toolkit…),
-        // except those already claimed by an earlier chunk (react).
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-dom/client', 'react-router-dom'],
-          charts: ['recharts'],
-          motion: ['framer-motion'],
-          'web3icons-meta': ['@web3icons/common'],
+        // doesn't make returning visitors re-download it. Each group pulls its
+        // packages' dependencies in with it (recharts → d3, redux toolkit…),
+        // except those already claimed by a higher-priority group (react).
+        codeSplitting: {
+          includeDependenciesRecursively: true,
+          groups: [
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom)[\\/]/, priority: 40 },
+            { name: 'charts', test: /[\\/]node_modules[\\/]recharts[\\/]/, priority: 30 },
+            { name: 'motion', test: /[\\/]node_modules[\\/]framer-motion[\\/]/, priority: 20 },
+            { name: 'web3icons-meta', test: /[\\/]node_modules[\\/]@web3icons[\\/]common[\\/]/, priority: 10 },
+          ],
         },
       },
     },
@@ -81,7 +84,7 @@ export default defineConfig({
     alias: {
       // pdf.js's default build targets browsers and touches DOMMatrix at import
       // time; tests run in Node, so point them at the legacy build instead.
-      'pdfjs-dist': path.resolve(__dirname, 'node_modules/pdfjs-dist/legacy/build/pdf.mjs'),
+      'pdfjs-dist': path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist/legacy/build/pdf.mjs'),
     },
   },
 })
