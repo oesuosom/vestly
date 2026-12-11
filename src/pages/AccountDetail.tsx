@@ -3,10 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getStore } from '@/storage/portfolioStore'
 import {
   createColumnHelper,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
 } from '@tanstack/react-table'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
@@ -153,7 +154,13 @@ function HoldingMenuCell({
 // Main page
 // ─────────────────────────────────────────
 
-const columnHelper = createColumnHelper<Holding>()
+// Only sorting, for the fixed "biggest value first" order.
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+})
+const columnHelper = createColumnHelper<typeof features, Holding>()
+const NO_HOLDINGS: Holding[] = []
 
 export function AccountDetail() {
   const { accountSlug } = useParams<{ accountSlug: string }>()
@@ -290,7 +297,7 @@ export function AccountDetail() {
 
   // ── Table columns ──────────────────────
   const columns = useMemo(
-    () => [
+    () => columnHelper.columns([
       columnHelper.accessor('name', {
         header: 'Instrument',
         cell: (info) => {
@@ -418,16 +425,15 @@ export function AccountDetail() {
           )
         },
       }),
-    ],
-    [currentValuePLN]
+    ]),
+    [currentValuePLN, setEditingHolding, setClosingHolding, setDeletingHolding]
   )
 
-  const table = useReactTable({
-    data: account?.holdings ?? [],
+  const table = useTable({
+    features,
+    data: account?.holdings ?? NO_HOLDINGS,
     columns,
-    getCoreRowModel: getCoreRowModel(),
     initialState: { sorting: [{ id: 'value', desc: true }] },
-    getSortedRowModel: getSortedRowModel(),
   })
 
   // ── Handlers ───────────────────────────
@@ -699,7 +705,7 @@ export function AccountDetail() {
                     className="hover:bg-muted transition-colors cursor-pointer"
                     onClick={() => setSelectedHoldingId(row.original.id)}
                   >
-                    {row.getVisibleCells().map((cell) => {
+                    {row.getAllCells().map((cell) => {
                       const meta = cell.column.columnDef.meta
                       const align = meta?.align === 'right' ? 'text-right' : 'text-left'
                       return (
