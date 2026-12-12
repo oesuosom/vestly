@@ -193,7 +193,7 @@ async function extractImages(
   // in turn would pay it once per image instead of once overall.
   return Promise.all(
     placements.map(async (p) => {
-      let img: RawTextItem = null
+      let img: RawTextItem
       try {
         img = await new Promise((resolve) => {
           // Resolve to null rather than hanging if the object never arrives.
