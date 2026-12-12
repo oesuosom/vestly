@@ -1,0 +1,13 @@
+/*
+ * The rotating gradient border's angle and animation. A stylesheet rather than
+ * a <style> tag added at runtime, which the Content-Security-Policy blocks.
+ */
+@property --gb-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes gb-rotate {
+  to { --gb-angle: 360deg; }
+}

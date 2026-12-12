@@ -3,6 +3,36 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
+/**
+ * Content-Security-Policy: the browser runs only Vestly's own scripts and
+ * talks only to the hosts below, so a bad script couldn't send the API keys
+ * in localStorage anywhere. Every other API goes through the /api proxies
+ * below, which count as 'self'. See docs/technical-architecture.md for why
+ * each host is allowed; a new provider called from the browser needs adding.
+ *
+ * The dev server also needs inline scripts and styles (Vite's React refresh
+ * script and injected CSS); `vite preview` serves the built app without them.
+ */
+function contentSecurityPolicy(dev: boolean): string {
+  const inline = dev ? " 'unsafe-inline'" : ''
+  return [
+    "default-src 'self'",
+    `script-src 'self'${inline}`,
+    `style-src 'self' https://fonts.googleapis.com${inline}`,
+    "font-src 'self' https://fonts.gstatic.com",
+    // data: for the profile photo and small inlined assets, blob: for the
+    // dithered logo, which draws itself from an in-memory SVG.
+    "img-src 'self' data: blob:",
+    // NBP is called directly; it allows cross-origin requests.
+    "connect-src 'self' https://api.nbp.pl",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react()],
@@ -11,8 +41,12 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  preview: {
+    headers: { 'Content-Security-Policy': contentSecurityPolicy(false) },
+  },
   server: {
     port: 5175,
+    headers: { 'Content-Security-Policy': contentSecurityPolicy(true) },
     proxy: {
       // Proxy EODHD API requests to avoid CORS restrictions in the browser.
       // Usage: fetch('/api/eodhd/real-time/AAPL.US?api_token=...&fmt=json')

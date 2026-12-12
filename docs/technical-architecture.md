@@ -188,6 +188,25 @@ The Overview insight waits until the page's numbers are final (price history bui
 - **AI insights transmit portfolio totals and top holdings to Anthropic** when the user explicitly enables the feature and supplies a key. See [AI insights](#ai-insights) for exactly what leaves the browser. This is the single exception to data staying local, and it is off by default.
 - **API keys live in localStorage**, since there is no server to hold them and no build-time env vars. Anyone with access to the browser profile can read them.
 - **Imported statements are parsed entirely in-browser.** No uploaded file is ever transmitted.
+- **A Content-Security-Policy limits what the page can run and reach** (#141). The Vite dev server and `vite preview` send it as a header, built by `contentSecurityPolicy()` in `vite.config.ts`. The browser then runs only Vestly's own scripts and connects only to the hosts below, so a bad script couldn't send the keys in localStorage elsewhere.
+
+### Content-Security-Policy
+
+| Directive | Allows | Why |
+|---|---|---|
+| `default-src` | `'self'` | Anything not listed below comes from Vestly itself. |
+| `script-src` | `'self'` | Vestly's own bundles, including the lazily loaded xlsx and pdf.js chunks. No `eval`. |
+| `style-src` | `'self'`, `https://fonts.googleapis.com` | The app stylesheet, and the Google Fonts stylesheet `index.css` imports for TASA Orbiter. Runtime styles must live in a stylesheet: a `<style>` tag added by script is blocked (style props set by React and Motion are fine). |
+| `font-src` | `'self'`, `https://fonts.gstatic.com` | The TASA Orbiter font files. |
+| `img-src` | `'self'`, `data:`, `blob:` | Vestly's images; `data:` for the profile photo and small inlined assets; `blob:` for the dithered logo, which draws itself from an in-memory SVG. |
+| `connect-src` | `'self'`, `https://api.nbp.pl` | Every other API (EODHD, Yahoo Finance, CoinGecko, Anthropic, Bankier) goes through the `/api/*` proxies in `vite.config.ts`, which count as `'self'`. NBP is called directly; it allows cross-origin requests. |
+| `worker-src` | `'self'` | The pdf.js worker. |
+| `object-src` | `'none'` | No plugins. |
+| `base-uri` | `'self'` | A `<base>` tag can't redirect relative URLs. |
+| `form-action` | `'self'` | Forms can't post elsewhere. |
+| `frame-ancestors` | `'none'` | Another site can't embed Vestly in a frame. |
+
+The dev server also allows `'unsafe-inline'` scripts and styles, for Vite's React refresh script and the CSS it injects; `vite preview` serves the built app without them. A new provider called from the browser, or a new outside asset, needs adding here and in `contentSecurityPolicy()`, or the browser blocks it and logs a CSP error in the console.
 
 ---
 
