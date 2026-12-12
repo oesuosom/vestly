@@ -36,17 +36,16 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 
 | Key | Holds | TTL | Defined in |
 |-----|-------|-----|-----------|
-| `ft_price_cache_v2` | live prices, PLN | **23 h** | `services/market-data/priceFetcher.ts` |
-| `ft_historical_prices_v6` | per-holding daily price series | **7 d** | `storage/historicalPriceStorage.ts` |
+| `ft_price_cache_v3` | live prices, PLN | **23 h** | `services/market-data/priceFetcher.ts` |
+| `ft_historical_prices_v7` | per-holding daily price series, stored compactly (see [Storage footprint](#storage-footprint)) | **7 d** | `storage/historicalPriceStorage.ts` |
 | `ft_stock_splits` | splits looked up for stocks no price history covers, by ticker | none (one lookup per stock) | `storage/splitStorage.ts` |
 | `ft_insight_cache` | portfolio-level AI summary | **4 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_account_insight_<accountId>` | per-account AI summary | **7 d** | `hooks/useAccountInsight.ts` |
 | `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_news_cache` | headlines for held tickers | **1 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_no_div_cache` | negative cache: tickers known to pay no dividend | **7 d** | `services/market-data/eodhdDividends.ts` |
-| `ft_emakler_order_keys` | eMakler order keys, for cross-import dedup | none | `importers/eMaklerImport.ts` |
 
-> **Two price-cache keys exist and both are live.** `ft_price_cache_v2` is where the fetcher reads and writes. `ft_price_cache` (`KEYS.PRICE_CACHE` in `portfolioStore.ts`) backs a separate read/clear path. When debugging a stale price, look in **v2**.
+> **A cache's key carries a version** (`_v3`, `_v7`) when a stored copy can't be read the new way: changing the version makes every browser download it again instead of misreading it. Keys of earlier versions are removed on start (see below).
 
 AI-insight caches are additionally keyed by an `inputHash`: a cache entry is discarded early if the portfolio it was generated from has changed, even while still inside its TTL.
 
@@ -69,6 +68,7 @@ Steps 3→4 and 4→5 are now no-ops in effect — icon renames are resolved at 
 
 These run on app open without bumping `ft_version`. They're easy to miss precisely because they don't appear in the table above:
 
+- **`removeOldKeys()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — removes keys earlier versions wrote that nothing reads any more: `ft_price_cache` and `ft_price_cache_v2`, `ft_emakler_order_keys` (#105), and every `ft_historical_prices*` key except the current one.
 - **`migrateSnapshots()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — strips the legacy `realEstate` key from snapshot allocations; drops empty snapshots (`totalValue === 0` with no `accountValues`).
 - **`PortfolioContext` mount** ([`context/PortfolioContext.tsx`](../src/context/PortfolioContext.tsx)) — rewrites old `"yyyy-MM"` snapshot dates to `"yyyy-MM-01"`; flips `receive` transactions that were historically stored with a negative `amountPLN`.
 - **`SettingsContext` load** ([`context/SettingsContext.tsx`](../src/context/SettingsContext.tsx)) — converts the old fixed-bucket `allocationTargets` into `allocationGroups`. The allocation model is now **user-definable groups** (`{id, name, categories[], target}`), not four hardcoded buckets; a group maps one or more `AssetCategory` values to a single target percentage.
@@ -200,4 +200,22 @@ Details worth knowing that aren't obvious from reading the type alone:
 
 ## Storage footprint
 
-Roughly 47 KB in the current real portfolio (5 accounts, ~20 holdings, ~300 transactions). A worst case with a full year of daily snapshots and complete price history for every holding lands near 450 KB — still well inside localStorage's 5 MB budget, so size has never been a design constraint.
+localStorage holds about 5 MB per site, and Vestly keeps everything there. Measured with made-up portfolios in the app's own storage shapes (#150):
+
+| Portfolio | Price history | Transactions | Snapshots | Total |
+|---|---|---|---|---|
+| 20 holdings bought 2 years ago, 300 transactions, 1 year of snapshots | 120 KB | 149 KB | 161 KB | about 0.5 MB |
+| 20 holdings bought 8 years ago, 1,500 transactions, 2 years of snapshots | 448 KB | 744 KB | 322 KB | about 1.5 MB |
+| 60 holdings over 10 years, 5,000 transactions, 3 years of snapshots | 1.6 MB | 2.4 MB | 636 KB | about 4.8 MB |
+
+Accounts, settings and the other caches add little (the news cache, the next largest, is about 35–115 KB).
+
+**Price history is stored compactly.** It's one price per day for each holding since its purchase, and it used to be about 65% of the total. `historicalPriceStorage.ts` stores each holding's first date, the number of days between each price and the one before (weekends and holidays leave gaps), and the prices rounded: 4 decimals from 1 PLN up, 6 significant digits below, so cheap coins keep their digits. That's about 4.7× smaller than writing `{ "date", "pricePLN" }` for every day. Only `loadHistoricalPricesCache` and `saveHistoricalPricesCache` see the stored form.
+
+**Transactions are now the largest part**, and they're the user's own data, so they're never trimmed.
+
+**When storage is full:**
+
+- **Core data** (`writeKey`): the write throws `StorageQuotaError`, the red storage banner appears, and the change is lost when the tab closes. Exporting a backup, then clearing cached data in Settings → Data Management, makes room.
+- **Price history**: it isn't saved, and the console logs its size. The chart still works from what it downloaded, and downloads it again next time.
+- **Other caches** (`writeCacheKey`): not saved; the next read is a cache miss.

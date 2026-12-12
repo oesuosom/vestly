@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from '@/types'
 import { migrateIfNeeded, migrateLegacyExchangeCodes } from './migrations'
-import { loadHistoricalPricesCache, saveHistoricalPricesCache } from './historicalPriceStorage'
+import { loadHistoricalPricesCache, removeOldHistoricalPriceKeys, saveHistoricalPricesCache } from './historicalPriceStorage'
 
 /**
  * Every localStorage key the store owns. Exported so consumers that must know a
@@ -23,7 +23,6 @@ export const KEYS = {
   SETTINGS: 'ft_settings',
   CONTRIBUTIONS: 'ft_contribution',
   TRANSACTIONS: 'ft_transactions',
-  PRICE_CACHE: 'ft_price_cache',
   INSIGHT_CACHE: 'ft_insight_cache',
   DIVIDEND_CACHE: 'ft_dividend_calendar_cache',
   NEWS_CACHE: 'ft_news_cache',
@@ -207,21 +206,6 @@ export function saveTransactions(transactions: Transaction[]): void {
   writeKey(KEYS.TRANSACTIONS, transactions)
 }
 
-/** Read the price cache from localStorage. */
-export function getPriceCache<T>(): T | null {
-  return readKey<T | null>(KEYS.PRICE_CACHE, null)
-}
-
-/** Persist the price cache to localStorage. */
-export function savePriceCache<T>(cache: T): void {
-  writeCacheKey(KEYS.PRICE_CACHE, cache)
-}
-
-/** Clear the price cache from localStorage. */
-export function clearPriceCache(): void {
-  localStorage.removeItem(KEYS.PRICE_CACHE)
-}
-
 /** Read the schema version from localStorage. */
 export function getSchemaVersion(): SchemaVersion {
   return readKey<SchemaVersion>(KEYS.VERSION, {
@@ -389,6 +373,7 @@ export function initializeStore(): void {
     saveAccounts(migrated.accounts)
   }
 
+  removeOldKeys()
   migrateExchangeCodes()
 }
 
@@ -398,8 +383,22 @@ export function initializeStore(): void {
  */
 const OLD_EMAKLER_ORDER_KEYS = 'ft_emakler_order_keys'
 
-/** The price cache before holdings had their own price currency (see priceFetcher's CACHE_KEY). */
-const OLD_PRICE_CACHE_KEY = 'ft_price_cache_v2'
+/**
+ * Earlier price caches: one that was never written to, and the one from before
+ * holdings had their own price currency (see priceFetcher's CACHE_KEY).
+ */
+const OLD_PRICE_CACHE_KEYS = ['ft_price_cache', 'ft_price_cache_v2']
+
+/** Remove keys earlier versions wrote that nothing reads any more, so they don't take up space. */
+function removeOldKeys(): void {
+  try {
+    for (const key of OLD_PRICE_CACHE_KEYS) localStorage.removeItem(key)
+    localStorage.removeItem(OLD_EMAKLER_ORDER_KEYS)
+    removeOldHistoricalPriceKeys()
+  } catch {
+    // Storage unavailable: nothing to remove.
+  }
+}
 
 /**
  * Rewrite exchange codes earlier versions stored (XTB's "DE" → XETRA), and
@@ -407,13 +406,6 @@ const OLD_PRICE_CACHE_KEY = 'ft_price_cache_v2'
  * again from the right market. Runs on every start; writes only what changed.
  */
 function migrateExchangeCodes(): void {
-  try {
-    localStorage.removeItem(OLD_PRICE_CACHE_KEY)
-    localStorage.removeItem(OLD_EMAKLER_ORDER_KEYS)
-  } catch {
-    // Storage unavailable: nothing to remove.
-  }
-
   const store = getStore()
   const { store: migrated, changedHoldingIds } = migrateLegacyExchangeCodes(store)
   if (migrated === store) return

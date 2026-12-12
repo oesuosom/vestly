@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Price history takes up much less of the browser's storage** — Vestly keeps everything in the
+  browser, which allows about 5 MB per site, and the daily price history for the chart used most
+  of it. It's now stored about 4.7× smaller, with every day and every price kept (to 4 decimals):
+  a portfolio of 20 holdings bought 8 years ago goes from about 3.2 MB to 1.5 MB in total. The
+  chart downloads its price history once more after the update, and the old copy is removed. If
+  the price history ever doesn't fit, the browser console now says so instead of staying silent
+  (#150).
 - **XTB order confirmations fill in buy/sell again** — XTB draws "Kupno"/"Sprzedaż" as a small
   coloured picture, and Vestly reads buy or sell from its colour. In the browser, pdf.js hands
   that picture over in a format the importer didn't read, so every trade came in with no
