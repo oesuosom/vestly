@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import "./gradientBorder.css";
 
 export type GradientBorderMode = "static" | "animated" | "cursor" | "auto";
 export type GradientType = "conic" | "linear";

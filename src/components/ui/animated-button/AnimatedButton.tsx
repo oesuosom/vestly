@@ -19,25 +19,6 @@ import { animate, motion, useMotionValue } from "framer-motion";
 import { Flashcards } from "@/generated/icons";
 import { GradientBorder } from "./GradientBorder";
 
-// ─── Inject required CSS once (no separate stylesheet needed) ─────────────────
-
-const STYLE_ID = "__animated-button-styles__";
-if (typeof document !== "undefined" && !document.getElementById(STYLE_ID)) {
-  const el = document.createElement("style");
-  el.id = STYLE_ID;
-  el.textContent = `
-    @property --gb-angle {
-      syntax: "<angle>";
-      initial-value: 0deg;
-      inherits: false;
-    }
-    @keyframes gb-rotate {
-      to { --gb-angle: 360deg; }
-    }
-  `;
-  document.head.appendChild(el);
-}
-
 // ─── Internal resolved config type ───────────────────────────────────────────
 
 type Config = {

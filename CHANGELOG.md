@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **A Content-Security-Policy limits what the page can run and reach** — the dev server and
+  `vite preview` now tell the browser to run only Vestly's own scripts and to connect only to
+  Vestly itself and NBP (every other API already goes through Vestly's own proxies), plus Google
+  Fonts for the font. If a bad script ever got in, for example through a compromised package, it
+  couldn't send your API keys anywhere else. The Add button's gradient border rules now come from a
+  stylesheet, since the policy blocks styles added by script (#141).
 - **Packages with known security advisories are updated** — `npm audit` found 16 advisories (1
   critical, 5 high, 10 moderate), mostly in dev tools such as Vite, Vitest and typescript-eslint,
   plus React Router. All are fixed by minor and patch updates, and `package.json` now asks for at
