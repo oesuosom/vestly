@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Account } from '@/types'
 import { slugify } from '@/utils/formatters'
 import { accountNameTaken, accountPath, accountSlugs, findAccountBySlug } from './accountSlugs'
+import { makeAccount } from '@/test/builders'
 
-const then = '2026-01-01T00:00:00.000Z'
-const acc = (id: string, name: string): Account => ({
-  id, name, type: 'brokerage', createdAt: then, lastUpdated: then, holdings: [],
-})
+const acc = (id: string, name: string): Account => makeAccount({ id, name })
 
 describe('slugify (#99)', () => {
   it('keeps the address it gave before for plain and accented names', () => {

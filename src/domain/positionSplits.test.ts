@@ -7,6 +7,7 @@ import { planHoldingSync } from './holdingSync'
 import { openPosition, walkPosition } from './position'
 import { buildSplitBook, splitsOf, type SplitBook } from './splits'
 import { computeUnmatchedInstruments } from '@/importers/xtbPostProcessing'
+import { makeAccount, makeHolding, makeTransaction, TEST_ACCOUNT_ID } from '@/test/builders'
 
 // #124: the position walk counts rows before a split in today's share count.
 // 10 made-up shares bought for 1,000 PLN on 2 Jan; a 2-for-1 split on 6 Jan,
@@ -16,21 +17,17 @@ const NOW = '2026-02-01T00:00:00.000Z'
 const SPLIT = { date: '2026-01-06', ratio: 2 }
 const BOOK: SplitBook = new Map([['EXMP', [SPLIT]]])
 
-let n = 0
-const row = (type: Transaction['type'], date: string, quantity: number, amountPLN: number): Transaction => ({
-  id: `t${++n}`, externalId: `t${n}`, accountId: 'a', type, date, ticker: 'EXMP', exchange: 'US', instrument: 'Example',
-  quantity, amountPLN, source: 'xtb_import', createdAt: NOW,
-})
+/** A trade in the made-up EXMP, from XTB. */
+const row = (type: Transaction['type'], date: string, quantity: number, amountPLN: number): Transaction =>
+  makeTransaction({ type, date, ticker: 'EXMP', exchange: 'US', instrument: 'Example', quantity, amountPLN, source: 'xtb_import' })
 const BUY = row('buy', '2026-01-02T10:00:00.000Z', 10, -1000)
 const SELL_ALL = row('sell', '2026-01-20T10:00:00.000Z', 20, 1100)
 
-const holding = (extra: Partial<Holding> = {}): Holding => ({
-  id: 'h', accountId: 'a', name: 'Example', ticker: 'EXMP', exchange: 'US', category: 'stock', quantity: 20,
-  purchasePrice: 50, currentPrice: 55, purchaseDate: '2026-01-02', createdAt: NOW, updatedAt: NOW, ...extra,
+/** 20 EXMP held today: 10 bought at 100 on 2 Jan, doubled by the split. */
+const holding = (extra: Partial<Holding> = {}): Holding => makeHolding({
+  id: 'h', name: 'Example', ticker: 'EXMP', exchange: 'US', quantity: 20, purchasePrice: 50, currentPrice: 55, purchaseDate: '2026-01-02', ...extra,
 })
-const account = (holdings: Holding[] = [holding()], closedHoldings: Holding[] = []): Account => ({
-  id: 'a', name: 'Test Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings, closedHoldings,
-})
+const account = (holdings: Holding[] = [holding()], closedHoldings: Holding[] = []): Account => makeAccount({ holdings, closedHoldings })
 
 describe('the position walk with a split', () => {
   it('counts a buy before the split in today’s share count, at the same cost', () => {
@@ -60,7 +57,7 @@ describe('the position walk with a split', () => {
 
 describe('an XTB import with a split before it', () => {
   it('proposes the new holding at 20 shares and 50 PLN', () => {
-    const { matched } = computeUnmatchedInstruments([BUY], [account([])], 'a', undefined, BOOK)
+    const { matched } = computeUnmatchedInstruments([BUY], [account([])], TEST_ACCOUNT_ID, undefined, BOOK)
     expect(matched).toMatchObject([{ ticker: 'EXMP', totalQuantity: 20, avgCostPLN: 50, earliestDate: '2026-01-02' }])
   })
 
@@ -85,7 +82,7 @@ describe('an XTB import with a split before it', () => {
   })
 
   it('cost bases recalculated from the log stay at 50', () => {
-    const [recalculated] = recalculateCostBases([account([holding({ purchasePrice: 1 })])], [BUY], 'a', BOOK)
+    const [recalculated] = recalculateCostBases([account([holding({ purchasePrice: 1 })])], [BUY], TEST_ACCOUNT_ID, BOOK)
     expect(recalculated.holdings[0].purchasePrice).toBe(50)
   })
 })

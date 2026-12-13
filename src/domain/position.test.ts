@@ -2,32 +2,13 @@ import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
 import { openPosition, walkClosingSales, walkPosition, walkSales } from './position'
 import type { TradeFees } from './tradeFees'
+import { makeTransaction } from '@/test/builders'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-let nextId = 0
-
 /** One transaction of a single position (same account, same ticker). */
-function tx(
-  type: Transaction['type'],
-  date: string,
-  quantity: number | undefined,
-  amountPLN: number,
-): Transaction {
-  const id = `t${++nextId}`
-  return {
-    id,
-    accountId: 'acc1',
-    type,
-    date,
-    amountPLN,
-    ticker: 'XYZ',
-    quantity,
-    externalId: id,
-    source: 'manual',
-    createdAt: '2025-01-01T00:00:00.000Z',
-  }
-}
+const tx = (type: Transaction['type'], date: string, quantity: number | undefined, amountPLN: number): Transaction =>
+  makeTransaction({ type, date, quantity, amountPLN, ticker: 'XYZ' })
 
 /** Fees keyed by the trade they were charged on, as `pairTradeFees` returns them. */
 function feesFor(...pairs: [Transaction, number][]): TradeFees {

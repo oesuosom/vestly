@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holding, type Settings } from '@/types'
 import { getHistoryCoverage, missingHistoryMessage, noHistoryMessage, offProvidersFor } from './historyCoverage'
 import { buildChartData } from '@/components/charts/chartData'
+import { makeAccount, makeHolding, TEST_NOW } from '@/test/builders'
 
 // Synthetic data only.
-const NOW = '2026-01-01T00:00:00.000Z'
 const today = new Date().toISOString().slice(0, 10)
 
-function holding(fields: Partial<Holding> & Pick<Holding, 'id' | 'name' | 'category'>): Holding {
-  return {
-    accountId: 'a1', quantity: 1, purchasePrice: 100, currentPrice: 200,
-    purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW, ...fields,
-  }
-}
+/** One unit bought at 100 on 1 Jan, now at 200. */
+const holding = (fields: Partial<Holding>): Holding =>
+  makeHolding({ quantity: 1, currentPrice: 200, purchaseDate: '2026-01-01', ...fields })
 const stock = holding({ id: 's1', name: 'Przykład SA', category: 'stock', ticker: 'PRZK', exchange: 'PL', quantity: 10 })
 const usStock = holding({ id: 's2', name: 'Example Corp', category: 'stock', ticker: 'EXMP', exchange: 'US' })
 const btc = holding({ id: 'c1', name: 'Bitcoin', category: 'crypto', ticker: 'BTC', exchange: 'CC', currentPrice: 1000 })
@@ -20,9 +17,7 @@ const eth = holding({ id: 'c2', name: 'Ethereum', category: 'crypto', ticker: 'E
 const sol = holding({ id: 'c3', name: 'Solana', category: 'crypto', ticker: 'SOL', exchange: 'CC' })
 const bond = holding({ id: 'b1', name: 'Bond', category: 'bond', quantity: 10 })
 
-const account = (holdings: Holding[]): Account => ({
-  id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings,
-})
+const account = (holdings: Holding[]): Account => makeAccount({ holdings })
 const on: Settings = DEFAULT_SETTINGS // Yahoo, NBP and CoinGecko on
 const off: Settings = {
   ...DEFAULT_SETTINGS,
@@ -38,8 +33,8 @@ function cache(ids: string[]): HistoricalPricesCache {
       holdingId,
       prices: [{ date: '2026-01-01', pricePLN: 150 }, { date: today, pricePLN: 150 }],
     })),
-    fetchedAt: NOW,
-    expiresAt: NOW,
+    fetchedAt: TEST_NOW,
+    expiresAt: TEST_NOW,
   }
 }
 

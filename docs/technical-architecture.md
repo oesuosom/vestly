@@ -20,7 +20,7 @@
 | Icons | Generated set in `src/generated/icons` | Built from Figma by `npm run icons`; `@web3icons/react` for crypto logos |
 | PDF parsing | pdfjs-dist 5 | Revolut crypto account statements, XTB daily confirmations |
 | Spreadsheets | SheetJS (`xlsx`) | Installed from the SheetJS CDN tarball, not npm |
-| Testing | Vitest 4 + Playwright | |
+| Testing | Vitest 5 + Testing Library | jsdom for components; see [Testing](#testing) |
 | Package manager | npm | |
 
 ---
@@ -177,6 +177,29 @@ The Overview insight waits until the page's numbers are final (price history bui
 - **Snapshots and holdings** — `upsertTodaySnapshot`, `upsertSyntheticCashHolding`, `upsertBondBuyTransaction`, `buildBondBuyTransaction`
 
 `calculations.test.ts`, `position.test.ts` and `tradeFees.test.ts` cover this layer; `csvParser`, `tradeDedup`, `xtbConfirmationParser`, and `formatters` have their own suites.
+
+---
+
+## Testing
+
+Tests sit next to the code they cover and run with `npx vitest run`, which CI also runs. CI runs in UTC; files named `*.warsaw.test.*` and `*.newYork.test.*` pin their own time zone, and before a PR the whole suite also runs once with `TZ=Europe/Warsaw`. Tests never reach the internet: a test that fetches replaces `fetch` with made-up answers. Checking the real providers (EODHD, Yahoo, NBP) is done by hand, since their answers change daily.
+
+### Test data
+
+`src/test/builders.ts` makes complete, valid records with neutral made-up defaults, so a test passes only the fields it is about:
+
+```ts
+makeHolding({ quantity: 0 })               // 'Example Corp', 10 shares bought at 100 on 2 Jan 2026, in account 'acc1'
+makeAccount({ type: 'ike', holdings: [h] }) // an empty brokerage account unless told otherwise
+makeBuy({ ticker: 'EXMP', quantity: 5 })   // also makeTransaction, makeSell, makeDeposit
+```
+
+- A test that depends on a value sets it itself, even when it matches the default.
+- A test about a specific real company uses its real public ticker and name, e.g. `makeHolding({ ticker: 'CDR', exchange: 'PL', name: 'CD Projekt' })`.
+- Personal data (real amounts, account or order numbers, broker files) never goes in tests.
+- A file whose tests share a subject can wrap a builder with it: `const holding = (f: Partial<Holding>) => makeHolding({ name: 'ACME', ticker: 'ACME', ...f })`.
+
+Ids count up per file (`h1`, `t1`…), so records built without one never collide. `src/domain` uses the builders throughout; older tests elsewhere still build their own records and move over when a change touches them.
 
 ---
 

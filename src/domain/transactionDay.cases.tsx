@@ -11,6 +11,7 @@ import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { transactionDay } from '@/domain/transactionDay'
 import type { ParsedTrade } from '@/importers/xtbConfirmationParser'
 import type { Account, Holding, Transaction } from '@/types'
+import { makeAccount, makeBuy, makeDeposit, makeHolding, makeSell } from '@/test/builders'
 
 /**
  * Shared cases for #78, run by transactionDay.warsaw.test.tsx and
@@ -33,8 +34,10 @@ export type TransactionDayCase = {
 /** The mocked `usePortfolio()` value. Each test file mocks the context with it. */
 export type MockPortfolio = Record<string, unknown> & { accounts: Account[]; transactions: Transaction[] }
 
-const NOW = '2026-01-01T00:00:00.000Z'
-const account: Account = { id: 'acc_demo', name: 'Demo Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [] }
+const account = makeAccount({ name: 'Demo Broker' })
+/** The holding the close cases sell: 10 units bought at 100 on 5 Jan. */
+const demoHolding = (): Holding =>
+  makeHolding({ id: 'demo', name: 'Demo Equity Fund', ticker: 'DEMO', quantity: 10, purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-05' })
 
 
 /** "2026-11-10" → "10/11/26", as Activity's date column shows it. */
@@ -70,10 +73,7 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
     describe('Activity', () => {
       beforeEach(() => {
         portfolio.accounts = [account]
-        portfolio.transactions = [{
-          id: 't1', accountId: account.id, type: 'deposit', date: c.date, amountPLN: 1000,
-          externalId: 't1', source: 'xtb_import', createdAt: NOW,
-        }]
+        portfolio.transactions = [makeDeposit({ id: 't1', date: c.date, amountPLN: 1000, source: 'xtb_import' })]
       })
 
       it('shows the row and its delete label on the same, stored day', () => {
@@ -95,11 +95,10 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
       beforeEach(() => {
         portfolio.accounts = [account]
         // The same order, already in the log: the preview flags it as a duplicate.
-        portfolio.transactions = [{
-          id: 'existing', accountId: account.id, type: 'buy', date: c.date, amountPLN: -1000, ticker: 'DEMO', exchange: 'PL',
-          instrument: 'Demo Equity Fund', quantity: 10, pricePerUnitPLN: 100, externalId: 'xtb-cash-op:1',
-          source: 'xtb_import', createdAt: NOW,
-        }]
+        portfolio.transactions = [makeBuy({
+          id: 'existing', date: c.date, amountPLN: -1000, ticker: 'DEMO', exchange: 'PL',
+          instrument: 'Demo Equity Fund', quantity: 10, pricePerUnitPLN: 100, externalId: 'xtb-cash-op:1', source: 'xtb_import',
+        })]
       })
 
       it('shows the trade and the transaction it matches on the stored day', () => {
@@ -146,14 +145,8 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
 
     describe('Holdings step after an import', () => {
       it('closes on the stored day of the last sale', () => {
-        const holding: Holding = {
-          id: 'demo', accountId: account.id, name: 'Demo Equity Fund', ticker: 'DEMO', category: 'stock', quantity: 10,
-          purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-05', createdAt: NOW, updatedAt: NOW,
-        }
-        const sale: Transaction = {
-          id: 's1', accountId: account.id, type: 'sell', date: c.date, amountPLN: 1000, ticker: 'DEMO', quantity: 10,
-          externalId: 's1', source: 'xtb_import', createdAt: NOW,
-        }
+        const holding = demoHolding()
+        const sale = makeSell({ id: 's1', date: c.date, amountPLN: 1000, ticker: 'DEMO', quantity: 10, source: 'xtb_import' })
         // `date` is the plan's day (`accountForUploadSales` → transactionDay of the last sale).
         render(
           <HoldingSyncStep
@@ -169,19 +162,13 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
     if (c.closeNow) {
       const closeNow = c.closeNow
       describe('Close position when the last buy is stored after the local today', () => {
-        const holding: Holding = {
-          id: 'demo', accountId: account.id, name: 'Demo Equity Fund', ticker: 'DEMO', category: 'stock', quantity: 10,
-          purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-05', createdAt: NOW, updatedAt: NOW,
-        }
+        const holding = demoHolding()
 
         beforeEach(() => {
           vi.useFakeTimers({ toFake: ['Date'] })
           vi.setSystemTime(new Date(closeNow))
           portfolio.accounts = [{ ...account, holdings: [holding] }]
-          portfolio.transactions = [{
-            id: 'b1', accountId: account.id, type: 'buy', date: c.date, amountPLN: -1000, ticker: 'DEMO', quantity: 10,
-            externalId: 'b1', source: 'xtb_import', createdAt: NOW,
-          }]
+          portfolio.transactions = [makeBuy({ id: 'b1', date: c.date, amountPLN: -1000, ticker: 'DEMO', quantity: 10, source: 'xtb_import' })]
         })
 
         it('starts on the stored day of that buy, allows it, and records the close', () => {

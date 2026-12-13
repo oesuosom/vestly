@@ -1,27 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Holding, HoldingPricePoint, Transaction } from '@/types'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import { computePortfolioAt, portfolioDayValue } from '@/domain/portfolioValue'
 
-const NOW = '2026-01-01T00:00:00.000Z'
 const TODAY = new Date('2026-06-01T12:00:00.000Z')
 
 /** 10 shares bought 1 Jan for 100 each, sold 1 Mar; last price before the sale 159. */
-const closed: Holding = {
-  id: 'closed', accountId: 'acc', name: 'Closed Co', ticker: 'CLS', category: 'stock',
+const closed = makeHolding({
+  id: 'closed', name: 'Closed Co', ticker: 'CLS', category: 'stock',
   quantity: 10, purchasePrice: 100, currentPrice: 159, purchaseDate: '2026-01-01', closedAt: '2026-03-01',
-  createdAt: NOW, updatedAt: NOW,
-}
-const cash: Holding = {
-  id: 'cash_acc', accountId: 'acc', name: 'Cash', category: 'cash', quantity: 1,
-  purchasePrice: 0, currentPrice: 0, purchaseDate: '2026-01-01', isSynthetic: true, createdAt: NOW, updatedAt: NOW,
-}
-const account: Account = {
-  id: 'acc', name: 'XTB', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [cash], closedHoldings: [closed],
-}
+})
+const cash = makeHolding({
+  id: 'cash_acc', name: 'Cash', category: 'cash', quantity: 1,
+  purchasePrice: 0, currentPrice: 0, purchaseDate: '2026-01-01', isSynthetic: true,
+})
+const account = makeAccount({ holdings: [cash], closedHoldings: [closed] })
 
-function tx(fields: Partial<Transaction> & Pick<Transaction, 'id' | 'type' | 'date' | 'amountPLN'>): Transaction {
-  return { accountId: 'acc', externalId: fields.id, source: 'xtb_import', createdAt: NOW, ...fields }
-}
+const tx = (fields: Partial<Transaction>): Transaction => makeTransaction({ source: 'xtb_import', ...fields })
 const log: Transaction[] = [
   tx({ id: 'dep', type: 'deposit', date: '2026-01-01', amountPLN: 1000 }),
   tx({ id: 'buy', type: 'buy', date: '2026-01-01', amountPLN: -1000, quantity: 10, ticker: 'CLS' }),
@@ -66,14 +61,14 @@ describe('computePortfolioAt — skip', () => {
 
 describe('computePortfolioAt — crypto before its price history starts', () => {
   // A 1 000 PLN stock with market prices and 1 BTC bought for 1 000 PLN, whose price history starts on 2 Jun.
-  const stock: Holding = {
-    id: 'stock', accountId: 'acc', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity: 10,
-    purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
-  }
-  const btc: Holding = {
-    id: 'btc', accountId: 'acc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
-    purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
-  }
+  const stock = makeHolding({
+    id: 'stock', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity: 10,
+    purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-01',
+  })
+  const btc = makeHolding({
+    id: 'btc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
+    purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01',
+  })
   const both: Account = { ...account, holdings: [stock, btc], closedHoldings: [] }
   const histories = new Map([
     ['stock', [{ date: '2026-01-01', pricePLN: 100 }]],
@@ -113,10 +108,10 @@ describe('computePortfolioAt — crypto before its price history starts', () => 
 
 describe('computePortfolioAt — a crypto holding with no series yet', () => {
   it('is left out while its history loads, as before', () => {
-    const coin: Holding = {
-      id: 'coin', accountId: 'acc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
-      purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW,
-    }
+    const coin = makeHolding({
+      id: 'coin', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
+      purchasePrice: 1000, currentPrice: 1000, purchaseDate: '2026-01-01',
+    })
     const stock: Holding = { ...coin, id: 'stock', name: 'Demo Stock', ticker: undefined, category: 'stock' }
     const both: Account = { ...account, holdings: [stock, coin], closedHoldings: [] }
     expect(computePortfolioAt('2026-02-01', [both], [], new Map(), TODAY)).toBe(1000)
