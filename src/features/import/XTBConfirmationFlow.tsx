@@ -342,7 +342,11 @@ function PreviewStep({
 
             return (
               <div key={trade.id} className="flex items-center gap-3 px-4 py-3">
-                <Checkbox checked={isSelected(trade)} onChange={() => onToggle(trade)} />
+                <Checkbox
+                  checked={isSelected(trade)}
+                  onChange={() => onToggle(trade)}
+                  ariaLabel={`Import ${trade.ticker}, order ${trade.orderNo}`}
+                />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 min-w-0">

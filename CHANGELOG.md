@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Screen readers name the tick boxes in XTB imports** — in the order-confirmation preview and
+  the step that creates missing holdings, each tick box now says which trade or stock it's for
+  ("Import KRU, order …", "Create holding: …"), the two "select all" boxes say which table they
+  tick, and the ticker field says which instrument it's for. Before, each was read out only as
+  "checkbox" (#164).
+
 ## [0.0.7] — 2026-12-13
 
 Safer and lighter. A Content-Security-Policy stops the page from running or reaching anything
