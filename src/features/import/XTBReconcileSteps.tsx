@@ -166,13 +166,13 @@ export function UnmatchedStep({
             <div className="border border-border rounded-lg overflow-hidden">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>{UNMATCHED_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
-                <UnmatchedHead allChecked={allTickersChecked} onToggleAll={toggleAllTickers} />
+                <UnmatchedHead allChecked={allTickersChecked} onToggleAll={toggleAllTickers} ariaLabel="Select all resolved instruments" />
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.ticker} className="border-b border-borderLight last:border-b-0">
                       <td className="h-11 p-0 align-middle border-r border-borderLight">
                         <div className="h-11 flex items-center justify-center">
-                          <Checkbox checked={checkedTickers.has(row.ticker)} onChange={() => toggleTicker(row.ticker)} />
+                          <Checkbox checked={checkedTickers.has(row.ticker)} onChange={() => toggleTicker(row.ticker)} ariaLabel={`Create holding: ${row.ticker}`} />
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
@@ -227,19 +227,20 @@ export function UnmatchedStep({
             <div className="border border-border rounded-lg overflow-hidden">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>{UNMATCHED_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
-                <UnmatchedHead allChecked={allInstrumentsChecked} onToggleAll={toggleAllInstruments} />
+                <UnmatchedHead allChecked={allInstrumentsChecked} onToggleAll={toggleAllInstruments} ariaLabel="Select all unresolved instruments" />
                 <tbody>
                   {unresolvedRows.map((row) => (
                     <tr key={row.instrument} className="border-b border-borderLight last:border-b-0">
                       <td className="h-11 p-0 align-middle border-r border-borderLight">
                         <div className="h-11 flex items-center justify-center">
-                          <Checkbox checked={checkedInstruments.has(row.instrument)} onChange={() => toggleInstrument(row.instrument)} />
+                          <Checkbox checked={checkedInstruments.has(row.instrument)} onChange={() => toggleInstrument(row.instrument)} ariaLabel={`Create holding: ${row.instrument}`} />
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
                         <input
                           type="text"
                           placeholder="e.g. AAA"
+                          aria-label={`Ticker for ${row.instrument}`}
                           value={tickerOverrides.get(row.instrument) ?? ''}
                           onChange={(e) =>
                             setTickerOverrides((prev) => {
@@ -335,13 +336,13 @@ export function UnmatchedStep({
 
 /** Shared header row for the two unmatched-instruments tables, with a master
  *  select-all checkbox in the first cell. */
-function UnmatchedHead({ allChecked, onToggleAll }: { allChecked: boolean; onToggleAll: () => void }) {
+function UnmatchedHead({ allChecked, onToggleAll, ariaLabel }: { allChecked: boolean; onToggleAll: () => void; ariaLabel: string }) {
   return (
     <thead>
       <tr className="bg-muted border-b border-borderLight">
         <th className="h-11 p-0 align-middle border-r border-borderLight">
           <div className="h-11 flex items-center justify-center">
-            <Checkbox checked={allChecked} onChange={onToggleAll} />
+            <Checkbox checked={allChecked} onChange={onToggleAll} ariaLabel={ariaLabel} />
           </div>
         </th>
         {UNMATCHED_HEADERS.slice(1).map((h, idx) => {
