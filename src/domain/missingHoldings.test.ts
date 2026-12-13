@@ -1,25 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Holding, Transaction } from '@/types'
+import type { Holding, Transaction } from '@/types'
 import { findMissingHoldings, hasErrors, markAsSoldDefaults, markAsSoldErrors, parseAmount, wholeHolding } from './missingHoldings'
+import { makeAccount, makeBuy, makeHolding } from '@/test/builders'
 
-const NOW = '2026-01-01T00:00:00.000Z'
-
-function holding(id: string, fields: Partial<Holding> = {}): Holding {
-  return {
-    id,
-    accountId: 'acc',
-    name: id.toUpperCase(),
-    ticker: id.toUpperCase(),
-    category: 'stock',
-    quantity: 10,
-    purchasePrice: 50,
-    currentPrice: 60.125,
-    purchaseDate: '2025-06-01',
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...fields,
-  }
-}
+/** Each holding is named after its id: 10 shares bought at 50 on 1 Jun 2025, now at 60.125. */
+const holding = (id: string, fields: Partial<Holding> = {}): Holding => makeHolding({
+  id, name: id.toUpperCase(), ticker: id.toUpperCase(), purchasePrice: 50, currentPrice: 60.125, purchaseDate: '2025-06-01', ...fields,
+})
 
 const alpha = holding('alpha')
 const beta = holding('beta')
@@ -66,11 +53,8 @@ describe('markAsSoldDefaults', () => {
 })
 
 describe('markAsSoldErrors', () => {
-  const account: Account = { id: 'acc', name: 'Acc', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [alpha, beta] }
-  const later: Transaction = {
-    id: 'b', externalId: 'b', accountId: 'acc', type: 'buy', date: '2026-03-01', amountPLN: -100, quantity: 2, ticker: 'ALPHA',
-    source: 'xtb_import', createdAt: NOW,
-  }
+  const account = makeAccount({ holdings: [alpha, beta] })
+  const later = makeBuy({ id: 'b', date: '2026-03-01', amountPLN: -100, quantity: 2, ticker: 'ALPHA', source: 'xtb_import' })
   const today = '2026-11-20'
 
   it('accepts a date from the last purchase to today and an amount of 0 or more', () => {

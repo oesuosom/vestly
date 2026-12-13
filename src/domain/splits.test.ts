@@ -1,28 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, HistoricalPricesCache, Holding, StockSplit, Transaction } from '@/types'
 import { splitAdjustedTransactions, splitFactorAfter } from '@/domain/splits'
+import { makeAccount, makeHolding, makeTransaction, TEST_NOW } from '@/test/builders'
 
 // #123: buys and sales of a split stock are counted in today's share count.
 // Made-up tickers, quantities and amounts only.
 
-const now = '2026-01-01T00:00:00.000Z'
-
-const holding = (id: string, ticker: string, extra: Partial<Holding> = {}): Holding => ({
-  id, accountId: 'a', name: ticker, ticker, exchange: 'US', category: 'stock', quantity: 20,
-  purchasePrice: 50, currentPrice: 50, purchaseDate: '2026-01-02', createdAt: now, updatedAt: now, ...extra,
+const holding = (id: string, ticker: string, extra: Partial<Holding> = {}): Holding => makeHolding({
+  id, name: ticker, ticker, exchange: 'US', quantity: 20, purchasePrice: 50, currentPrice: 50, purchaseDate: '2026-01-02', ...extra,
 })
-const account = (holdings: Holding[], closedHoldings: Holding[] = []): Account => ({
-  id: 'a', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings, closedHoldings,
-})
-let n = 0
-const row = (type: Transaction['type'], ticker: string, date: string, quantity: number, amountPLN: number): Transaction => ({
-  id: `t${++n}`, externalId: `t${n}`, accountId: 'a', type, date, ticker, quantity, amountPLN,
-  source: 'xtb_import', createdAt: now,
-})
+const account = (holdings: Holding[], closedHoldings: Holding[] = []): Account => makeAccount({ holdings, closedHoldings })
+/** A trade from XTB. */
+const row = (type: Transaction['type'], ticker: string, date: string, quantity: number, amountPLN: number): Transaction =>
+  makeTransaction({ type, date, ticker, quantity, amountPLN, source: 'xtb_import' })
 const cache = (splits: Record<string, StockSplit[]>): HistoricalPricesCache => ({
   histories: Object.entries(splits).map(([holdingId, s]) => ({ holdingId, prices: [], splits: s })),
-  fetchedAt: now,
-  expiresAt: now,
+  fetchedAt: TEST_NOW,
+  expiresAt: TEST_NOW,
 })
 
 const TWO_FOR_ONE = { date: '2026-03-02', ratio: 2 }

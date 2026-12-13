@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Holding } from '@/types'
 import { applyPriceUpdates, priceBasis, type PriceUpdate } from './priceUpdates'
+import { makeAccount, makeHolding } from '@/test/builders'
 
-const then = '2026-01-01T00:00:00.000Z'
 const now = '2026-03-02T09:00:00.000Z'
 
-const holding = (id: string, fields: Partial<Holding> = {}): Holding => ({
-  id, accountId: 'acc', name: 'Example Corp', ticker: 'EXC', exchange: 'US', category: 'stock',
-  quantity: 2, purchasePrice: 100, currentPrice: 110, purchaseDate: '2026-01-10',
-  createdAt: then, updatedAt: then, ...fields,
+/** Two EXC shares bought at 100 on 10 Jan, now at 110. */
+const holding = (id: string, fields: Partial<Holding> = {}): Holding => makeHolding({
+  id, ticker: 'EXC', exchange: 'US', quantity: 2, currentPrice: 110, purchaseDate: '2026-01-10', ...fields,
 })
-const account = (holdings: Holding[], fields: Partial<Account> = {}): Account => ({
-  id: 'acc', name: 'Sample Broker', type: 'brokerage', createdAt: then, lastUpdated: then, holdings, ...fields,
-})
+const account = (holdings: Holding[], fields: Partial<Account> = {}): Account => makeAccount({ holdings, ...fields })
 
 /** The price a refresh fetched for a holding as it was when the refresh started. */
 const fetched = (h: Holding, price: number): PriceUpdate => ({ holdingId: h.id, price, basis: priceBasis(h) })

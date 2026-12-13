@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, AccountType, Holding, Transaction } from '@/types'
+import { makeAccount, makeHolding, makeTransaction, TEST_ACCOUNT_ID } from '@/test/builders'
 import { computeAccountCashBalance, getRealizedPnL } from './calculations'
 import {
   closedPositionResult,
@@ -20,27 +21,11 @@ import { pairTradeFees } from './tradeFees'
 
 const NOW = '2026-03-10T12:00:00.000Z'
 
-function holding(fields: Partial<Holding> & Pick<Holding, 'id' | 'name' | 'quantity' | 'purchasePrice'>): Holding {
-  return {
-    accountId: 'acc',
-    category: 'stock',
-    currentPrice: fields.purchasePrice,
-    purchaseDate: '2026-01-05',
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...fields,
-  }
-}
+/** A holding still at the price it was bought at, bought on 5 Jan unless set. */
+const holding = (fields: Partial<Holding>): Holding =>
+  makeHolding({ currentPrice: fields.purchasePrice, purchaseDate: '2026-01-05', ...fields })
 
-function account(type: AccountType, holdings: Holding[]): Account {
-  return { id: 'acc', name: 'Account', type, createdAt: NOW, lastUpdated: NOW, holdings }
-}
-
-let nextId = 0
-function tx(fields: Partial<Transaction> & Pick<Transaction, 'type' | 'date' | 'amountPLN' | 'source'>): Transaction {
-  const id = `t${++nextId}`
-  return { id, accountId: 'acc', externalId: id, createdAt: NOW, ...fields }
-}
+const account = (type: AccountType, holdings: Holding[]): Account => makeAccount({ type, holdings })
 
 /** Close, then return the log and accounts as the app would hold them. */
 function close(h: Holding, acc: Account, log: Transaction[], saleAmountPLN: number, feePLN: number, date = '2026-03-10') {
@@ -53,9 +38,9 @@ function close(h: Holding, acc: Account, log: Transaction[], saleAmountPLN: numb
 // ─── The five kinds of holding ─────────────────────────────────────────────────
 
 describe('Close position — XTB stock with imported buys', () => {
-  const deposit = tx({ type: 'deposit', date: '2026-01-02', amountPLN: 2000, source: 'xtb_import' })
-  const buy1 = tx({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
-  const buy2 = tx({ type: 'buy', date: '2026-02-01', amountPLN: -600, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
+  const deposit = makeTransaction({ type: 'deposit', date: '2026-01-02', amountPLN: 2000, source: 'xtb_import' })
+  const buy1 = makeTransaction({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
+  const buy2 = makeTransaction({ type: 'buy', date: '2026-02-01', amountPLN: -600, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
   const log = [deposit, buy1, buy2]
   const apple = holding({ id: 'apple', name: 'Apple', ticker: 'AAPL', quantity: 15, purchasePrice: 1600 / 15 })
   const acc = account('brokerage', [apple])
@@ -75,8 +60,8 @@ describe('Close position — XTB stock with imported buys', () => {
     const { plan, after } = close(apple, acc, log, 2100, 10)
     expect(plan.addsToCash).toBe(true)
     // Before: 2 000 deposit − 1 000 − 600 buys = 400. After: 400 + 2 090 = 2 490.
-    expect(computeAccountCashBalance(log, 'acc')).toBe(400)
-    expect(computeAccountCashBalance(after, 'acc')).toBe(2490)
+    expect(computeAccountCashBalance(log, TEST_ACCOUNT_ID)).toBe(400)
+    expect(computeAccountCashBalance(after, TEST_ACCOUNT_ID)).toBe(2490)
   })
 
   it('realizes the same profit on the row and on Overview', () => {
@@ -105,7 +90,7 @@ describe('Close position — PKO bond', () => {
     expect(plan.filledInBuy).toBeNull()
     expect(plan.sale).toMatchObject({ source: 'bond_holding', relatedHoldingId: 'bond', amountPLN: 2232.5, feePLN: 40 })
     expect(plan.addsToCash).toBe(false)
-    expect(computeAccountCashBalance(after, 'acc')).toBe(0)
+    expect(computeAccountCashBalance(after, TEST_ACCOUNT_ID)).toBe(0)
   })
 
   it('counts the profit on Overview even without a ticker', () => {
@@ -120,7 +105,7 @@ describe('Close position — PKO bond', () => {
   it('still subtracts the fee for a stock given the same inputs', () => {
     // A stock's amount is gross: 2 232.50 − 40 = 2 192.50.
     const stock = { ...bond, id: 'stock', name: 'Stock', ticker: 'STK', category: 'stock' as const }
-    const stockBuy = tx({ type: 'buy', date: '2025-05-15', amountPLN: -2000, quantity: 20, ticker: 'STK', source: 'xtb_import' })
+    const stockBuy = makeTransaction({ type: 'buy', date: '2025-05-15', amountPLN: -2000, quantity: 20, ticker: 'STK', source: 'xtb_import' })
     const { plan } = close(stock, account('brokerage', [stock]), [stockBuy], 2232.5, 40)
     expect(plan.sale).toMatchObject({ amountPLN: 2192.5, feePLN: 40 })
     expect(plan.result.profitPLN).toBeCloseTo(192.5, 9)
@@ -146,14 +131,14 @@ describe('Close position — two lots of the same bond series', () => {
 
   it('leaves the other lot untouched, on the chart too', () => {
     const { after } = close(lotA, acc, log, 1100, 0)
-    expect(quantityAtDate(lotB, 'acc', after, '2026-04-01')).toBe(10)
-    expect(quantityAtDate(lotA, 'acc', after, '2026-03-09')).toBe(10)
-    expect(quantityAtDate(lotA, 'acc', after, '2026-03-10')).toBe(0)
+    expect(quantityAtDate(lotB, TEST_ACCOUNT_ID, after, '2026-04-01')).toBe(10)
+    expect(quantityAtDate(lotA, TEST_ACCOUNT_ID, after, '2026-03-09')).toBe(10)
+    expect(quantityAtDate(lotA, TEST_ACCOUNT_ID, after, '2026-03-10')).toBe(0)
   })
 })
 
 describe('Close position — eMakler holding', () => {
-  const buy = tx({ type: 'buy', date: '2026-01-05', amountPLN: -1800, quantity: 30, ticker: 'PKN', source: 'emakler_import' })
+  const buy = makeTransaction({ type: 'buy', date: '2026-01-05', amountPLN: -1800, quantity: 30, ticker: 'PKN', source: 'emakler_import' })
   const orlen = holding({ id: 'pkn', name: 'Orlen', ticker: 'PKN', quantity: 30, purchasePrice: 60 })
   const acc = account('ikze', [orlen])
 
@@ -161,8 +146,8 @@ describe('Close position — eMakler holding', () => {
     const { plan, after } = close(orlen, acc, [buy], 2100, 5.25)
     expect(plan.addsToCash).toBe(false)
     expect(plan.sale.affectsCash).toBe(false)
-    expect(computeAccountCashBalance([buy], 'acc')).toBe(0)
-    expect(computeAccountCashBalance(after, 'acc')).toBe(0)
+    expect(computeAccountCashBalance([buy], TEST_ACCOUNT_ID)).toBe(0)
+    expect(computeAccountCashBalance(after, TEST_ACCOUNT_ID)).toBe(0)
   })
 
   it('realizes the same profit on the row and on Overview', () => {
@@ -177,11 +162,11 @@ describe('Close position — eMakler holding', () => {
 
 describe('Close position — Revolut crypto', () => {
   // Revolut stores the buy's fee as its own row, paired by externalId (pairTradeFees).
-  const buy = tx({
+  const buy = makeTransaction({
     type: 'buy', date: '2026-01-10', amountPLN: -3990, quantity: 0.01, ticker: 'BTC', source: 'revolut_crypto',
     externalId: 'revolut-stmt-BTC-buy-2026-01-10T09:00:00.000Z-0.01-1',
   })
-  const buyFee = tx({
+  const buyFee = makeTransaction({
     type: 'fee', date: '2026-01-10', amountPLN: -10, source: 'revolut_crypto', externalId: 'revolut-stmt-BTC-buy-2026-01-10T09:00:00.000Z-0.01-1-fee',
   })
   const btc = holding({ id: 'btc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 0.01, purchasePrice: 400000 })
@@ -208,7 +193,7 @@ describe('Close position — Revolut crypto', () => {
 
 describe('Close position — holding entered by hand', () => {
   // Inside an XTB account, but with no buy in the log: the units never left Cash.
-  const deposit = tx({ type: 'deposit', date: '2025-05-01', amountPLN: 1000, source: 'xtb_import' })
+  const deposit = makeTransaction({ type: 'deposit', date: '2025-05-01', amountPLN: 1000, source: 'xtb_import' })
   const cdr = holding({ id: 'cdr', name: 'CD Projekt', ticker: 'CDR', quantity: 4, purchasePrice: 250, purchaseDate: '2025-06-01' })
   const acc = account('brokerage', [cdr])
 
@@ -223,7 +208,7 @@ describe('Close position — holding entered by hand', () => {
     expect(plan.sale.feePLN).toBeUndefined()
     // Neither row moves Cash: still the 1 000 deposit.
     expect(plan.addsToCash).toBe(false)
-    expect(computeAccountCashBalance(after, 'acc')).toBe(1000)
+    expect(computeAccountCashBalance(after, TEST_ACCOUNT_ID)).toBe(1000)
   })
 
   it('realizes the same profit on the row and on Overview', () => {
@@ -240,7 +225,7 @@ describe('Close position — holding entered by hand', () => {
 
 describe('Close position — log covers only part of the holding', () => {
   it('fills in the missing units and keeps Cash unchanged, so no unpaid units are credited', () => {
-    const buy = tx({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'KGH', source: 'xtb_import' })
+    const buy = makeTransaction({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'KGH', source: 'xtb_import' })
     // Holding raised to 12 by hand at a 110 average: 2 units the log doesn't explain.
     const kgh = holding({ id: 'kgh', name: 'KGHM', ticker: 'KGH', quantity: 12, purchasePrice: 110 })
     const acc = account('brokerage', [kgh])
@@ -256,13 +241,13 @@ describe('Close position — log covers only part of the holding', () => {
 
 describe('Close position — a rebuy after the close', () => {
   it('starts a new pool: the closed row keeps its own figure', () => {
-    const buy = tx({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
+    const buy = makeTransaction({ type: 'buy', date: '2026-01-05', amountPLN: -1000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
     const first = holding({ id: 'first', name: 'Apple', ticker: 'AAPL', quantity: 10, purchasePrice: 100 })
     const { after, closedHolding } = close(first, account('brokerage', [first]), [buy], 1500, 0)
 
     // Rebuy 10 for 2 000 a month later, and sell 5 of them for 1 100.
-    const rebuy = tx({ type: 'buy', date: '2026-04-10', amountPLN: -2000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
-    const sell = tx({ type: 'sell', date: '2026-05-10', amountPLN: 1100, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
+    const rebuy = makeTransaction({ type: 'buy', date: '2026-04-10', amountPLN: -2000, quantity: 10, ticker: 'AAPL', source: 'xtb_import' })
+    const sell = makeTransaction({ type: 'sell', date: '2026-05-10', amountPLN: 1100, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
     const later = [...after, rebuy, sell]
 
     // First close: 1 500 − 1 000 = 500. The pool reset at 0 units, so the rebuy can't change it.
@@ -304,14 +289,14 @@ describe('earliestCloseDate', () => {
   })
 
   it('is the last buy of the position when that is later', () => {
-    const later = tx({ type: 'buy', date: '2026-02-20T10:00:00.000Z', amountPLN: -500, quantity: 5, ticker: 'KGH', source: 'xtb_import' })
-    const other = tx({ type: 'buy', date: '2026-03-01', amountPLN: -500, quantity: 5, ticker: 'PKN', source: 'xtb_import' })
+    const later = makeTransaction({ type: 'buy', date: '2026-02-20T10:00:00.000Z', amountPLN: -500, quantity: 5, ticker: 'KGH', source: 'xtb_import' })
+    const other = makeTransaction({ type: 'buy', date: '2026-03-01', amountPLN: -500, quantity: 5, ticker: 'PKN', source: 'xtb_import' })
     expect(earliestCloseDate(kgh, acc, [later, other])).toBe('2026-02-20')
   })
 
   it('is the stored (UTC) day of the last buy, even when that is after the local today', () => {
     // 21:00 on 11 Nov in New York is stored under 12 Nov.
-    const evening = tx({ type: 'buy', date: '2026-11-12T02:00:00.000Z', amountPLN: -500, quantity: 5, ticker: 'KGH', source: 'xtb_import' })
+    const evening = makeTransaction({ type: 'buy', date: '2026-11-12T02:00:00.000Z', amountPLN: -500, quantity: 5, ticker: 'KGH', source: 'xtb_import' })
     expect(earliestCloseDate(kgh, acc, [evening])).toBe('2026-11-12')
   })
 })
@@ -328,8 +313,8 @@ describe('latestCloseDate', () => {
 })
 
 describe('Reopen', () => {
-  const deposit = tx({ type: 'deposit', date: '2025-05-01', amountPLN: 1000, source: 'xtb_import' })
-  const dividend = tx({ type: 'dividend', date: '2025-09-01', amountPLN: 12, relatedTicker: 'CDR', relatedHoldingId: 'cdr', source: 'xtb_import' })
+  const deposit = makeTransaction({ type: 'deposit', date: '2025-05-01', amountPLN: 1000, source: 'xtb_import' })
+  const dividend = makeTransaction({ type: 'dividend', date: '2025-09-01', amountPLN: 12, relatedTicker: 'CDR', relatedHoldingId: 'cdr', source: 'xtb_import' })
   const cdr = holding({ id: 'cdr', name: 'CD Projekt', ticker: 'CDR', quantity: 4, purchasePrice: 250, purchaseDate: '2025-06-01' })
   const acc = account('brokerage', [cdr])
 
@@ -361,7 +346,7 @@ describe('Reopen', () => {
 
 describe('planCloseFromSales', () => {
   const emakler = (fields: Partial<Transaction> & Pick<Transaction, 'type' | 'date' | 'amountPLN' | 'quantity'>) =>
-    tx({ ticker: 'BETA', instrument: 'BETA', source: 'emakler_import', ...fields })
+    makeTransaction({ ticker: 'BETA', instrument: 'BETA', source: 'emakler_import', ...fields })
   const beta = holding({ id: 'beta', name: 'BETA', ticker: 'BETA', quantity: 10, purchasePrice: 50, purchaseDate: '2025-06-01' })
   const acc = account('brokerage', [beta])
 
@@ -408,14 +393,14 @@ describe('planCloseFromSales', () => {
   })
 
   it('ignores sales of other instruments', () => {
-    const other = tx({ type: 'sell', date: '2026-03-01', amountPLN: 700, quantity: 10, ticker: 'ALPHA', source: 'emakler_import' })
+    const other = makeTransaction({ type: 'sell', date: '2026-03-01', amountPLN: 700, quantity: 10, ticker: 'ALPHA', source: 'emakler_import' })
     expect(planCloseFromSales(beta, acc, [other], [other], NOW)).toBeNull()
   })
 })
 
 describe('planClose with an import’s partial sale (Mark as sold the rest)', () => {
   const emakler = (fields: Partial<Transaction> & Pick<Transaction, 'type' | 'date' | 'amountPLN' | 'quantity'>) =>
-    tx({ ticker: 'BETA', instrument: 'BETA', source: 'emakler_import', ...fields })
+    makeTransaction({ ticker: 'BETA', instrument: 'BETA', source: 'emakler_import', ...fields })
   const beta = holding({ id: 'beta', name: 'BETA', ticker: 'BETA', quantity: 10, purchasePrice: 50, purchaseDate: '2025-06-01' })
   const acc = account('brokerage', [beta])
 
@@ -451,9 +436,9 @@ describe('planClose with an import’s partial sale (Mark as sold the rest)', ()
 describe('closedPositionResult — a closed holding whose sale is gone', () => {
   it('does not pick up a sale from an earlier round', () => {
     const apple = holding({ id: 'apple', name: 'Apple', ticker: 'AAPL', quantity: 5, purchasePrice: 100, purchaseDate: '2026-02-01' })
-    const oldBuy = tx({ type: 'buy', date: '2026-01-02', amountPLN: -100, quantity: 1, ticker: 'AAPL', source: 'xtb_import' })
-    const oldSale = tx({ type: 'sell', date: '2026-01-05', amountPLN: 120, quantity: 1, ticker: 'AAPL', source: 'xtb_import' })
-    const buy = tx({ type: 'buy', date: '2026-02-01', amountPLN: -500, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
+    const oldBuy = makeTransaction({ type: 'buy', date: '2026-01-02', amountPLN: -100, quantity: 1, ticker: 'AAPL', source: 'xtb_import' })
+    const oldSale = makeTransaction({ type: 'sell', date: '2026-01-05', amountPLN: 120, quantity: 1, ticker: 'AAPL', source: 'xtb_import' })
+    const buy = makeTransaction({ type: 'buy', date: '2026-02-01', amountPLN: -500, quantity: 5, ticker: 'AAPL', source: 'xtb_import' })
     const acc = account('brokerage', [apple])
     const [closedAccount] = moveToClosed([acc], apple.id, '2026-03-10', NOW)
     // The close's own sale was deleted in Activity.

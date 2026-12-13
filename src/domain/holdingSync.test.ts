@@ -1,25 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Holding, Transaction } from '@/types'
 import { accountsAfterSync, actionableSyncRows, planHoldingSync } from './holdingSync'
+import { makeAccount, makeHolding, makeTransaction, TEST_NOW } from '@/test/builders'
 
-const NOW = '2026-01-01T00:00:00.000Z'
+/** Every holding and trade here is ACME in the default account, from XTB. */
+const holding = (fields: Partial<Holding>): Holding =>
+  makeHolding({ name: 'ACME', ticker: 'ACME', currentPrice: 110, purchaseDate: '2026-01-10', ...fields })
 
-function holding(fields: Partial<Holding> & Pick<Holding, 'id' | 'quantity'>): Holding {
-  return {
-    accountId: 'acc', name: 'ACME', ticker: 'ACME', category: 'stock', purchasePrice: 100, currentPrice: 110,
-    purchaseDate: '2026-01-10', createdAt: NOW, updatedAt: NOW, ...fields,
-  }
-}
+const account = (holdings: Holding[], type: Account['type'] = 'brokerage'): Account => makeAccount({ type, holdings })
 
-function account(holdings: Holding[], type: Account['type'] = 'brokerage'): Account {
-  return { id: 'acc', name: 'Acc', type, createdAt: NOW, lastUpdated: NOW, holdings }
-}
-
-let n = 0
-function tx(fields: Partial<Transaction> & Pick<Transaction, 'type' | 'date' | 'amountPLN'>): Transaction {
-  const id = `t${++n}`
-  return { id, externalId: id, accountId: 'acc', ticker: 'ACME', source: 'xtb_import', createdAt: NOW, ...fields }
-}
+const tx = (fields: Partial<Transaction>): Transaction => makeTransaction({ ticker: 'ACME', source: 'xtb_import', ...fields })
 
 const firstBuy = tx({ type: 'buy', date: '2026-01-10', amountPLN: -1000, quantity: 10 })
 
@@ -131,7 +121,7 @@ describe('accountsAfterSync', () => {
       { kind: 'update', holding: a, quantity: 15, averageCostPLN: 120 },
       { kind: 'close', holding: b, date: '2026-04-07', proceedsPLN: 400, sales: [] },
       { kind: 'unexplained', holding: a, reason: 'history', quantity: 1 },
-    ], NOW)
+    ], TEST_NOW)
     expect(acc.holdings).toMatchObject([{ id: 'a', quantity: 15, purchasePrice: 120 }])
     expect(acc.closedHoldings).toMatchObject([{ id: 'b', closedAt: '2026-04-07' }])
   })

@@ -1,26 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, AccountType, ContributionTracking, Holding, Transaction, TransactionType } from '@/types'
+import { makeAccount, makeHolding, makeTransaction, TEST_NOW } from '@/test/builders'
 import { contributedThisYear, contributionsByAccount, contributionStatus } from '@/domain/contributions'
 
 // How much of the IKE/IKZE limit is used: deposits where an account has them
 // (#118), else what it bought; never read from storage (#117).
 // Made-up accounts and amounts only.
 
-const now = '2026-01-01T00:00:00.000Z'
+const holding = (id: string, purchaseDate: string, cost: number, extra: Partial<Holding> = {}): Holding =>
+  makeHolding({ id, quantity: 1, purchasePrice: cost, currentPrice: cost, purchaseDate, ...extra })
 
-const holding = (id: string, purchaseDate: string, cost: number, extra: Partial<Holding> = {}): Holding => ({
-  id, accountId: 'a', name: id, category: 'stock', quantity: 1, purchasePrice: cost, currentPrice: cost,
-  purchaseDate, createdAt: now, updatedAt: now, ...extra,
-})
+const account = (id: string, type: AccountType, holdings: Holding[] = [], closedHoldings: Holding[] = []): Account =>
+  makeAccount({ id, name: `Account ${id}`, type, holdings, closedHoldings })
 
-const account = (id: string, type: AccountType, holdings: Holding[] = [], closedHoldings: Holding[] = []): Account => ({
-  id, name: `Account ${id}`, type, createdAt: now, lastUpdated: now, holdings, closedHoldings,
-})
-
-let n = 0
-const tx = (accountId: string, type: TransactionType, date: string, amountPLN: number): Transaction => ({
-  id: `t${++n}`, accountId, type, date, amountPLN, externalId: `t${n}`, source: 'xtb_import', createdAt: now,
-})
+const tx = (accountId: string, type: TransactionType, date: string, amountPLN: number): Transaction =>
+  makeTransaction({ accountId, type, date, amountPLN, source: 'xtb_import' })
 
 describe('contributionsByAccount: an account with deposits', () => {
   const ike = account('x', 'ike', [holding('bought', '2026-03-01', 2000)])
@@ -94,7 +88,7 @@ describe('contributionStatus', () => {
   const contributions = {
     ike: [{ year: 2026, limit: 20000, contributed: 0 }],
     ikze: [{ year: 2025, limit: 9000, contributed: 0 }],
-    updatedAt: now,
+    updatedAt: TEST_NOW,
   } as unknown as ContributionTracking
 
   it('takes the limit from settings and the amount used from the accounts, not the stored 0', () => {

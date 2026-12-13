@@ -1,30 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
 import { pairTradeFees } from './tradeFees'
+import { makeTransaction } from '@/test/builders'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 // The externalIds below are written out the way the Revolut statement import
 // builds them (importers/revolutStatementImport.ts). The row's `id` is its externalId
 // unless given, so expectations can name the trade directly.
 
-function row(
-  type: Transaction['type'],
-  externalId: string,
-  amountPLN: number,
-  overrides: Partial<Transaction> = {},
-): Transaction {
-  return {
-    id: externalId,
-    accountId: 'revolut',
-    type,
-    date: '2025-01-10T00:00:00.000Z',
-    amountPLN,
-    externalId,
-    source: 'revolut_crypto',
-    createdAt: '2025-01-10T00:00:00.000Z',
-    ...overrides,
-  }
-}
+const row = (type: Transaction['type'], externalId: string, amountPLN: number, overrides: Partial<Transaction> = {}): Transaction =>
+  makeTransaction({
+    id: externalId, externalId, accountId: 'revolut', type, date: '2025-01-10T00:00:00.000Z', amountPLN, source: 'revolut_crypto', ...overrides,
+  })
 
 const entries = (transactions: Transaction[]) => Object.fromEntries(pairTradeFees(transactions))
 

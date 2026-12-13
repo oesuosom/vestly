@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Holding } from '@/types'
+import type { Holding } from '@/types'
 import {
   currencyCode,
   currencyFromStatement,
@@ -15,6 +15,7 @@ import {
   withLearnedCurrency,
   withReportedCurrency,
 } from './priceCurrency'
+import { makeAccount, makeHolding } from '@/test/builders'
 
 // Synthetic rates only.
 const TABLE = new Map([['USD', 4], ['EUR', 4.25], ['GBP', 5], ['CHF', 4.5]])
@@ -109,12 +110,9 @@ describe('order: statement, then price data, then the market default', () => {
   })
 
   it('saves reported currencies on the holdings that lack one, and nothing else', () => {
-    const now = '2026-01-01T00:00:00.000Z'
-    const h = (id: string, currency?: string): Holding => ({
-      id, accountId: 'a1', name: id, ticker: id.toUpperCase(), exchange: 'UK', category: 'stock', quantity: 1,
-      purchasePrice: 1, currentPrice: 1, purchaseDate: '2026-01-02', createdAt: now, updatedAt: now, ...(currency && { currency }),
-    })
-    const accounts: Account[] = [{ id: 'a1', name: 'A', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [h('a'), h('b', 'GBP'), h('c')] }]
+    const h = (id: string, currency?: string): Holding =>
+      makeHolding({ id, ticker: id.toUpperCase(), exchange: 'UK', ...(currency && { currency }) })
+    const accounts = [makeAccount({ holdings: [h('a'), h('b', 'GBP'), h('c')] })]
     const next = withReportedCurrencies(accounts, [
       { holdingId: 'a', prices: [], reportedCurrency: 'GBX' },
       { holdingId: 'b', prices: [], reportedCurrency: 'GBX' },

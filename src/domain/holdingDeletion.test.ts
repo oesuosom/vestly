@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Holding, Transaction } from '@/types'
+import type { Holding, Transaction } from '@/types'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import {
   deleteHoldingFromLog,
   describeTransactions,
@@ -9,47 +10,8 @@ import {
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-function makeHolding(overrides: Partial<Holding>): Holding {
-  return {
-    id: 'h1',
-    accountId: 'acc1',
-    name: 'Apple',
-    ticker: 'AAPL',
-    category: 'stock',
-    quantity: 1,
-    purchasePrice: 100,
-    currentPrice: 100,
-    purchaseDate: '2026-01-01',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    ...overrides,
-  }
-}
-
-function makeTx(overrides: Partial<Transaction>): Transaction {
-  return {
-    id: 't1',
-    accountId: 'acc1',
-    type: 'buy',
-    date: '2026-01-01T00:00:00.000Z',
-    amountPLN: -100,
-    externalId: overrides.id ?? 't1',
-    source: 'manual',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    ...overrides,
-  }
-}
-
-function makeAccount(id: string, holdings: Holding[]): Account {
-  return {
-    id,
-    name: id,
-    type: 'brokerage',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    lastUpdated: '2026-01-01T00:00:00.000Z',
-    holdings,
-  }
-}
+/** These tests are about deleting an Apple holding; other holdings override the name and ticker. */
+const holding = (fields: Partial<Holding>): Holding => makeHolding({ name: 'Apple', ticker: 'AAPL', ...fields })
 
 const ids = (txs: Transaction[]) => txs.map((t) => t.id)
 
@@ -57,18 +19,18 @@ const ids = (txs: Transaction[]) => txs.map((t) => t.id)
 
 describe('findHoldingTransactions', () => {
   // The scenario from #17: two Apple holdings bought on different dates.
-  const apple1 = makeHolding({ id: 'apple-1' })
-  const apple2 = makeHolding({ id: 'apple-2', purchaseDate: '2026-03-01' })
-  const cash = makeHolding({ id: 'cash_acc1', name: 'Cash', ticker: undefined, category: 'cash', isSynthetic: true })
-  const sameTicker = [makeAccount('acc1', [apple1, apple2, cash])]
+  const apple1 = holding({ id: 'apple-1' })
+  const apple2 = holding({ id: 'apple-2', purchaseDate: '2026-03-01' })
+  const cash = holding({ id: 'cash_acc1', name: 'Cash', ticker: undefined, category: 'cash', isSynthetic: true })
+  const sameTicker = [makeAccount({ id: 'acc1', holdings: [apple1, apple2, cash] })]
   // What a load leaves behind: resolveDividendLinks points every AAPL dividend
   // and tax at the last AAPL holding, here apple-2.
   const sameTickerTxs = [
-    makeTx({ id: 'deposit', type: 'deposit', amountPLN: 2000 }),
-    makeTx({ id: 'buy-1', instrument: 'Apple', ticker: 'AAPL', amountPLN: -1200 }),
-    makeTx({ id: 'buy-2', instrument: 'Apple', ticker: 'AAPL', amountPLN: -400 }),
-    makeTx({ id: 'div', type: 'dividend', amountPLN: 55, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
-    makeTx({ id: 'tax', type: 'withholding_tax', amountPLN: -8, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
+    makeTransaction({ id: 'deposit', type: 'deposit', amountPLN: 2000 }),
+    makeTransaction({ id: 'buy-1', instrument: 'Apple', ticker: 'AAPL', amountPLN: -1200 }),
+    makeTransaction({ id: 'buy-2', instrument: 'Apple', ticker: 'AAPL', amountPLN: -400 }),
+    makeTransaction({ id: 'div', type: 'dividend', amountPLN: 55, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
+    makeTransaction({ id: 'tax', type: 'withholding_tax', amountPLN: -8, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
   ]
 
   it('keeps everything when the first of two same-ticker holdings is deleted', () => {
@@ -80,44 +42,44 @@ describe('findHoldingTransactions', () => {
   })
 
   it('still removes a row linked by id alone when the ticker is shared', () => {
-    const txs = [makeTx({ id: 'div-by-id', type: 'dividend', amountPLN: 5, relatedInstrument: 'Apple', relatedHoldingId: 'apple-1' })]
+    const txs = [makeTransaction({ id: 'div-by-id', type: 'dividend', amountPLN: 5, relatedInstrument: 'Apple', relatedHoldingId: 'apple-1' })]
     expect(ids(findHoldingTransactions(apple1, sameTicker, txs))).toEqual(['div-by-id'])
   })
 
   it('still removes a bond lot’s own buy when another lot shares the series', () => {
-    const lot1 = makeHolding({ id: 'lot-1', name: 'EDO0136', ticker: 'EDO0136', category: 'bond' })
-    const lot2 = makeHolding({ id: 'lot-2', name: 'EDO0136', ticker: 'EDO0136', category: 'bond' })
-    const accounts = [makeAccount('acc1', [lot1, lot2])]
+    const lot1 = holding({ id: 'lot-1', name: 'EDO0136', ticker: 'EDO0136', category: 'bond' })
+    const lot2 = holding({ id: 'lot-2', name: 'EDO0136', ticker: 'EDO0136', category: 'bond' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [lot1, lot2] })]
     const txs = [
-      makeTx({ id: 'bond-buy-1', ticker: 'EDO0136', source: 'bond_holding', relatedHoldingId: 'lot-1' }),
-      makeTx({ id: 'bond-buy-2', ticker: 'EDO0136', source: 'bond_holding', relatedHoldingId: 'lot-2' }),
+      makeTransaction({ id: 'bond-buy-1', ticker: 'EDO0136', source: 'bond_holding', relatedHoldingId: 'lot-1' }),
+      makeTransaction({ id: 'bond-buy-2', ticker: 'EDO0136', source: 'bond_holding', relatedHoldingId: 'lot-2' }),
     ]
     expect(ids(findHoldingTransactions(lot1, accounts, txs))).toEqual(['bond-buy-1'])
   })
 
   it('removes a ticker-linked dividend when the ticker is unique', () => {
-    const accounts = [makeAccount('acc1', [apple1])]
-    const txs = [makeTx({ id: 'div', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'apple-1' })]
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1] })]
+    const txs = [makeTransaction({ id: 'div', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'apple-1' })]
     expect(ids(findHoldingTransactions(apple1, accounts, txs))).toEqual(['div'])
   })
 
   it('treats a shared name as ambiguous too, even with different tickers', () => {
-    const a = makeHolding({ id: 'a', ticker: 'AAPL' })
-    const b = makeHolding({ id: 'b', ticker: 'AAPL.DE' })
-    const accounts = [makeAccount('acc1', [a, b])]
-    const txs = [makeTx({ id: 'by-name', instrument: 'Apple' }), makeTx({ id: 'by-ticker', ticker: 'AAPL' })]
+    const a = holding({ id: 'a', ticker: 'AAPL' })
+    const b = holding({ id: 'b', ticker: 'AAPL.DE' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [a, b] })]
+    const txs = [makeTransaction({ id: 'by-name', instrument: 'Apple' }), makeTransaction({ id: 'by-ticker', ticker: 'AAPL' })]
     expect(findHoldingTransactions(a, accounts, txs)).toEqual([])
   })
 
   it('matches by ticker, related ticker and instrument name when the holding is the only match', () => {
-    const accounts = [makeAccount('acc1', [apple1, cash])]
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1, cash] })]
     const txs = [
-      makeTx({ id: 'deposit', type: 'deposit', amountPLN: 2000 }),
-      makeTx({ id: 'buy-ticker', ticker: 'aapl' }),
-      makeTx({ id: 'buy-name', instrument: 'APPLE' }),
-      makeTx({ id: 'div-unlinked', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL' }),
-      makeTx({ id: 'tax-by-name', type: 'withholding_tax', amountPLN: -1, relatedInstrument: 'apple' }),
-      makeTx({ id: 'other', ticker: 'MSFT', instrument: 'Microsoft' }),
+      makeTransaction({ id: 'deposit', type: 'deposit', amountPLN: 2000 }),
+      makeTransaction({ id: 'buy-ticker', ticker: 'aapl' }),
+      makeTransaction({ id: 'buy-name', instrument: 'APPLE' }),
+      makeTransaction({ id: 'div-unlinked', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL' }),
+      makeTransaction({ id: 'tax-by-name', type: 'withholding_tax', amountPLN: -1, relatedInstrument: 'apple' }),
+      makeTransaction({ id: 'other', ticker: 'MSFT', instrument: 'Microsoft' }),
     ]
     expect(ids(findHoldingTransactions(apple1, accounts, txs))).toEqual([
       'buy-ticker', 'buy-name', 'div-unlinked', 'tax-by-name',
@@ -125,41 +87,41 @@ describe('findHoldingTransactions', () => {
   })
 
   it('resolves a ticker-less transaction through the static instrument lookup', () => {
-    const etf = makeHolding({ id: 'etf', name: 'S&P 500 ETF', ticker: 'CSPX', category: 'etf' })
-    const accounts = [makeAccount('acc1', [etf])]
-    const txs = [makeTx({ id: 'xtb-short-name', instrument: 'Core S&P 500' })]
+    const etf = holding({ id: 'etf', name: 'S&P 500 ETF', ticker: 'CSPX', category: 'etf' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [etf] })]
+    const txs = [makeTransaction({ id: 'xtb-short-name', instrument: 'Core S&P 500' })]
     expect(ids(findHoldingTransactions(etf, accounts, txs))).toEqual(['xtb-short-name'])
   })
 
   it('never matches by ticker or name across accounts', () => {
-    const accounts = [makeAccount('acc1', [apple1]), makeAccount('acc2', [])]
-    const txs = [makeTx({ id: 'elsewhere', accountId: 'acc2', ticker: 'AAPL', instrument: 'Apple' })]
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1] }), makeAccount({ id: 'acc2', holdings: [] })]
+    const txs = [makeTransaction({ id: 'elsewhere', accountId: 'acc2', ticker: 'AAPL', instrument: 'Apple' })]
     expect(findHoldingTransactions(apple1, accounts, txs)).toEqual([])
   })
 
   it('always removes linked transactions, whichever account they sit in', () => {
-    const accounts = [makeAccount('acc1', [apple1]), makeAccount('acc2', [])]
-    const txs = [makeTx({ id: 'linked', accountId: 'acc2', type: 'dividend', amountPLN: 5, relatedHoldingId: 'apple-1' })]
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1] }), makeAccount({ id: 'acc2', holdings: [] })]
+    const txs = [makeTransaction({ id: 'linked', accountId: 'acc2', type: 'dividend', amountPLN: 5, relatedHoldingId: 'apple-1' })]
     expect(ids(findHoldingTransactions(apple1, accounts, txs))).toEqual(['linked'])
   })
 
   it('keeps a transaction linked to another existing holding, even when its ticker matches', () => {
-    const elsewhere = makeHolding({ id: 'apple-acc2', accountId: 'acc2' })
-    const accounts = [makeAccount('acc1', [apple1]), makeAccount('acc2', [elsewhere])]
-    const txs = [makeTx({ id: 'theirs', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'apple-acc2' })]
+    const elsewhere = holding({ id: 'apple-acc2', accountId: 'acc2' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1] }), makeAccount({ id: 'acc2', holdings: [elsewhere] })]
+    const txs = [makeTransaction({ id: 'theirs', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'apple-acc2' })]
     expect(findHoldingTransactions(apple1, accounts, txs)).toEqual([])
   })
 
   it('falls back to ticker matching when a link points at a holding that no longer exists', () => {
-    const accounts = [makeAccount('acc1', [apple1])]
-    const txs = [makeTx({ id: 'stale', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'gone' })]
+    const accounts = [makeAccount({ id: 'acc1', holdings: [apple1] })]
+    const txs = [makeTransaction({ id: 'stale', type: 'dividend', amountPLN: 5, relatedTicker: 'AAPL', relatedHoldingId: 'gone' })]
     expect(ids(findHoldingTransactions(apple1, accounts, txs))).toEqual(['stale'])
   })
 
   it('matches by name alone for a holding without a ticker', () => {
-    const bond = makeHolding({ id: 'bond', name: 'EDO0136', ticker: undefined, category: 'bond' })
-    const accounts = [makeAccount('acc1', [bond])]
-    const txs = [makeTx({ id: 'bond-buy', instrument: 'EDO0136' }), makeTx({ id: 'other', instrument: 'COI0128' })]
+    const bond = holding({ id: 'bond', name: 'EDO0136', ticker: undefined, category: 'bond' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [bond] })]
+    const txs = [makeTransaction({ id: 'bond-buy', instrument: 'EDO0136' }), makeTransaction({ id: 'other', instrument: 'COI0128' })]
     expect(ids(findHoldingTransactions(bond, accounts, txs))).toEqual(['bond-buy'])
   })
 
@@ -170,12 +132,12 @@ describe('findHoldingTransactions', () => {
 
 describe('findHoldingTransactions — closed holdings', () => {
   // AAPL bought by hand, closed (a filled-in buy and the sale), then bought again as a new holding.
-  const closed = makeHolding({ id: 'closed', closedAt: '2026-03-10' })
-  const rebuy = makeHolding({ id: 'rebuy' })
-  const accounts = [{ ...makeAccount('acc1', [rebuy]), closedHoldings: [closed] }]
-  const closeBuy = makeTx({ id: 'close-buy', ticker: 'AAPL', relatedHoldingId: 'closed' })
-  const closeSale = makeTx({ id: 'close-sale', type: 'sell', amountPLN: 150, ticker: 'AAPL', relatedHoldingId: 'closed' })
-  const rebuyBuy = makeTx({ id: 'rebuy-buy', ticker: 'AAPL' })
+  const closed = holding({ id: 'closed', closedAt: '2026-03-10' })
+  const rebuy = holding({ id: 'rebuy' })
+  const accounts = [{ ...makeAccount({ id: 'acc1', holdings: [rebuy] }), closedHoldings: [closed] }]
+  const closeBuy = makeTransaction({ id: 'close-buy', ticker: 'AAPL', relatedHoldingId: 'closed' })
+  const closeSale = makeTransaction({ id: 'close-sale', type: 'sell', amountPLN: 150, ticker: 'AAPL', relatedHoldingId: 'closed' })
+  const rebuyBuy = makeTransaction({ id: 'rebuy-buy', ticker: 'AAPL' })
   const txs = [closeBuy, closeSale, rebuyBuy]
 
   it('gives a closed holding its own sale and filled-in buy', () => {
@@ -197,14 +159,14 @@ describe('findHoldingTransactions — closed holdings', () => {
 // ─── deleteHoldingFromLog ─────────────────────────────────────────────────────
 
 describe('deleteHoldingFromLog', () => {
-  const apple1 = makeHolding({ id: 'apple-1' })
-  const apple2 = makeHolding({ id: 'apple-2' })
-  const accounts = [makeAccount('acc1', [apple1, apple2])]
+  const apple1 = holding({ id: 'apple-1' })
+  const apple2 = holding({ id: 'apple-2' })
+  const accounts = [makeAccount({ id: 'acc1', holdings: [apple1, apple2] })]
   const txs = [
-    makeTx({ id: 'buy-1', ticker: 'AAPL' }),
-    makeTx({ id: 'buy-2', ticker: 'AAPL' }),
-    makeTx({ id: 'div', type: 'dividend', amountPLN: 55, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
-    makeTx({ id: 'tax', type: 'withholding_tax', amountPLN: -8, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
+    makeTransaction({ id: 'buy-1', ticker: 'AAPL' }),
+    makeTransaction({ id: 'buy-2', ticker: 'AAPL' }),
+    makeTransaction({ id: 'div', type: 'dividend', amountPLN: 55, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
+    makeTransaction({ id: 'tax', type: 'withholding_tax', amountPLN: -8, relatedTicker: 'AAPL', relatedHoldingId: 'apple-2' }),
   ]
   const links = (log: Transaction[]) => log.map((t) => `${t.id}→${t.relatedHoldingId ?? '-'}`)
 
@@ -221,8 +183,8 @@ describe('deleteHoldingFromLog', () => {
   })
 
   it('removes what belongs to a unique holding', () => {
-    const solo = [makeAccount('acc1', [apple1])]
-    const log = [makeTx({ id: 'buy', ticker: 'AAPL' }), makeTx({ id: 'deposit', type: 'deposit', amountPLN: 10 })]
+    const solo = [makeAccount({ id: 'acc1', holdings: [apple1] })]
+    const log = [makeTransaction({ id: 'buy', ticker: 'AAPL' }), makeTransaction({ id: 'deposit', type: 'deposit', amountPLN: 10 })]
     expect(ids(deleteHoldingFromLog(apple1, solo, log))).toEqual(['deposit'])
   })
 })
@@ -231,7 +193,7 @@ describe('deleteHoldingFromLog', () => {
 
 describe('findAccountTransactions', () => {
   it('returns every transaction in the account and nothing else', () => {
-    const txs = [makeTx({ id: 'a' }), makeTx({ id: 'b', accountId: 'acc2' }), makeTx({ id: 'c', type: 'deposit' })]
+    const txs = [makeTransaction({ id: 'a' }), makeTransaction({ id: 'b', accountId: 'acc2' }), makeTransaction({ id: 'c', type: 'deposit' })]
     expect(ids(findAccountTransactions('acc1', txs))).toEqual(['a', 'c'])
   })
 })
@@ -244,16 +206,16 @@ describe('describeTransactions', () => {
   })
 
   it('names a single type without a breakdown', () => {
-    expect(describeTransactions([makeTx({ id: 'a' })])).toBe('1 buy')
-    expect(describeTransactions([makeTx({ id: 'a' }), makeTx({ id: 'b' })])).toBe('2 buys')
+    expect(describeTransactions([makeTransaction({ id: 'a' })])).toBe('1 buy')
+    expect(describeTransactions([makeTransaction({ id: 'a' }), makeTransaction({ id: 'b' })])).toBe('2 buys')
   })
 
   it('totals mixed types with a breakdown in a fixed order', () => {
     const txs = [
-      makeTx({ id: 'd', type: 'dividend' }),
-      makeTx({ id: 'b1' }),
-      makeTx({ id: 'w', type: 'withholding_tax' }),
-      makeTx({ id: 'b2' }),
+      makeTransaction({ id: 'd', type: 'dividend' }),
+      makeTransaction({ id: 'b1' }),
+      makeTransaction({ id: 'w', type: 'withholding_tax' }),
+      makeTransaction({ id: 'b2' }),
     ]
     expect(describeTransactions(txs)).toBe('4 transactions (2 buys, 1 dividend, 1 dividend tax)')
   })

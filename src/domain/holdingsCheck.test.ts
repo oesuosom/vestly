@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Holding, Transaction } from '@/types'
 import { applyStatementPrices, checkHoldings, currencyForRate, isHoldingsCheckRow, lotExternalId, missingLots, type HoldingsStatement, type StatementHolding } from './holdingsCheck'
+import { makeAccount, makeHolding, makeTransaction, TEST_ACCOUNT_ID } from '@/test/builders'
 
 const NOW = '2026-11-01T00:00:00.000Z'
-const holding = (id: string, ticker: string, quantity: number, extra: Partial<Holding> = {}): Holding => ({
-  id, accountId: 'a', name: `${ticker} Corp`, ticker, category: 'stock', quantity, purchasePrice: 10, currentPrice: 10,
-  purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW, ...extra,
-})
-const account = (holdings: Holding[] = []): Account => ({ id: 'a', name: 'A', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings })
-let n = 0
-const trade = (type: Transaction['type'], ticker: string, quantity: number, date: string, accountId = 'a'): Transaction => ({
-  id: `t${++n}`, accountId, type, date, ticker, quantity, amountPLN: type === 'buy' ? -10 * quantity : 10 * quantity,
-  externalId: `t${n}`, source: 'xtb_import', createdAt: NOW,
-})
+const holding = (id: string, ticker: string, quantity: number, extra: Partial<Holding> = {}): Holding =>
+  makeHolding({ id, name: `${ticker} Corp`, ticker, quantity, purchasePrice: 10, currentPrice: 10, purchaseDate: '2026-01-01', ...extra })
+const account = (holdings: Holding[] = []): Account => makeAccount({ holdings })
+/** An XTB trade at 10 PLN a share. */
+const trade = (type: Transaction['type'], ticker: string, quantity: number, date: string, accountId = TEST_ACCOUNT_ID): Transaction =>
+  makeTransaction({ accountId, type, date, ticker, quantity, amountPLN: type === 'buy' ? -10 * quantity : 10 * quantity, source: 'xtb_import' })
 const pos = (key: string, lots: [string, number, number, string][], extra: Partial<StatementHolding> = {}): StatementHolding => ({
   key, ticker: key, name: `${key} Corp`, quantity: lots.reduce((s, l) => s + l[1], 0), category: 'stock',
   lots: lots.map(([positionId, quantity, openPrice, openDate]) => ({ positionId, quantity, openPrice, openDate })), ...extra,
@@ -95,7 +92,7 @@ describe('applyStatementPrices', () => {
   it('saves the statement’s PLN price and category on matching holdings only', () => {
     const accounts = [account([holding('h1', 'EXGL', 1), holding('h2', 'ACME', 1)]), { ...account([holding('o', 'EXGL', 1)]), id: 'b' }]
     const s = pos('EXGL', [['1', 1, 400, NOW]], { category: 'etf', currentPricePLN: 1742.5 })
-    const next = applyStatementPrices(accounts, 'a', [{ statement: s, holdings: [accounts[0].holdings[0]] }], '2026-11-24T00:00:00.000Z')
+    const next = applyStatementPrices(accounts, TEST_ACCOUNT_ID, [{ statement: s, holdings: [accounts[0].holdings[0]] }], '2026-11-24T00:00:00.000Z')
     expect(next[0].holdings[0]).toMatchObject({ currentPrice: 1742.5, category: 'etf', updatedAt: '2026-11-24T00:00:00.000Z' })
     expect(next[0].holdings[1]).toBe(accounts[0].holdings[1])
     expect(next[1]).toBe(accounts[1])

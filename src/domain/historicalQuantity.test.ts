@@ -1,23 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Holding, Transaction } from '@/types'
 import { accountQuantitiesAtDate, quantityAtDate } from '@/domain/historicalQuantity'
+import { makeAccount, makeBuy, makeHolding, TEST_ACCOUNT_ID } from '@/test/builders'
 
-const NOW = '2026-01-01T00:00:00.000Z'
 const DATE = '2026-06-01'
 
-function holding(fields: Partial<Holding> & Pick<Holding, 'id' | 'name'>): Holding {
-  return {
-    accountId: 'acc', category: 'stock', quantity: 999, purchasePrice: 100, currentPrice: 100,
-    purchaseDate: '2026-01-01', createdAt: NOW, updatedAt: NOW, ...fields,
-  }
-}
+/** The holding records 999, so a result of 999 means no transaction was counted. */
+const holding = (fields: Partial<Holding>): Holding => makeHolding({ quantity: 999, purchaseDate: '2026-01-01', ...fields })
 
-function buy(id: string, quantity: number, fields: Partial<Transaction> = {}): Transaction {
-  return {
-    id, externalId: id, accountId: 'acc', type: 'buy', date: '2026-02-01', amountPLN: -quantity * 100, quantity,
-    source: 'manual', createdAt: NOW, ...fields,
-  }
-}
+const buy = (id: string, quantity: number, fields: Partial<Transaction> = {}): Transaction =>
+  makeBuy({ id, quantity, amountPLN: -quantity * 100, date: '2026-02-01', ...fields })
 
 describe('quantityAtDate — name matching', () => {
   const log = [
@@ -26,11 +18,11 @@ describe('quantityAtDate — name matching', () => {
   ]
 
   it('does not count another instrument whose name contains the holding name', () => {
-    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), 'acc', log, DATE)).toBe(10)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), TEST_ACCOUNT_ID, log, DATE)).toBe(10)
   })
 
   it('does not count another instrument whose name is contained in the holding name', () => {
-    expect(quantityAtDate(holding({ id: 'h', name: 'Apple Hospitality REIT' }), 'acc', log, DATE)).toBe(50)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Apple Hospitality REIT' }), TEST_ACCOUNT_ID, log, DATE)).toBe(50)
   })
 
   it('matches the same name with different case and extra spaces', () => {
@@ -38,12 +30,12 @@ describe('quantityAtDate — name matching', () => {
       buy('a', 10, { instrument: '  apple   hospitality reit ' }),
       buy('b', 5, { instrument: 'APPLE HOSPITALITY\tREIT' }),
     ]
-    expect(quantityAtDate(holding({ id: 'h', name: 'Apple Hospitality REIT' }), 'acc', messy, DATE)).toBe(15)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Apple Hospitality REIT' }), TEST_ACCOUNT_ID, messy, DATE)).toBe(15)
   })
 
   it('falls back to the recorded quantity when no transaction has the same name', () => {
     const other = [buy('b', 50, { instrument: 'Apple Hospitality REIT' })]
-    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), 'acc', other, DATE)).toBe(999)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), TEST_ACCOUNT_ID, other, DATE)).toBe(999)
   })
 })
 
@@ -53,7 +45,7 @@ describe('quantityAtDate — ticker and bond matching', () => {
       buy('a', 4, { ticker: 'acme', instrument: 'Something Else' }),
       buy('b', 7, { ticker: 'OTHER', instrument: 'Acme' }),
     ]
-    expect(quantityAtDate(holding({ id: 'h', name: 'Acme', ticker: 'ACME' }), 'acc', log, DATE)).toBe(4)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Acme', ticker: 'ACME' }), TEST_ACCOUNT_ID, log, DATE)).toBe(4)
   })
 
   it('counts only a bond lot’s own rows by relatedHoldingId', () => {
@@ -63,8 +55,8 @@ describe('quantityAtDate — ticker and bond matching', () => {
       buy('a', 3, { instrument: 'Bond Series X', source: 'bond_holding', relatedHoldingId: 'lot1' }),
       buy('b', 8, { instrument: 'Bond Series X', source: 'bond_holding', relatedHoldingId: 'lot2' }),
     ]
-    expect(quantityAtDate(lot1, 'acc', log, DATE)).toBe(3)
-    expect(quantityAtDate(lot2, 'acc', log, DATE)).toBe(8)
+    expect(quantityAtDate(lot1, TEST_ACCOUNT_ID, log, DATE)).toBe(3)
+    expect(quantityAtDate(lot2, TEST_ACCOUNT_ID, log, DATE)).toBe(8)
   })
 
   it('ignores other accounts and later dates', () => {
@@ -73,17 +65,15 @@ describe('quantityAtDate — ticker and bond matching', () => {
       buy('b', 6, { instrument: 'Apple', accountId: 'other' }),
       buy('c', 9, { instrument: 'Apple', date: '2026-07-01' }),
     ]
-    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), 'acc', log, DATE)).toBe(2)
+    expect(quantityAtDate(holding({ id: 'h', name: 'Apple' }), TEST_ACCOUNT_ID, log, DATE)).toBe(2)
   })
 })
 
 describe('accountQuantitiesAtDate — lots of the same ticker share its rows', () => {
   const lot = (id: string, quantity: number, purchaseDate: string, extra: Partial<Holding> = {}) =>
     holding({ id, name: 'Demo Stock', ticker: 'DEMO', quantity, purchaseDate, ...extra })
-  const account = (holdings: Holding[], closedHoldings?: Holding[]): Account => ({
-    id: 'acc', name: 'Demo', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings,
-    ...(closedHoldings && { closedHoldings }),
-  })
+  const account = (holdings: Holding[], closedHoldings?: Holding[]): Account =>
+    makeAccount({ holdings, ...(closedHoldings && { closedHoldings }) })
   // Made-up trades: 10 units in January, 5 more in March.
   const log = [
     buy('b1', 10, { ticker: 'DEMO', date: '2026-01-10' }),
@@ -114,7 +104,7 @@ describe('accountQuantitiesAtDate — lots of the same ticker share its rows', (
   it('leaves one lot per ticker as quantityAtDate has it', () => {
     const single = lot('a', 10, '2026-01-10')
     for (const date of ['2026-01-01', '2026-02-01', '2026-06-01']) {
-      expect(accountQuantitiesAtDate(account([single]), log, date).get('a')).toBe(quantityAtDate(single, 'acc', log, date))
+      expect(accountQuantitiesAtDate(account([single]), log, date).get('a')).toBe(quantityAtDate(single, TEST_ACCOUNT_ID, log, date))
     }
   })
 
