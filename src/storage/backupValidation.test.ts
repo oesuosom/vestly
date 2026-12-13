@@ -3,6 +3,7 @@ import { validateBackup, applyBackup, BACKUP_KEY_MAP } from './backupValidation'
 import { migrateSettings } from '@/context/SettingsContext'
 import { contributionStatus } from '@/domain/contributions'
 import type { Account } from '@/types'
+import { HISTORICAL_PRICES_STORAGE_KEY } from './historicalPriceStorage'
 
 // Tests run in the `node` environment (see vite.config.ts), which has no
 // localStorage. A minimal in-memory stub is enough here and avoids adding jsdom
@@ -490,7 +491,7 @@ describe('applyBackup — replaces everything (#95)', () => {
   const OLD = 'from before the restore'
   const CACHES = [
     'ft_price_cache_v3',
-    'ft_historical_prices_v6',
+    HISTORICAL_PRICES_STORAGE_KEY,
     'ft_insight_cache',
     'ft_account_insight_a1',
     'ft_dividend_calendar_cache',

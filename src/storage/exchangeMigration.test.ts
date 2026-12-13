@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holdin
 import { migrateLegacyExchangeCodes } from './migrations'
 import { initializeStore, KEYS } from './portfolioStore'
 import { applyBackup, validateBackup } from './backupValidation'
-import { HISTORICAL_PRICES_STORAGE_KEY } from './historicalPriceStorage'
+import { loadHistoricalPricesCache, saveHistoricalPricesCache } from './historicalPriceStorage'
 
 // Issue #67: XTB imports stored XTB's raw "DE" as the exchange. Synthetic data only.
 
@@ -82,7 +82,7 @@ describe('on start (initializeStore)', () => {
 
   it('migrates stored data and drops the moved holdings’ price history', () => {
     seed(legacyStore())
-    write(HISTORICAL_PRICES_STORAGE_KEY, historyFor(['exgl', 'acme', 'must']))
+    saveHistoricalPricesCache(historyFor(['exgl', 'acme', 'must']))
     localStorage.setItem('ft_price_cache_v2', '{"entries":[],"cachedAt":"2026-01-01T00:00:00.000Z"}')
 
     initializeStore()
@@ -91,7 +91,7 @@ describe('on start (initializeStore)', () => {
     expect(read<Transaction[]>(KEYS.TRANSACTIONS).map((t) => t.exchange)).toEqual(['XETRA', 'US', 'XETRA'])
     expect(read<PortfolioStore['settings']>(KEYS.SETTINGS).instrumentAliases['Example Global ETF'].exchange).toBe('XETRA')
     // Only the holdings that moved are fetched again.
-    expect(read<HistoricalPricesCache>(HISTORICAL_PRICES_STORAGE_KEY).histories.map((h) => h.holdingId)).toEqual(['acme'])
+    expect(loadHistoricalPricesCache()!.histories.map((h) => h.holdingId)).toEqual(['acme'])
     // Prices cached under the old conversion are dropped.
     expect(localStorage.getItem('ft_price_cache_v2')).toBeNull()
   })
@@ -168,13 +168,13 @@ describe('eMakler’s "DEU-XETRA"', () => {
   it('on start, also in the price history, and drops eMakler’s old order list (#105)', () => {
     seed(eMaklerStore())
     write('ft_emakler_order_keys', [key('EXAMPLE EUROPE ETF', 'DEU-XETRA'), key('SAMPLE WORLD ETF', 'UK')])
-    write(HISTORICAL_PRICES_STORAGE_KEY, historyFor(['exeu', 'swld']))
+    saveHistoricalPricesCache(historyFor(['exeu', 'swld']))
 
     initializeStore()
 
     expect(localStorage.getItem('ft_emakler_order_keys')).toBeNull()
     expect(read<Account[]>(KEYS.ACCOUNTS)[0].holdings[0].exchange).toBe('XETRA')
-    expect(read<HistoricalPricesCache>(HISTORICAL_PRICES_STORAGE_KEY).histories.map((h) => h.holdingId)).toEqual(['swld'])
+    expect(loadHistoricalPricesCache()!.histories.map((h) => h.holdingId)).toEqual(['swld'])
   })
 
   it('in a restored older backup', () => {
