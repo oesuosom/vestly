@@ -25,6 +25,9 @@ dist-ssr
 *.xlsx
 *.xls
 *.pdf
+# …except the made-up test PDFs, written by src/test/pdfs/xtbConfirmationPdf.ts
+!src/test/pdfs/xtb-confirmation-upright.pdf
+!src/test/pdfs/xtb-confirmation-sideways.pdf
 
 # Editor directories and files
 .vscode/*
