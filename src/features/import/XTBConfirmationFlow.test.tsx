@@ -6,13 +6,7 @@ import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
 import { SettingsProvider } from '@/context/SettingsContext'
 import { KEYS } from '@/storage/portfolioStore'
 import type { LayoutPage } from '@/importers/pdfText'
-import {
-  KRU_ROW,
-  RED,
-  confirmationFile,
-  confirmationPage,
-  type ConfirmationRow,
-} from '@/importers/xtbConfirmation.fixture'
+import { KRU_ROW, PKN_SALE, confirmationFile, confirmationPage } from '@/importers/xtbConfirmation.fixture'
 import { makeAccount, makeBuy, TEST_NOW } from '@/test/builders'
 import { XTBConfirmationFlow } from './XTBConfirmationFlow'
 
@@ -24,23 +18,6 @@ vi.mock('@/importers/pdfText', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/importers/pdfText')>()),
   extractPDFLayout: async () => pages,
 }))
-
-/** A sale of 2 PKN at 60,00 PLN with 1,00 PLN of costs. */
-const PKN_SALE: ConfirmationRow = {
-  orderNo: '1000000002',
-  symbol: 'PKN.PL',
-  name: 'ORLEN SA',
-  volume: '2',
-  date: '09.09.2026',
-  time: '10:15:00',
-  price: '60,00000',
-  total: '120,00000',
-  assetClass: 'Akcje',
-  currency: 'PLN',
-  fxRate: '1.0000',
-  costs: '1,00',
-  badge: RED,
-}
 
 let portfolio: ReturnType<typeof usePortfolio>
 

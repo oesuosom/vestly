@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { meanInkColour } from './pdfText'
+import '@/test/pdfs/pdfjsWorker'
+import { GREEN, RED, STATEMENT_LABELS, STATEMENT_VALUES, TABLE_HEADERS } from '@/importers/xtbConfirmation.fixture'
+import { TEST_PDF_NAMES, xtbConfirmationPdf, xtbConfirmationPdfFile } from '@/test/pdfs/xtbConfirmationPdf'
+import uprightPdf from '@/test/pdfs/xtb-confirmation-upright.pdf?inline'
+import sidewaysPdf from '@/test/pdfs/xtb-confirmation-sideways.pdf?inline'
+import { extractPDFLayout, meanInkColour, type LayoutPage } from './pdfText'
 
 /** RGBA pixels: `ink` pixels of one colour, the rest white. */
 function rgba(total: number, ink: number, [r, g, b]: [number, number, number]) {
@@ -63,5 +68,90 @@ describe('meanInkColour', () => {
     vi.stubGlobal('OffscreenCanvas', ThrowingCanvas)
     const bitmap = { width: 4, height: 1 }
     expect(meanInkColour({ width: 4, height: 1, data: null, bitmap })).toBeNull()
+  })
+})
+
+// ─── On a real PDF ─────────────────────────────────────────────────────────────
+// The made-up XTB confirmations in src/test/pdfs, read by pdf.js itself. In
+// Node: pdf.js hands pictures over differently in a browser (#156), so a change
+// here still needs a check in the app (docs/technical-architecture.md, Testing).
+
+/** Each line's cells, as text. */
+const texts = (page: LayoutPage) => page.lines.map((line) => line.cells.map((cell) => cell.text))
+
+const EXPECTED_LINES = [
+  STATEMENT_LABELS,
+  STATEMENT_VALUES,
+  TABLE_HEADERS,
+  ['1', '1000000001', 'KRU.PL', 'KRUK SA', 'XTB', '0,2500', '08.09.2026', 'rynkowe', '396,50000', '99,12500', 'Prawa ułamkowe', 'PLN', '1.0000', '0,00', '0,00', '0,00'],
+  ['09:02:54', 'dot. akcji'],
+  ['2', '1000000002', 'PKN.PL', 'ORLEN SA', 'XTB', '2', '09.09.2026', 'rynkowe', '60,00000', '120,00000', 'Akcje', 'PLN', '1.0000', '1,00', '0,00', '1,00'],
+  ['10:15:00'],
+]
+
+describe('extractPDFLayout, on a real PDF', () => {
+  it('reads an upright page’s cells in reading order, Polish letters included', async () => {
+    const [page, ...more] = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
+    expect(more).toEqual([])
+    expect(texts(page)).toEqual(EXPECTED_LINES)
+  })
+
+  it('turns a sideways page upright: the same lines and cells, at the same spacing', async () => {
+    const [upright] = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
+    const [sideways] = await extractPDFLayout(xtbConfirmationPdfFile('sideways'))
+    expect(texts(sideways)).toEqual(EXPECTED_LINES)
+
+    // Positions differ only by where the table starts on the page.
+    const relative = (page: LayoutPage) => {
+      const first = page.lines[0]
+      return page.lines.map((line) => [
+        Math.round(line.cross - first.cross),
+        line.cells.map((cell) => Math.round(cell.pos - first.cells[0].pos)),
+      ])
+    }
+    expect(relative(sideways)).toEqual(relative(upright))
+  })
+
+  it.each(['upright', 'sideways'] as const)('finds the Kupno/Sprzedaż pictures on a %s page, on their rows, green and red', async (orientation) => {
+    const [page] = await extractPDFLayout(xtbConfirmationPdfFile(orientation))
+    const typ = page.lines[2].cells.find((cell) => cell.text === 'Typ')!
+
+    expect(page.images.map((image) => ({
+      pos: Math.round(image.pos - typ.pos),
+      row: page.lines.findIndex((line) => line.cross === image.cross),
+      ink: image.inkRGB,
+    }))).toEqual([
+      { pos: 0, row: 3, ink: GREEN },
+      { pos: 0, row: 5, ink: RED },
+    ])
+  })
+
+  it('reads a file once, however often it is asked for', async () => {
+    const file = xtbConfirmationPdfFile('upright')
+    const read = vi.spyOn(file, 'arrayBuffer')
+
+    const first = extractPDFLayout(file)
+    expect(extractPDFLayout(file)).toBe(first)
+    await first
+    await extractPDFLayout(file)
+    expect(read).toHaveBeenCalledTimes(1)
+
+    // Another upload of the same bytes is read again.
+    expect(extractPDFLayout(xtbConfirmationPdfFile('upright'))).not.toBe(first)
+  })
+
+  it('fails for a file that isn’t a PDF', async () => {
+    await expect(extractPDFLayout(new File(['not a pdf'], 'notes.pdf'))).rejects.toThrow()
+  })
+})
+
+describe('the test PDFs', () => {
+  /** The bytes of a `?inline` import (a base64 data URL). */
+  const bytesOf = (dataUrl: string) => Uint8Array.from(atob(dataUrl.split(',')[1]), (c) => c.charCodeAt(0))
+
+  it('are what xtbConfirmationPdf.ts makes; run `npm run test-pdfs` after changing it', () => {
+    expect(TEST_PDF_NAMES).toEqual({ upright: 'xtb-confirmation-upright.pdf', sideways: 'xtb-confirmation-sideways.pdf' })
+    expect(bytesOf(uprightPdf)).toEqual(xtbConfirmationPdf('upright'))
+    expect(bytesOf(sidewaysPdf)).toEqual(xtbConfirmationPdf('sideways'))
   })
 })

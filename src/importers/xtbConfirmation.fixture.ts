@@ -20,15 +20,15 @@ export const TABLE_HEADERS = [
   'Kurs', 'Koszty', 'Prowizja', 'Łączne koszty',
 ]
 
-const STATEMENT_LABELS = [
+export const STATEMENT_LABELS = [
   'Imię i nazwisko', 'Konto', 'Waluta rachunku', 'Saldo', 'Wartość konta',
   'Wartość OMI i Praw ułamkowych', 'Depozyt zabezpieczający', 'Wolne środki',
 ]
-const STATEMENT_VALUES = [
+export const STATEMENT_VALUES = [
   'Anonymous', '00000000', 'PLN', '12,34', '1 234,56', '1 222,22', '0,00', '12,34',
 ]
 
-type RGB = [number, number, number]
+export type RGB = [number, number, number]
 
 /** Ink colours sampled from real badges: XTB draws Kupno green and Sprzedaż red. */
 export const GREEN: RGB = [0, 168, 80]
@@ -73,6 +73,30 @@ export const KRU_ROW: ConfirmationRow = {
   badge: GREEN,
 }
 
+/** A sale of 2 PKN at 60,00 PLN with 1,00 PLN of costs. */
+export const PKN_SALE: ConfirmationRow = {
+  orderNo: '1000000002',
+  symbol: 'PKN.PL',
+  name: 'ORLEN SA',
+  volume: '2',
+  date: '09.09.2026',
+  time: '10:15:00',
+  price: '60,00000',
+  total: '120,00000',
+  assetClass: 'Akcje',
+  currency: 'PLN',
+  fxRate: '1.0000',
+  costs: '1,00',
+  badge: RED,
+}
+
+/** One data row's cells in column order; null where the Typ badge (a picture) sits. */
+export const rowCells = (row: ConfirmationRow, index: number): (string | null)[] => [
+  String(index + 1), row.orderNo, row.symbol, row.name, 'XTB', null, row.volume,
+  row.date, 'rynkowe', row.price, row.total, row.assetClass,
+  row.currency, row.fxRate, row.costs, '0,00', row.costs,
+]
+
 const cells = (texts: (string | null)[]) =>
   texts.flatMap((text, i) => (text == null ? [] : [{ text, pos: COL(i) }]))
 
@@ -92,11 +116,7 @@ export function confirmationPage(rows: ConfirmationRow[] = [KRU_ROW]): LayoutPag
     const cross = 200 + i * 20
     lines.push({
       cross,
-      cells: cells([
-        String(i + 1), row.orderNo, row.symbol, row.name, 'XTB', null, row.volume,
-        row.date, 'rynkowe', row.price, row.total, row.assetClass,
-        row.currency, row.fxRate, row.costs, '0,00', row.costs,
-      ]),
+      cells: cells(rowCells(row, i)),
     })
     // Continuation: the time wraps under the date, and a long class under itself.
     lines.push({
