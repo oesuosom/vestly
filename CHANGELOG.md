@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] — 2026-12-13
+
+Safer and lighter. A Content-Security-Policy stops the page from running or reaching anything
+but Vestly itself, NBP and Google Fonts, packages with known security advisories are updated and
+CI now checks for new ones, and price history takes about 4.7× less of the browser's storage. XTB
+order confirmations fill in buy/sell again.
+
 ### Fixed
 
 - **Price history takes up much less of the browser's storage** — Vestly keeps everything in the
@@ -698,7 +705,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/oesuosom/vestly/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/oesuosom/vestly/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/oesuosom/vestly/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/oesuosom/vestly/compare/v0.0.3...v0.0.4
