@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Settings → Portfolio shows targets changed in another tab** — with the page open in two tabs,
+  a target saved in one kept showing its old number in the other, and dragging it started from
+  that old number. The page now always shows the saved targets. Screen readers also name the
+  field for typing a target ("Bonds target (%)") and hear which alert threshold is chosen (#167).
 - **Screen readers name the tick boxes in XTB imports** — in the order-confirmation preview and
   the step that creates missing holdings, each tick box now says which trade or stock it's for
   ("Import KRU, order …", "Create holding: …"), the two "select all" boxes say which table they
