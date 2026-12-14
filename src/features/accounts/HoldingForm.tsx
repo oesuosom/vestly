@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/Input'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
+import { assetCategoryOptions } from '@/domain/assetCategories'
 import { exchangeOptions } from '@/domain/exchanges'
 import type { AssetCategory } from '@/types'
 import { PriceCurrencyField } from './PriceCurrencyField'
@@ -35,13 +36,7 @@ type HoldingFormProps = {
   learnedCurrency?: LearnedCurrency
 }
 
-const CATEGORY_OPTIONS = [
-  { value: 'stock', label: 'Stock' },
-  { value: 'etf', label: 'ETF' },
-  { value: 'bond', label: 'Bond' },
-  { value: 'crypto', label: 'Crypto' },
-  { value: 'cash', label: 'Cash' },
-]
+const CATEGORY_OPTIONS = assetCategoryOptions()
 
 const EXCHANGE_OPTIONS = exchangeOptions({
   US: 'NYSE / NASDAQ (New York)',

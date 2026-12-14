@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
+import { assetCategoryOptions } from '@/domain/assetCategories'
 import { exchangeOptions } from '@/domain/exchanges'
 import { usePortfolio, type ImportAction } from '@/context/PortfolioContext'
 import {
@@ -65,13 +66,7 @@ export type CSVImportFlowDevState = {
 // Constants
 // ─────────────────────────────────────────
 
-const CATEGORY_OPTIONS: { value: AssetCategory; label: string }[] = [
-  { value: 'bond', label: 'Bond' },
-  { value: 'stock', label: 'Stock' },
-  { value: 'etf', label: 'ETF' },
-  { value: 'crypto', label: 'Crypto' },
-  { value: 'cash', label: 'Cash' },
-]
+const CATEGORY_OPTIONS = assetCategoryOptions(['bond', 'stock', 'etf', 'crypto', 'cash'])
 
 /**
  * Tint for the "Format detected" alert — mirrors the holding colour of the

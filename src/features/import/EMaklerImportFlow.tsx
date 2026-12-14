@@ -20,6 +20,7 @@ import {
   type EMaklerHoldingResult,
   type EMaklerImportResult,
 } from '@/importers/eMaklerImport'
+import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { splitsOf, type SplitBook } from '@/domain/splits'
 import { lookUpMissingSplits, type SplitStock } from '@/services/market-data/splitLookup'
@@ -85,10 +86,7 @@ export type EMaklerImportFlowDevState = {
   doneStats: SyncStats
 }
 
-const CATEGORY_OPTIONS: { value: 'stock' | 'etf'; label: string }[] = [
-  { value: 'stock', label: 'Stock' },
-  { value: 'etf', label: 'ETF' },
-]
+const CATEGORY_OPTIONS = assetCategoryOptions(['stock', 'etf'])
 
 /** Preview table column widths (px) — taken verbatim from Figma. Their sum
  *  exceeds the modal width, so the table scrolls horizontally. */
@@ -608,7 +606,7 @@ export function EMaklerImportFlow({
                           {/* Category */}
                           {fromExisting ? (
                             <td className={`h-11 px-3 align-middle ${dim}`}>
-                              <span className="block truncate text-xs text-foreground capitalize">{row.existingHolding?.category ?? '—'}</span>
+                              <span className="block truncate text-xs text-foreground">{row.existingHolding ? ASSET_CATEGORY_LABELS[row.existingHolding.category] : '—'}</span>
                             </td>
                           ) : (
                             <td className="h-11 p-0 align-middle">
