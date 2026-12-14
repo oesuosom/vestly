@@ -14,12 +14,20 @@ export function formatPLN(value: number): string {
 /**
  * Format a number as PLN with 2 decimal places and Polish-style thousand
  * separators — intended for detail / drawer views where precision matters.
- * e.g. 1 234.56 PLN
+ * e.g. 1 234,56 PLN
  */
 export function formatPLNDetail(value: number): string {
+  return formatMoneyDetail(value, 'PLN')
+}
+
+/**
+ * Format an amount in its own currency with 2 decimal places and Polish-style
+ * thousand separators, e.g. "10,25 USD" or "1 234,56 PLN".
+ */
+export function formatMoneyDetail(value: number, currency: string): string {
   const [intPart, decPart] = value.toFixed(2).split('.')
   const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return `${intFormatted},${decPart} PLN`
+  return `${intFormatted},${decPart} ${currency}`
 }
 
 /** Format a number as a percentage, e.g. "+7.3%" or "7.3%". */

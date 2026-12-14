@@ -6,7 +6,7 @@ import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
 import { SettingsProvider } from '@/context/SettingsContext'
 import { KEYS } from '@/storage/portfolioStore'
 import type { LayoutPage } from '@/importers/pdfText'
-import { KRU_ROW, PKN_SALE, confirmationFile, confirmationPage } from '@/importers/xtbConfirmation.fixture'
+import { AAPL_USD_BUY, KRU_ROW, PKN_SALE, confirmationFile, confirmationPage } from '@/importers/xtbConfirmation.fixture'
 import { makeAccount, makeBuy, TEST_NOW } from '@/test/builders'
 import { XTBConfirmationFlow } from './XTBConfirmationFlow'
 
@@ -78,14 +78,22 @@ describe('XTB order confirmations: preview', () => {
 
     expect(tradeBox('KRU').checked).toBe(true)
     expect(within(tradeRow('KRU')).getByText('KRUK SA')).toBeTruthy()
-    expect(tradeRow('KRU').textContent).toMatch(/^KRUK?\s*KRUK SA0,25 @ .* · 8 Sep 2026Buy-99 PLN$/)
+    expect(tradeRow('KRU').textContent).toBe('KRUKRUK SA0,25 @ 396,50 PLN · 8 Sep 2026Buy-99 PLN')
 
     // A sale's costs come off its proceeds.
-    expect(tradeRow('PKN').textContent).toMatch(/^PKNORLEN SA2 @ .* · 9 Sep 2026Sell119 PLN$/)
+    expect(tradeRow('PKN').textContent).toBe('PKNORLEN SA2 @ 60,00 PLN · 9 Sep 2026Sell119 PLN')
 
     expect(screen.getByText('Example Broker')).toBeTruthy()
     expect(screen.getByText('Free cash on statement').nextElementSibling!.textContent).toBe('12 PLN')
     expect(importButton().textContent).toBe('Import 2 trades')
+  })
+
+  it('shows a foreign trade’s unit price in its own currency, and the amount it will save in PLN (#174)', async () => {
+    // 0,5 AAPL at 230 USD, converted at 3,75 with 0,75 PLN of costs: 432 PLN.
+    pages = [confirmationPage([AAPL_USD_BUY])]
+    renderFlow()
+    expect(await screen.findByText('1 of 1 trade to import')).toBeTruthy()
+    expect(tradeRow('AAPL').textContent).toBe('AAPLAPPLE INC0,5 @ 230,00 USD · 10 Sep 2026Buy-432 PLN')
   })
 
   it('Import saves exactly what the preview showed, once, and Done reports it', async () => {
