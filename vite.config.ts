@@ -114,10 +114,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    alias: {
+    alias: [
       // pdf.js's default build targets browsers and touches DOMMatrix at import
       // time; tests run in Node, so point them at the legacy build instead.
-      'pdfjs-dist': path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist/legacy/build/pdf.mjs'),
-    },
+      // Only the package itself: its worker is imported by path in tests.
+      { find: /^pdfjs-dist$/, replacement: path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist/legacy/build/pdf.mjs') },
+    ],
   },
 })
