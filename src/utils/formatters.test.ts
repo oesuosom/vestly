@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPLN, formatPLNDetail, formatPercent, formatDate, formatMonth } from './formatters'
+import { formatPLN, formatPLNDetail, formatMoneyDetail, formatPercent, formatDate, formatMonth } from './formatters'
 
 // ─── formatPLN ────────────────────────────────────────────────────────────────
 
@@ -41,6 +41,25 @@ describe('formatPLNDetail', () => {
 
   it('formats large numbers with space separators', () => {
     expect(formatPLNDetail(1234567.89)).toBe('1 234 567,89 PLN')
+  })
+})
+
+// ─── formatMoneyDetail ────────────────────────────────────────────────────────
+
+describe('formatMoneyDetail', () => {
+  it('writes the amount in the currency given, with two decimals', () => {
+    expect(formatMoneyDetail(10.25, 'USD')).toBe('10,25 USD')
+    expect(formatMoneyDetail(230, 'USD')).toBe('230,00 USD')
+    expect(formatMoneyDetail(1234.5, 'EUR')).toBe('1 234,50 EUR')
+  })
+
+  it('rounds to the cent', () => {
+    expect(formatMoneyDetail(99.125, 'PLN')).toBe('99,13 PLN')
+    expect(formatMoneyDetail(0.12345, 'GBP')).toBe('0,12 GBP')
+  })
+
+  it('keeps the minus sign without a space after it', () => {
+    expect(formatMoneyDetail(-1234.5, 'USD')).toBe('-1 234,50 USD')
   })
 })
 

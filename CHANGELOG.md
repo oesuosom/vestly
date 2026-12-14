@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **XTB order confirmations show a foreign unit price in its own currency** — the preview showed
+  each trade's unit price in the trade's currency but labelled it PLN and rounded it, so 2 shares
+  at 10,25 USD read "2 @ 10 PLN". It now reads "2 @ 10,25 USD", with two decimals as on the
+  statement. The amount saved was always right (#174).
 - **Settings → Portfolio shows targets changed in another tab** — with the page open in two tabs,
   a target saved in one kept showing its old number in the other, and dragging it started from
   that old number. The page now always shows the saved targets. Screen readers also name the

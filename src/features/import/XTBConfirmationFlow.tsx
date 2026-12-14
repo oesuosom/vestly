@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { formatDate, formatPLN, formatQuantity } from '@/utils/formatters'
+import { formatDate, formatMoneyDetail, formatPLN, formatQuantity } from '@/utils/formatters'
 import {
   parseXTBConfirmations,
   signedAmountPLN,
@@ -354,7 +354,7 @@ function PreviewStep({
                     <span className="truncate text-xs text-foregroundMuted">{trade.instrument}</span>
                   </div>
                   <p className="text-xs text-accent mt-0.5">
-                    {formatQuantity(trade.quantity)} @ {formatPLN(trade.unitPriceOriginal)} ·{' '}
+                    {formatQuantity(trade.quantity)} @ {formatMoneyDetail(trade.unitPriceOriginal, trade.currency)} ·{' '}
                     {formatDate(transactionDay(trade))}
                   </p>
                   {duplicate && (
