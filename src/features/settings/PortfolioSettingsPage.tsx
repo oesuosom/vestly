@@ -4,14 +4,15 @@ import { AllocationIcon } from '@/components/ui/AllocationIcon'
 import type { AllocationType } from '@/components/ui/AllocationIcon'
 import type { AssetCategory } from '@/types'
 import { DEFAULT_ALLOCATION_GROUPS } from '@/types'
+import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
 import { Button } from '@/components/ui/Button'
 
-const CATEGORY_CONFIG: Record<AssetCategory, { label: string; color: string }> = {
-  bond:   { label: 'Bond',   color: 'var(--color-blue)'    },
-  stock:  { label: 'Stock',  color: 'var(--color-purple)'  },
-  etf:    { label: 'ETF',    color: 'var(--color-purple)'  },
-  cash:   { label: 'Cash',   color: 'var(--color-neutral)' },
-  crypto: { label: 'Crypto', color: 'var(--color-orange)'  },
+const CATEGORY_COLOR: Record<AssetCategory, string> = {
+  bond:   'var(--color-blue)',
+  stock:  'var(--color-purple)',
+  etf:    'var(--color-purple)',
+  cash:   'var(--color-neutral)',
+  crypto: 'var(--color-orange)',
 }
 
 const THRESHOLD_OPTIONS: { value: number; label: string }[] = [
@@ -175,7 +176,8 @@ export function PortfolioSettingsPage() {
                 </span>
                 <div className="flex items-center gap-3 pr-1">
                   {group.categories.map((cat) => {
-                    const { label, color } = CATEGORY_CONFIG[cat]
+                    const label = ASSET_CATEGORY_LABELS[cat]
+                    const color = CATEGORY_COLOR[cat]
                     return (
                       <div key={cat} className="bg-surface px-2 py-1.5 rounded-full flex items-center gap-1.5 shrink-0">
                         <span className="size-1.5 rounded-full shrink-0" style={{ background: color }} />

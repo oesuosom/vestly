@@ -44,8 +44,9 @@ import { DeleteHoldingDialog } from '@/features/accounts/DeleteHoldingDialog'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { ClosedPositions } from '@/features/accounts/ClosedPositions'
 import { UnifiedImportModal } from '@/features/import/UnifiedImportModal'
-import type { AssetCategory, Holding, AccountType, Snapshot } from '@/types'
+import type { Holding, AccountType, Snapshot } from '@/types'
 import { contributionStatus } from '@/domain/contributions'
+import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
 import {
   Synchronize,
   EditSmall,
@@ -59,14 +60,6 @@ import {
 // TanStack's ColumnMeta is augmented with { width?, align? } in Portfolio.tsx.
 // That `declare module` is global, so this file's columns get the same typing
 // without re-declaring it — re-declaring would be a duplicate-identifier error.
-
-const CATEGORY_LABELS: Record<AssetCategory, string> = {
-  stock: 'Stock',
-  etf: 'ETF',
-  bond: 'Bond',
-  crypto: 'Crypto',
-  cash: 'Cash',
-}
 
 // ─────────────────────────────────────────
 // Inline stat block used in Card 2 bottom strip
@@ -314,7 +307,7 @@ export function AccountDetail() {
       columnHelper.accessor('category', {
         header: 'Category',
         meta: { width: 'w-28' },
-        cell: (info) => <Badge variant="neutral">{CATEGORY_LABELS[info.getValue()]}</Badge>,
+        cell: (info) => <Badge variant="neutral">{ASSET_CATEGORY_LABELS[info.getValue()]}</Badge>,
       }),
 
       columnHelper.accessor('quantity', {

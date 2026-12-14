@@ -101,10 +101,10 @@ describe('creating the missing holdings after an XTB import', () => {
     await importUpToHoldings()
 
     fireEvent.click(box('WZOR'))
-    choose(rowOf('PRZK'), 'Stock', 'Etf')
+    choose(rowOf('PRZK'), 'Stock', 'ETF')
     fireEvent.change(screen.getByRole('textbox', { name: 'Ticker for Example Fund' }), { target: { value: 'exfd' } })
     choose(rowOf('Example Fund'), '—', 'XETRA')
-    choose(rowOf('Example Fund'), 'Stock', 'Etf')
+    choose(rowOf('Example Fund'), 'Stock', 'ETF')
     fireEvent.click(createButton())
 
     await waitFor(() => expect(holdings()).toHaveLength(2))
@@ -147,8 +147,14 @@ describe('UnmatchedStep', () => {
 
   it('starts with a stock’s suggested category', () => {
     render(step())
-    expect(within(rowOf('PRZK')).getByRole('button', { name: 'Etf' })).toBeTruthy()
+    expect(within(rowOf('PRZK')).getByRole('button', { name: 'ETF' })).toBeTruthy()
     expect(within(rowOf('WZOR')).getByRole('button', { name: 'Stock' })).toBeTruthy()
+  })
+
+  it('offers the categories as the rest of the app writes them, ETF in capitals (#175)', () => {
+    render(step())
+    fireEvent.click(within(rowOf('WZOR')).getByRole('button', { name: 'Stock' }))
+    expect(within(document.body.lastElementChild as HTMLElement).getAllByRole('button').map((o) => o.textContent)).toEqual(['Stock', 'ETF', 'Bond', 'Crypto', 'Cash'])
   })
 
   it('“select all” unticks and reticks each table, and nothing ticked disables Create', () => {

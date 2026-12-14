@@ -18,6 +18,7 @@ import { useSettings } from '@/context/SettingsContext'
 import { useFilterShortcut } from '@/hooks/useFilterShortcut'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue, needsRebalancing } from '@/domain/calculations'
 import { colors } from '@/utils/tokens'
 import { formatPLN, formatPercent, formatQuantity } from '@/utils/formatters'
@@ -66,18 +67,6 @@ type FlatHolding = Holding & {
 }
 
 // ─────────────────────────────────────────
-// Label maps
-// ─────────────────────────────────────────
-
-const CATEGORY_LABELS: Record<AssetCategory, string> = {
-  stock: 'Stock',
-  etf: 'ETF',
-  bond: 'Bond',
-  crypto: 'Crypto',
-  cash: 'Cash',
-}
-
-// ─────────────────────────────────────────
 // Table column definitions
 // ─────────────────────────────────────────
 
@@ -115,7 +104,7 @@ function buildColumns(transactions: Transaction[]) {
     columnHelper.accessor('category', {
       header: 'Category',
       meta: { width: 'w-32' },
-      cell: (info) => <Badge variant="neutral">{CATEGORY_LABELS[info.getValue()]}</Badge>,
+      cell: (info) => <Badge variant="neutral">{ASSET_CATEGORY_LABELS[info.getValue()]}</Badge>,
     }),
 
     columnHelper.accessor('quantity', {
@@ -219,13 +208,7 @@ type PortfolioFilterPanelProps = {
   accountOptions: { value: string; label: string }[]
 }
 
-const CATEGORY_OPTIONS: { value: AssetCategory; label: string }[] = [
-  { value: 'stock', label: 'Stock' },
-  { value: 'etf', label: 'ETF' },
-  { value: 'bond', label: 'Bond' },
-  { value: 'crypto', label: 'Crypto' },
-  { value: 'cash', label: 'Cash' },
-]
+const CATEGORY_OPTIONS = assetCategoryOptions()
 
 function PortfolioFilterPanel({
   anchorEl, open, onClose, returnFocusTo, initialView,
@@ -563,7 +546,7 @@ export function Portfolio() {
             {hasCategoryFilter && (
               <FilterItem
                 label="Category"
-                values={[...categoryFilter].map((c) => CATEGORY_LABELS[c])}
+                values={[...categoryFilter].map((c) => ASSET_CATEGORY_LABELS[c])}
                 valueLabel="categories"
                 onRemove={() => setCategoryFilter(new Set())}
                 onEdit={(el) => openFilterAt('category', el)}

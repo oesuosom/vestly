@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ETF is written "ETF" in every import** — the category picker in XTB's create-holdings step
+  and the eMakler preview's category for a holding already held wrote it "Etf". Every screen now
+  takes its category names from one shared list (#175).
 - **XTB order confirmations show a foreign unit price in its own currency** — the preview showed
   each trade's unit price in the trade's currency but labelled it PLN and rounded it, so 2 shares
   at 10,25 USD read "2 @ 10 PLN". It now reads "2 @ 10,25 USD", with two decimals as on the

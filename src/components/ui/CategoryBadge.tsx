@@ -1,14 +1,7 @@
 import type { AssetCategory } from '@/types'
+import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
 import { Badge } from './Badge'
 
-const CATEGORY_LABELS: Record<AssetCategory, string> = {
-  stock:  'Stock',
-  etf:    'ETF',
-  bond:   'Bond',
-  crypto: 'Crypto',
-  cash:   'Cash',
-}
-
 export function CategoryBadge({ category }: { category: AssetCategory }) {
-  return <Badge variant="neutral">{CATEGORY_LABELS[category]}</Badge>
+  return <Badge variant="neutral">{ASSET_CATEGORY_LABELS[category]}</Badge>
 }

@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { assetCategoryOptions } from '@/domain/assetCategories'
 import { exchangeOptions } from '@/domain/exchanges'
 import { formatPLN, formatQuantity } from '@/utils/formatters'
 import type {
@@ -42,16 +43,12 @@ export type UnmatchedConfirmPayload = {
   matchedCategories: Map<string, AssetCategory>
   unresolvedCategories: Map<string, AssetCategory>
 }
-const ASSET_CATEGORIES: AssetCategory[] = ['stock', 'etf', 'bond', 'crypto', 'cash']
+const CATEGORY_OPTIONS: DropdownOption[] = assetCategoryOptions()
 // Bare codes: the Exchange column is 96px wide.
 const EXCHANGE_OPTIONS: DropdownOption[] = exchangeOptions({ US: 'US', PL: 'PL', UK: 'UK', XETRA: 'XETRA', NL: 'NL' })
 
 function formatQty(qty: number): string {
   return formatQuantity(qty)
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 /** Unmatched-instruments table column widths (px). Sum = 588 (the modal content
@@ -146,11 +143,6 @@ export function UnmatchedStep({
   const hasUnresolved = unresolvedRows.length > 0
   const hasMatched = rows.length > 0
 
-  const categoryDropdownOptions: DropdownOption[] = ASSET_CATEGORIES.map((c) => ({
-    value: c,
-    label: capitalize(c),
-  }))
-
   return (
     <div className={IMPORT_CARD}>
       <ImportScrollBody className="p-5 flex flex-col gap-5">
@@ -197,7 +189,7 @@ export function UnmatchedStep({
                                 return next
                               })
                             }
-                            options={categoryDropdownOptions}
+                            options={CATEGORY_OPTIONS}
                           />
                         </div>
                       </td>
@@ -287,7 +279,7 @@ export function UnmatchedStep({
                                 return next
                               })
                             }
-                            options={categoryDropdownOptions}
+                            options={CATEGORY_OPTIONS}
                           />
                         </div>
                       </td>

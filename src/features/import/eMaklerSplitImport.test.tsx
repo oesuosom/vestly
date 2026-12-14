@@ -124,3 +124,25 @@ describe('an eMakler import of a stock that split since it was bought (#128)', (
     await waitFor(() => expect(example()).toMatchObject({ quantity: 20, purchasePrice: 100 }))
   })
 })
+
+describe('an eMakler order history for a holding already held (#175)', () => {
+  it('shows the holding’s category as the rest of the app writes it: “ETF”', async () => {
+    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{
+      id: 'mb', name: 'Broker M', type: 'brokerage', createdAt: NOW, lastUpdated: NOW,
+      holdings: [{
+        id: 'h1', accountId: 'mb', name: 'EXAMPLE SA', ticker: 'EXMP', exchange: 'PL', category: 'etf',
+        quantity: 20, purchasePrice: 50, currentPrice: 55, purchaseDate: '2026-01-02', createdAt: NOW, updatedAt: NOW,
+      }],
+    }]))
+    render(
+      <PortfolioProvider>
+        <SettingsProvider>
+          <EMaklerImportFlow accountId="mb" accountName="Broker M" files={[{ file: ordersFile(), type: 'order_history' }]} onComplete={vi.fn()} onBack={vi.fn()} />
+        </SettingsProvider>
+      </PortfolioProvider>,
+    )
+    // With the order history alone, a held stock's row shows the holding as it stands.
+    const row = (await screen.findByText('EXAMPLE SA')).closest('tr')!
+    expect(within(row).getByText('ETF')).toBeTruthy()
+  })
+})
