@@ -79,7 +79,8 @@ describe('meanInkColour', () => {
 /** Each line's cells, as text. */
 const texts = (page: LayoutPage) => page.lines.map((line) => line.cells.map((cell) => cell.text))
 
-const EXPECTED_LINES = [
+/** Each page's lines, as text. */
+const EXPECTED_PAGES = [[
   STATEMENT_LABELS,
   STATEMENT_VALUES,
   TABLE_HEADERS,
@@ -87,19 +88,23 @@ const EXPECTED_LINES = [
   ['09:02:54', 'dot. akcji'],
   ['2', '1000000002', 'PKN.PL', 'ORLEN SA', 'XTB', '2', '09.09.2026', 'rynkowe', '60,00000', '120,00000', 'Akcje', 'PLN', '1.0000', '1,00', '0,00', '1,00'],
   ['10:15:00'],
-]
+], [
+  // Page two carries the table on under its own header, without the statement header.
+  TABLE_HEADERS,
+  ['3', '1000000003', 'AAPL.US', 'APPLE INC', 'XTB', '0,5000', '10.09.2026', 'rynkowe', '230,00000', '115,00000', 'Akcje', 'USD', '3.7500', '0,75', '0,00', '0,75'],
+  ['15:45:12'],
+]]
 
 describe('extractPDFLayout, on a real PDF', () => {
-  it('reads an upright page’s cells in reading order, Polish letters included', async () => {
-    const [page, ...more] = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
-    expect(more).toEqual([])
-    expect(texts(page)).toEqual(EXPECTED_LINES)
+  it('reads upright pages’ cells in reading order, page by page, Polish letters included', async () => {
+    const pages = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
+    expect(pages.map(texts)).toEqual(EXPECTED_PAGES)
   })
 
-  it('turns a sideways page upright: the same lines and cells, at the same spacing', async () => {
-    const [upright] = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
-    const [sideways] = await extractPDFLayout(xtbConfirmationPdfFile('sideways'))
-    expect(texts(sideways)).toEqual(EXPECTED_LINES)
+  it('turns sideways pages upright: the same lines and cells, at the same spacing', async () => {
+    const upright = await extractPDFLayout(xtbConfirmationPdfFile('upright'))
+    const sideways = await extractPDFLayout(xtbConfirmationPdfFile('sideways'))
+    expect(sideways.map(texts)).toEqual(EXPECTED_PAGES)
 
     // Positions differ only by where the table starts on the page.
     const relative = (page: LayoutPage) => {
@@ -109,20 +114,23 @@ describe('extractPDFLayout, on a real PDF', () => {
         line.cells.map((cell) => Math.round(cell.pos - first.cells[0].pos)),
       ])
     }
-    expect(relative(sideways)).toEqual(relative(upright))
+    expect(sideways.map(relative)).toEqual(upright.map(relative))
   })
 
-  it.each(['upright', 'sideways'] as const)('finds the Kupno/Sprzedaż pictures on a %s page, on their rows, green and red', async (orientation) => {
-    const [page] = await extractPDFLayout(xtbConfirmationPdfFile(orientation))
-    const typ = page.lines[2].cells.find((cell) => cell.text === 'Typ')!
+  it.each(['upright', 'sideways'] as const)('finds the Kupno/Sprzedaż pictures on %s pages, on their rows, green and red', async (orientation) => {
+    const pages = await extractPDFLayout(xtbConfirmationPdfFile(orientation))
 
-    expect(page.images.map((image) => ({
-      pos: Math.round(image.pos - typ.pos),
-      row: page.lines.findIndex((line) => line.cross === image.cross),
-      ink: image.inkRGB,
-    }))).toEqual([
-      { pos: 0, row: 3, ink: GREEN },
-      { pos: 0, row: 5, ink: RED },
+    expect(pages.map((page) => {
+      const typ = page.lines.find((line) => line.cells[0]?.text === 'Nr')!.cells.find((cell) => cell.text === 'Typ')!
+      return page.images.map((image) => ({
+        pos: Math.round(image.pos - typ.pos),
+        row: page.lines.findIndex((line) => line.cross === image.cross),
+        ink: image.inkRGB,
+      }))
+    })).toEqual([
+      [{ pos: 0, row: 3, ink: GREEN }, { pos: 0, row: 5, ink: RED }],
+      // Each page has its own pictures, found on that page only.
+      [{ pos: 0, row: 1, ink: GREEN }],
     ])
   })
 

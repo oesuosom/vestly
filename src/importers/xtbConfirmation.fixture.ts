@@ -90,6 +90,26 @@ export const PKN_SALE: ConfirmationRow = {
   badge: RED,
 }
 
+/**
+ * A purchase of 0,5 AAPL at 230,00 USD, converted at 3,75 PLN per dollar
+ * (431,25 PLN) with 0,75 PLN of currency-conversion costs.
+ */
+export const AAPL_USD_BUY: ConfirmationRow = {
+  orderNo: '1000000003',
+  symbol: 'AAPL.US',
+  name: 'APPLE INC',
+  volume: '0,5000',
+  date: '10.09.2026',
+  time: '15:45:12',
+  price: '230,00000',
+  total: '115,00000',
+  assetClass: 'Akcje',
+  currency: 'USD',
+  fxRate: '3.7500',
+  costs: '0,75',
+  badge: GREEN,
+}
+
 /** One data row's cells in column order; null where the Typ badge (a picture) sits. */
 export const rowCells = (row: ConfirmationRow, index: number): (string | null)[] => [
   String(index + 1), row.orderNo, row.symbol, row.name, 'XTB', null, row.volume,

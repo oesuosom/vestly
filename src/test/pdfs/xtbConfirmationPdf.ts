@@ -14,6 +14,9 @@
  * Each data row's Typ cell is a small coloured picture (green Kupno, red
  * Sprzedaż), not text, as on a real confirmation.
  *
+ * Two pages: the statement header and the table on the first, the table
+ * carrying on with its own header on the second, as a longer statement does.
+ *
  * The PDFs next to this file are its output. After changing it, rebuild them
  * with `npm run test-pdfs`; a test fails while they differ.
  *
@@ -22,6 +25,7 @@
  * every run (no dates, no ids).
  */
 import {
+  AAPL_USD_BUY,
   KRU_ROW,
   PKN_SALE,
   STATEMENT_LABELS,
@@ -34,8 +38,11 @@ import {
 
 export type Orientation = 'upright' | 'sideways'
 
-/** The orders on every test PDF: a green KRU buy and a red PKN sale. */
-export const TEST_PDF_ROWS: ConfirmationRow[] = [KRU_ROW, PKN_SALE]
+/**
+ * The orders on every test PDF, page by page: a green KRU buy and a red PKN
+ * sale in PLN, then a green AAPL buy in USD.
+ */
+export const TEST_PDF_PAGES: ConfirmationRow[][] = [[KRU_ROW, PKN_SALE], [AAPL_USD_BUY]]
 
 export const TEST_PDF_NAMES: Record<Orientation, string> = {
   upright: 'xtb-confirmation-upright.pdf',
@@ -65,16 +72,19 @@ const PICTURE = { width: 6, height: 3 }
 
 type Placed = { text: string; pos: number; cross: number }
 
-function placeText(rows: ConfirmationRow[]): Placed[] {
+/** One page's text. Rows are numbered on from `firstNr`, across pages. */
+function placeText(rows: ConfirmationRow[], firstPage: boolean, firstNr: number): Placed[] {
   const out: Placed[] = []
   const line = (texts: (string | null)[], cross: number, step = COLUMN) =>
     texts.forEach((text, i) => { if (text != null) out.push({ text, pos: i * step, cross }) })
 
-  line(STATEMENT_LABELS, LABELS_AT, HEADER_COLUMN)
-  line(STATEMENT_VALUES, VALUES_AT, HEADER_COLUMN)
+  if (firstPage) {
+    line(STATEMENT_LABELS, LABELS_AT, HEADER_COLUMN)
+    line(STATEMENT_VALUES, VALUES_AT, HEADER_COLUMN)
+  }
   line(TABLE_HEADERS, TABLE_HEADER_AT)
   rows.forEach((row, i) => {
-    line(rowCells(row, i), rowAt(i))
+    line(rowCells(row, firstNr + i), rowAt(i))
     out.push({ text: row.time, pos: 7 * COLUMN, cross: rowAt(i) + WRAP })
     if (row.assetClassMore) out.push({ text: row.assetClassMore, pos: 11 * COLUMN, cross: rowAt(i) + WRAP })
   })
@@ -139,9 +149,9 @@ const num = (n: number) => String(Math.round(n * 100) / 100)
 // PDF writer
 // ─────────────────────────────────────────
 
-function contentStream(orientation: Orientation, rows: ConfirmationRow[]): number[] {
+function contentStream(orientation: Orientation, rows: ConfirmationRow[], firstPage: boolean, firstNr: number): number[] {
   const out: number[] = []
-  for (const { text, pos, cross } of placeText(rows)) {
+  for (const { text, pos, cross } of placeText(rows, firstPage, firstNr)) {
     const { x, y, a, b, c, d } = onPage(orientation, pos, cross)
     const m = [a, b, c, d].map((v) => v * FONT_SIZE)
     out.push(...ascii(`BT /F1 1 Tf ${m.map(num).join(' ')} ${num(x)} ${num(y)} Tm `), ...pdfString(text), ...ascii(' Tj ET\n'))
@@ -160,29 +170,48 @@ function picture([r, g, b]: RGB): number[] {
   return Array.from({ length: PICTURE.width * PICTURE.height }, () => [r, g, b]).flat()
 }
 
-/** A complete PDF file holding one page of `rows`. */
+/** A complete PDF file, one page per entry of `pages`. */
 export function xtbConfirmationPdf(
   orientation: Orientation,
-  rows: ConfirmationRow[] = TEST_PDF_ROWS,
+  pages: ConfirmationRow[][] = TEST_PDF_PAGES,
 ): Uint8Array<ArrayBuffer> {
   const { width, height } = PAGE[orientation]
-  const pictures = rows.flatMap((row, i) => (row.badge ? [{ name: `Im${i}`, rgb: row.badge }] : []))
-  const firstPicture = 6
 
-  const objects: number[][] = [
+  // Objects 1–3 are the catalog, the page list and the font; each page then
+  // takes one object for itself, one for its contents and one per picture.
+  const objects: number[][] = []
+  const pageRefs: number[] = []
+  let next = 4
+  let nr = 0
+  const pageObjects: number[][] = []
+  pages.forEach((rows, p) => {
+    const self = next
+    const contents = self + 1
+    const pictures = rows.flatMap((row, i) => (row.badge ? [{ name: `Im${i}`, rgb: row.badge }] : []))
+    const firstPicture = contents + 1
+    next = firstPicture + pictures.length
+    pageRefs.push(self)
+
+    pageObjects.push(
+      ascii(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R >> ` +
+        `/XObject << ${pictures.map((pic, i) => `/${pic.name} ${firstPicture + i} 0 R`).join(' ')} >> >> /Contents ${contents} 0 R >>`,
+      ),
+      stream('', contentStream(orientation, rows, p === 0, nr)),
+      ...pictures.map((pic) => stream(
+        `/Type /XObject /Subtype /Image /Width ${PICTURE.width} /Height ${PICTURE.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 `,
+        picture(pic.rgb),
+      )),
+    )
+    nr += rows.length
+  })
+
+  objects.push(
     ascii('<< /Type /Catalog /Pages 2 0 R >>'),
-    ascii('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
-    ascii(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 4 0 R >> ` +
-      `/XObject << ${pictures.map((p, i) => `/${p.name} ${firstPicture + i} 0 R`).join(' ')} >> >> /Contents 5 0 R >>`,
-    ),
+    ascii(`<< /Type /Pages /Kids [${pageRefs.map((ref) => `${ref} 0 R`).join(' ')}] /Count ${pages.length} >>`),
     ascii(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences ${DIFFERENCES} >> >>`),
-    stream('', contentStream(orientation, rows)),
-    ...pictures.map((p) => stream(
-      `/Type /XObject /Subtype /Image /Width ${PICTURE.width} /Height ${PICTURE.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 `,
-      picture(p.rgb),
-    )),
-  ]
+    ...pageObjects,
+  )
 
   const bytes: number[] = [...ascii('%PDF-1.4\n%'), 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]
   const offsets: number[] = []

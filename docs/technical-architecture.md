@@ -203,9 +203,9 @@ Ids count up per file (`h1`, `t1`…), so records built without one never collid
 
 ### PDF imports
 
-`src/test/pdfs` holds two made-up XTB order confirmations, one upright and one sideways (text turned a quarter turn, as XTB sends most of them), each with a green buy and a red sale. Their orders are the made-up ones in `src/importers/xtbConfirmation.fixture.ts`. `xtbConfirmationPdf.ts` writes them; after changing it, run `npm run test-pdfs`, or a test fails while the files differ. Tests that read them with the real pdf.js import `@/test/pdfs/pdfjsWorker` first.
+`src/test/pdfs` holds two made-up XTB order confirmations, one upright and one sideways (text turned a quarter turn, as XTB sends most of them), each two pages long: a green buy and a red sale in PLN, then a green buy in USD on page two. Their orders are the made-up ones in `src/importers/xtbConfirmation.fixture.ts`. `xtbConfirmationPdf.ts` writes them; after changing it, run `npm run test-pdfs`, or a test fails while the files differ. Tests that read them with the real pdf.js import `@/test/pdfs/pdfjsWorker` first.
 
-Tests run in Node, where pdf.js hands over pictures differently from a browser: that is how #156 got through with every test passing. So a change to PDF importing (`pdfText.ts`, the XTB confirmation or Revolut statement parsers, or a pdf.js update) also needs a check in the app: in `npm run dev`, import `src/test/pdfs/xtb-confirmation-sideways.pdf` into a brokerage account and check that the preview shows the KRU buy (−99 PLN) and the PKN sale (119 PLN) with Buy and Sell already set.
+Tests run in Node, where pdf.js hands over pictures differently from a browser: that is how #156 got through with every test passing. So a change to PDF importing (`pdfText.ts`, the XTB confirmation or Revolut statement parsers, or a pdf.js update) also needs a check in the app: in `npm run dev`, import `src/test/pdfs/xtb-confirmation-sideways.pdf` into a brokerage account and check that the preview shows the KRU buy (−99 PLN), the PKN sale (119 PLN) and the AAPL buy (−432 PLN) with Buy and Sell already set.
 
 ---
 
