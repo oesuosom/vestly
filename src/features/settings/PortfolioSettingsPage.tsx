@@ -28,11 +28,13 @@ const DRAG_SENSITIVITY = 4
 type ScrubInputProps = {
   value: number
   max: number
+  /** Names the typing field for screen readers, e.g. "Bonds target (%)". */
+  label: string
   onChange: (value: number) => void
   onCommit: (value: number) => void
 }
 
-function ScrubInput({ value, max, onChange, onCommit }: ScrubInputProps) {
+function ScrubInput({ value, max, label, onChange, onCommit }: ScrubInputProps) {
   const [editDraft, setEditDraft] = useState<string | null>(null)
 
   function handleMouseDown(e: React.MouseEvent) {
@@ -89,6 +91,7 @@ function ScrubInput({ value, max, onChange, onCommit }: ScrubInputProps) {
         value={editDraft}
         min={0}
         max={max}
+        aria-label={label}
         onChange={handleInputChange}
         onBlur={handleInputBlur}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -112,9 +115,10 @@ export function PortfolioSettingsPage() {
   const { allocationGroups, rebalancingThreshold, updateAllocationGroups, updateRebalancingThreshold } =
     useSettings()
 
-  const [drafts, setDrafts] = useState<Record<string, number>>(() =>
-    Object.fromEntries(allocationGroups.map((g) => [g.id, g.target])),
-  )
+  // The target being dragged or typed, until it's saved. Every other number
+  // comes straight from settings, so a change made elsewhere (another tab)
+  // shows at once.
+  const [draft, setDraft] = useState<{ id: string; value: number } | null>(null)
 
   // Max a group can be set to without pushing the total above 100%
   function maxForGroup(id: string): number {
@@ -125,18 +129,17 @@ export function PortfolioSettingsPage() {
   }
 
   function handleTargetChange(id: string, value: number) {
-    setDrafts((prev) => ({ ...prev, [id]: value }))
+    setDraft({ id, value })
   }
 
   function handleTargetCommit(id: string, value: number) {
-    setDrafts((prev) => ({ ...prev, [id]: value }))
+    setDraft(null)
     updateAllocationGroups(allocationGroups.map((g) => (g.id === id ? { ...g, target: value } : g)))
   }
 
   function handleResetDefaults() {
     updateAllocationGroups(DEFAULT_ALLOCATION_GROUPS)
     updateRebalancingThreshold(5)
-    setDrafts(Object.fromEntries(DEFAULT_ALLOCATION_GROUPS.map((g) => [g.id, g.target])))
   }
 
   return (
@@ -182,8 +185,9 @@ export function PortfolioSettingsPage() {
                   })}
                   <div className="flex items-center gap-0.5 justify-end">
                     <ScrubInput
-                      value={drafts[group.id] ?? group.target}
+                      value={draft?.id === group.id ? draft.value : group.target}
                       max={maxForGroup(group.id)}
+                      label={`${group.name} target (%)`}
                       onChange={(v) => handleTargetChange(group.id, v)}
                       onCommit={(v) => handleTargetCommit(group.id, v)}
                     />
@@ -201,15 +205,17 @@ export function PortfolioSettingsPage() {
         <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Rebalancing</p>
         <div className="rounded-lg overflow-hidden">
           <div className="h-14 bg-muted pl-4 pr-3 flex items-center gap-3">
-            <p className="flex-1 min-w-0 text-sm font-medium text-foregroundMuted tracking-[-0.35px]">
+            <p id="rebalancing-threshold-label" className="flex-1 min-w-0 text-sm font-medium text-foregroundMuted tracking-[-0.35px]">
               Alert threshold (%)
             </p>
-            <div className="flex gap-0.5 items-center">
+            <div role="group" aria-labelledby="rebalancing-threshold-label" className="flex gap-0.5 items-center">
               {THRESHOLD_OPTIONS.map(({ value, label }) => {
                 const isActive = value === rebalancingThreshold
                 return (
                   <button
                     key={value}
+                    type="button"
+                    aria-pressed={isActive}
                     onClick={() => updateRebalancingThreshold(value)}
                     className={`h-7 px-2 rounded-md min-w-[40px] text-sm font-semibold text-center tracking-[-0.35px] transition-colors${
                       isActive
