@@ -161,6 +161,8 @@ Parser: [`src/importers/xtbConfirmationParser.ts`](../src/importers/xtbConfirmat
 
 These PDFs are rotated, so the parser reads by geometric layout rather than text order. The buy/sell direction is a **raster badge, not text** — it is read from the badge's hue, and when that is inconclusive the row is left with `direction: null` and must be confirmed by hand before import. Guessing would invert a trade.
 
+**Importing a statement again.** A trade is saved under its order number (`xtb-order:<number>`), and `importTransactions` skips one that any account already has. The preview looks them up the same way: such a trade stays in the list, greyed and marked "Imported" with its saved amount, can't be ticked, and isn't counted. A line at the top says how many, and names the account when it's another one.
+
 ### Cross-format deduplication
 
 XTB reports the same purchase through two documents that **share no identifier**: the Cash Operations export dedups on its own `ID` column, while a daily confirmation carries a *Numer zlecenia* (order number). Different ID spaces, so `externalId` equality cannot catch a trade arriving by both routes — and importing a confirmation today plus the monthly export later would double-count the buy, corrupting both quantity and cost basis.

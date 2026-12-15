@@ -5,7 +5,7 @@
  * `<account>_<YYYYMMDD>_DailyStatement.pdf`). Several statements can be dropped
  * at once, so a folder of dailies imports in one pass.
  *
- * Two things make this preview richer than the other transaction flows:
+ * Three things make this preview richer than the other transaction flows:
  *
  *   • **Direction may need confirming.** The Kupno/Sprzedaż cell is a raster
  *     badge, not text. The parser reads it from the badge's hue and leaves
@@ -16,6 +16,10 @@
  *     store from the Cash Operations export, which shares no id with these
  *     statements. Likely duplicates are listed and unticked by default; see
  *     @/importers/tradeDedup.ts.
+ *
+ *   • **Trades already imported stay in the list.** One whose order number is
+ *     already saved, in any account, would be skipped by the import. Its row is
+ *     greyed, can't be ticked and isn't counted.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
@@ -26,12 +30,14 @@ import { formatDate, formatMoneyDetail, formatPLN, formatQuantity } from '@/util
 import {
   parseXTBConfirmations,
   signedAmountPLN,
+  tradeExternalId,
   tradesToTransactions,
   type ConfirmationParseResult,
   type ParsedTrade,
 } from '@/importers/xtbConfirmationParser'
 import { findDuplicateTrades } from '@/importers/tradeDedup'
 import { transactionDay } from '@/domain/transactionDay'
+import type { Transaction } from '@/types'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
@@ -113,6 +119,7 @@ export function XTBConfirmationFlow({
    * Explicit tick/untick per trade id. Absent means "follow the default", which
    * is "import unless it looks like a duplicate" — so the default tracks the
    * duplicate set as directions change without discarding the user's choices.
+   * Trades already imported are never ticked, whatever is in here.
    */
   const [selectionOverrides, setSelectionOverrides] = useState<Map<string, boolean>>(
     () => new Map(),
@@ -155,19 +162,52 @@ export function XTBConfirmationFlow({
   }
 
   /**
+   * Trades whose order number is already saved, with the transaction saved.
+   * Looked for in every account, as `importTransactions` does when it skips them.
+   */
+  const imported = useMemo(() => {
+    const savedById = new Map(transactions.map((t) => [t.externalId, t]))
+    const found = new Map<string, Transaction>()
+    for (const trade of trades) {
+      const saved = savedById.get(tradeExternalId(trade))
+      if (saved) found.set(trade.id, saved)
+    }
+    return found
+  }, [trades, transactions])
+
+  /**
    * Likely duplicates of trades already in the store. Recomputed as directions
-   * change, since direction is part of the match.
+   * change, since direction is part of the match. Trades already imported are
+   * left out on both sides: each is one known trade, so a new one can't be it.
    */
   // tradesToTransactions already drops trades with no resolved direction, so
-  // there is nothing to pre-filter here.
-  const duplicates = useMemo(
-    () => findDuplicateTrades(tradesToTransactions(trades, accountId, directions), transactions),
-    [trades, accountId, directions, transactions],
-  )
+  // there is no need to filter those here.
+  const duplicates = useMemo(() => {
+    const newTrades = trades.filter((t) => !imported.has(t.id))
+    const savedRows = new Set(imported.values())
+    return findDuplicateTrades(
+      tradesToTransactions(newTrades, accountId, directions),
+      transactions.filter((t) => !savedRows.has(t)),
+    )
+  }, [trades, imported, accountId, directions, transactions])
 
   function isSelected(trade: ParsedTrade): boolean {
+    if (imported.has(trade.id)) return false
     return selectionOverrides.get(trade.id) ?? !duplicates.has(trade.id)
   }
+
+  /** How many trades were already imported, per account they're in: this one first. */
+  const importedLines = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const t of imported.values()) counts.set(t.accountId, (counts.get(t.accountId) ?? 0) + 1)
+    return [...counts]
+      .sort(([a], [b]) => Number(b === accountId) - Number(a === accountId))
+      .map(([id, count]) => {
+        if (id === accountId) return `${count} already imported`
+        const name = accounts.find((a) => a.id === id)?.name ?? 'another account'
+        return `${count} already imported into ${name}`
+      })
+  }, [imported, accounts, accountId])
 
   const selectedTrades = trades.filter(isSelected)
   const unresolvedCount = selectedTrades.filter((t) => directionOf(t) == null).length
@@ -241,6 +281,8 @@ export function XTBConfirmationFlow({
       trades={trades}
       directionOf={directionOf}
       duplicates={duplicates}
+      imported={imported}
+      importedLines={importedLines}
       isSelected={isSelected}
       selectedCount={selectedTrades.length}
       unresolvedCount={unresolvedCount}
@@ -268,6 +310,8 @@ function PreviewStep({
   trades,
   directionOf,
   duplicates,
+  imported,
+  importedLines,
   isSelected,
   selectedCount,
   unresolvedCount,
@@ -283,6 +327,9 @@ function PreviewStep({
   trades: ParsedTrade[]
   directionOf: (t: ParsedTrade) => Direction | null
   duplicates: Map<string, { date: string }>
+  /** Trades already saved, with the transaction each was saved as. */
+  imported: Map<string, Transaction>
+  importedLines: string[]
   isSelected: (trade: ParsedTrade) => boolean
   selectedCount: number
   unresolvedCount: number
@@ -307,6 +354,12 @@ function PreviewStep({
               {selectedCount} of {trades.length} trade{trades.length !== 1 ? 's' : ''} to import
             </span>
           </div>
+          {importedLines.map((line) => (
+            <div key={line} className="flex items-center gap-2">
+              <Skip size={16} className="text-accent shrink-0" />
+              <span className="text-sm text-foregroundMuted tracking-[-0.35px]">{line}</span>
+            </div>
+          ))}
           {duplicateCount > 0 && (
             <div className="flex items-center gap-2">
               <Skip size={16} className="text-accent shrink-0" />
@@ -336,21 +389,23 @@ function PreviewStep({
         {/* Trades */}
         <div className="border border-border rounded-lg divide-y divide-borderLight max-h-72 overflow-y-auto">
           {trades.map((trade) => {
+            const saved = imported.get(trade.id)
             const direction = directionOf(trade)
             const duplicate = duplicates.get(trade.id)
-            const amount = direction ? signedAmountPLN(trade, direction) : null
+            const amount = saved ? saved.amountPLN : direction ? signedAmountPLN(trade, direction) : null
 
             return (
               <div key={trade.id} className="flex items-center gap-3 px-4 py-3">
                 <Checkbox
                   checked={isSelected(trade)}
                   onChange={() => onToggle(trade)}
-                  ariaLabel={`Import ${trade.ticker}, order ${trade.orderNo}`}
+                  disabled={!!saved}
+                  ariaLabel={`Import ${trade.ticker}, order ${trade.orderNo}${saved ? ', already imported' : ''}`}
                 />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-medium text-foreground">{trade.ticker}</span>
+                    <span className={`text-xs font-medium ${saved ? 'text-foregroundMuted' : 'text-foreground'}`}>{trade.ticker}</span>
                     <span className="truncate text-xs text-foregroundMuted">{trade.instrument}</span>
                   </div>
                   <p className="text-xs text-accent mt-0.5">
@@ -365,19 +420,24 @@ function PreviewStep({
                 </div>
 
                 <div className="w-24 shrink-0">
-                  <Dropdown
-                    variant="cell"
-                    portal
-                    placeholder="Set…"
-                    value={direction ?? ''}
-                    onChange={(v) => onSetDirection(trade.id, v as Direction)}
-                    options={DIRECTION_OPTIONS}
-                  />
+                  {saved ? (
+                    // Padded like the dropdown it stands in for.
+                    <span className="block px-3 text-xs text-foregroundMuted">Imported</span>
+                  ) : (
+                    <Dropdown
+                      variant="cell"
+                      portal
+                      placeholder="Set…"
+                      value={direction ?? ''}
+                      onChange={(v) => onSetDirection(trade.id, v as Direction)}
+                      options={DIRECTION_OPTIONS}
+                    />
+                  )}
                 </div>
 
                 <span
                   className={`w-24 shrink-0 text-right text-xs font-medium ${
-                    amount == null ? 'text-accent' : amount < 0 ? 'text-negative' : 'text-positive'
+                    saved ? 'text-foregroundMuted' : amount == null ? 'text-accent' : amount < 0 ? 'text-negative' : 'text-positive'
                   }`}
                 >
                   {amount == null ? '—' : formatPLN(amount)}
