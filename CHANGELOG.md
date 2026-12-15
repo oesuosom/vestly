@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The import window always shows the account it imports into** — the account list could be blank
+  while Continue still worked, so an import could go into an account you couldn't see. It happened
+  when you opened the window from an account whose type doesn't fit the file (an XTB file for an
+  IKZE account, say), and when you went back and swapped in a different kind of file. The account
+  you came from is now always listed and chosen, and after a swap the first account that fits the
+  new file is. An account you pick yourself is also kept when you go back (#173).
 - **Importing an XTB order confirmation again shows which trades you already have** — the preview
   said "2 of 2 trades to import", then "No changes were made". Trades already imported are now
   greyed, marked "Imported" and left out of the count, and Import is off when nothing is new. If
