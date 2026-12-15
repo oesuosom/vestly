@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Importing an XTB order confirmation again shows which trades you already have** — the preview
+  said "2 of 2 trades to import", then "No changes were made". Trades already imported are now
+  greyed, marked "Imported" and left out of the count, and Import is off when nothing is new. If
+  they were imported into another account, the preview names it. A file with both new and already
+  imported trades no longer counts both on the last screen (#176).
 - **ETF is written "ETF" in every import** — the category picker in XTB's create-holdings step
   and the eMakler preview's category for a holding already held wrote it "Etf". Every screen now
   takes its category names from one shared list (#175).

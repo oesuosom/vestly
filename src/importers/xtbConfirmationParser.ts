@@ -445,12 +445,16 @@ export function signedAmountPLN(trade: ParsedTrade, type: 'buy' | 'sell'): numbe
 }
 
 /**
- * Convert confirmed trades into transactions.
- *
- * `externalId` is namespaced with an `xtb-order:` prefix because XTB's order
- * numbers live in a different ID space from the Cash Operations export's `ID`
- * column — see tradeDedup.ts for how overlap between the two is caught.
+ * The `externalId` a trade is saved under. It is namespaced with an
+ * `xtb-order:` prefix because XTB's order numbers live in a different ID space
+ * from the Cash Operations export's `ID` column — see tradeDedup.ts for how
+ * overlap between the two is caught.
  */
+export function tradeExternalId(trade: ParsedTrade): string {
+  return `xtb-order:${trade.orderNo}`
+}
+
+/** Convert confirmed trades into transactions. */
 export function tradesToTransactions(
   trades: ParsedTrade[],
   accountId: string,
@@ -477,7 +481,7 @@ export function tradesToTransactions(
       pricePerUnitPLN: Math.abs(amountPLN) / trade.quantity,
       originalCurrency: trade.currency,
       pricePerUnitOriginal: trade.unitPriceOriginal,
-      externalId: `xtb-order:${trade.orderNo}`,
+      externalId: tradeExternalId(trade),
       comment: `${type === 'buy' ? 'Kupno' : 'Sprzedaż'} ${trade.quantity} ${trade.ticker}.${trade.exchange} @ ${trade.unitPriceOriginal} ${trade.currency}`,
       source: 'xtb_confirmation' as const,
       createdAt,

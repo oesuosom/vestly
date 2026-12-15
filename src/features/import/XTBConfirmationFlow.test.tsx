@@ -64,6 +64,12 @@ const tradeBox = (ticker: string) => screen.getByRole('checkbox', { name: new Re
 const tradeRow = (ticker: string) => tradeBox(ticker).closest('label')!.parentElement as HTMLElement
 const saved = () => portfolio.transactions.map((t) => [t.type, t.ticker, t.quantity, t.amountPLN, t.externalId])
 
+/** The statement's KRU buy as an earlier import saved it. */
+const savedKru = (fields: Parameters<typeof makeBuy>[0] = {}) => makeBuy({
+  accountId: 'xtb', ticker: 'KRU', quantity: 0.25, amountPLN: -99.125,
+  date: '2026-09-08T09:02:54.000Z', externalId: 'xtb-order:1000000001', source: 'xtb_confirmation', ...fields,
+})
+
 /** Import, then skip creating holdings, up to the done screen. */
 async function importAndFinish() {
   fireEvent.click(importButton())
@@ -170,17 +176,74 @@ describe('XTB order confirmations: preview', () => {
     ])
   })
 
-  it('importing the same statement again saves nothing twice', async () => {
+  it('importing the same statement again shows its trades as already imported, with nothing to import (#176)', async () => {
     renderFlow()
     await screen.findByText('2 of 2 trades to import')
     await importAndFinish()
     cleanup()
 
     renderFlow()
-    await screen.findByText('2 of 2 trades to import')
-    fireEvent.click(importButton())
-    expect(await screen.findByText('No changes were made.')).toBeTruthy()
+    expect(await screen.findByText('0 of 2 trades to import')).toBeTruthy()
+    expect(screen.getByText('2 already imported')).toBeTruthy()
+    // Each row keeps its amount, and says Imported where Buy or Sell is picked.
+    expect(tradeRow('KRU').textContent).toBe('KRUKRUK SA0,25 @ 396,50 PLN · 8 Sep 2026Imported-99 PLN')
+    expect(tradeRow('PKN').textContent).toBe('PKNORLEN SA2 @ 60,00 PLN · 9 Sep 2026Imported119 PLN')
+    for (const ticker of ['KRU', 'PKN']) {
+      expect(tradeBox(ticker).checked).toBe(false)
+      expect(tradeBox(ticker).disabled).toBe(true)
+    }
+    expect(screen.getByRole('checkbox', { name: 'Import KRU, order 1000000001, already imported' })).toBeTruthy()
+    expect(screen.queryByText(/like a transaction you already have/)).toBeNull()
+    expect(importButton().disabled).toBe(true)
     expect(portfolio.transactions).toHaveLength(2)
+  })
+
+  it('with one trade already imported, imports and reports only the new one (#176)', async () => {
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([savedKru()]))
+    renderFlow()
+    expect(await screen.findByText('1 of 2 trades to import')).toBeTruthy()
+    expect(screen.getByText('1 already imported')).toBeTruthy()
+    expect(tradeBox('PKN').checked).toBe(true)
+    expect(importButton().textContent).toBe('Import 1 trade')
+
+    await importAndFinish()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onComplete.mock.calls[0][0]).toBe('1 transaction imported.')
+    expect(saved()).toEqual([
+      ['buy', 'KRU', 0.25, -99.125, 'xtb-order:1000000001'],
+      ['sell', 'PKN', 2, 119, 'xtb-order:1000000002'],
+    ])
+  })
+
+  it('names the account when a trade was imported into another one (#176)', async () => {
+    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([
+      makeAccount({ id: 'xtb', name: 'Example Broker' }),
+      makeAccount({ id: 'other', name: 'Second Broker' }),
+    ]))
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([savedKru({ accountId: 'other' })]))
+    renderFlow()
+    expect(await screen.findByText('1 already imported into Second Broker')).toBeTruthy()
+    expect(tradeBox('KRU').disabled).toBe(true)
+  })
+
+  it('an already imported trade needs no direction, and shows the amount it was saved with (#176)', async () => {
+    // Its picture can't be read; it was set to Sell by hand the first time.
+    pages = [confirmationPage([{ ...KRU_ROW, badge: null }])]
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([savedKru({ type: 'sell', amountPLN: 99.125 })]))
+    renderFlow()
+    expect(await screen.findByText('1 already imported')).toBeTruthy()
+    expect(screen.queryByText(/could not be read automatically/)).toBeNull()
+    expect(within(tradeRow('KRU')).getByText('99 PLN')).toBeTruthy()
+  })
+
+  it('a new order just like one already imported is not taken for it (#176)', async () => {
+    // The same stock, size and price bought twice that day, as two orders.
+    pages = [confirmationPage([KRU_ROW, { ...KRU_ROW, orderNo: '1000000009' }])]
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([savedKru()]))
+    renderFlow()
+    expect(await screen.findByText('1 of 2 trades to import')).toBeTruthy()
+    expect(screen.queryByText(/like a transaction you already have/)).toBeNull()
+    expect((screen.getByRole('checkbox', { name: 'Import KRU, order 1000000009' }) as HTMLInputElement).checked).toBe(true)
   })
 
   it('says so when the statements hold no orders, and lists why per file', async () => {
