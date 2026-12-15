@@ -23,6 +23,16 @@ export function eodhdUrl(endpoint: 'real-time' | 'eod' | 'div' | 'splits', ticke
   return `${EODHD_BASE}/${endpoint}/${encodeURIComponent(ticker)}?${new URLSearchParams(params)}`
 }
 
+/**
+ * Whether EODHD answered that it has nothing for a ticker, rather than
+ * refusing or failing for now. Refusals pass: 402 is the daily limit (reset at
+ * midnight GMT; a refused request doesn't count towards it), 429 too many a
+ * minute, 401 a wrong key, 5xx trouble on its side.
+ */
+export function eodhdHasNone(status: number): boolean {
+  return status === 403 || status === 404 || status === 422
+}
+
 // ─────────────────────────────────────────
 // EODHD API response shapes
 // ─────────────────────────────────────────
@@ -98,12 +108,12 @@ export const eodhdProvider: PriceProvider = {
         try {
           const res = await fetch(url)
           if (!res.ok) {
-            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: `HTTP ${res.status}` }
+            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: `HTTP ${res.status}`, noPrice: eodhdHasNone(res.status) }
           }
           const data = await res.json() as EODHDQuote
           const rawPrice = data.close ?? data.previousClose
           if (!rawPrice || isNaN(rawPrice)) {
-            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: 'No price returned' }
+            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: 'No price returned', noPrice: true }
           }
           return {
             holdingId: t.holdingId,

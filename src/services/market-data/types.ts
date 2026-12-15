@@ -18,6 +18,11 @@ export type PriceResult = {
   currency: string    // original currency before conversion ('GBX' for pence)
   fetchedAt: string
   error?: string
+  /**
+   * With `error`: the provider answered, and has no price for this one. Asking
+   * again soon won't help, unlike a refused or failed request (#184).
+   */
+  noPrice?: boolean
 }
 
 export type PriceProviderSupport = {
@@ -44,11 +49,19 @@ export type PriceCacheEntry = {
   price: number
   currency: string
   fetchedAt: string
+  /** What the price is for (`pricedAs`). Missing on prices saved before #184, which are fetched again. */
+  pricedAs?: string
 }
 
+/** A holding whose price couldn't be fetched, and when to ask by itself again. */
+export type PriceMiss = {
+  holdingId: string
+  pricedAs: string
+  retryAt: string
+}
+
+/** Each holding has its own time, so a refresh of some says nothing about the rest (#184). */
 export type PriceCache = {
   entries: PriceCacheEntry[]
-  cachedAt: string  // ISO timestamp of the cache write
-  /** Price providers that were on when the cache was written, e.g. "eodhd,coingecko". */
-  providers?: string
+  misses?: PriceMiss[]
 }

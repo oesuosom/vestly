@@ -25,8 +25,6 @@ export function holdingFieldsFromForm(data: HoldingFormValues): HoldingFormField
 
 export type HoldingEdit = {
   patch: HoldingFormFields
-  /** The price currency that applies changed: cached prices were converted from the old one. */
-  currencyChanged: boolean
   /** The current price has to be fetched again to be in the new currency (no exact rescale). */
   needsPriceRefresh: boolean
 }
@@ -42,12 +40,11 @@ export function holdingEditFromForm(before: Holding, data: HoldingFormValues): H
   const patch = holdingFieldsFromForm(data)
   const from = holdingPriceCurrency(before)
   const to = holdingPriceCurrency({ ...before, ...patch })
-  const currencyChanged = from !== to
   const priced = !!(patch.ticker && patch.exchange)
-  if (!currencyChanged || !priced || patch.currentPrice !== before.currentPrice) {
-    return { patch, currencyChanged, needsPriceRefresh: false }
+  if (from === to || !priced || patch.currentPrice !== before.currentPrice) {
+    return { patch, needsPriceRefresh: false }
   }
   const factor = rescaleFactor(from, to)
-  if (factor === undefined) return { patch, currencyChanged, needsPriceRefresh: true }
-  return { patch: { ...patch, currentPrice: before.currentPrice * factor }, currencyChanged, needsPriceRefresh: false }
+  if (factor === undefined) return { patch, needsPriceRefresh: true }
+  return { patch: { ...patch, currentPrice: before.currentPrice * factor }, needsPriceRefresh: false }
 }

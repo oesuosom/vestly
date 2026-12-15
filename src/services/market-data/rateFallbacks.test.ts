@@ -175,11 +175,12 @@ describe('dividend amounts', () => {
       settings,
     )
 
-    expect(Object.fromEntries(result.map((d) => [d.ticker, d.estimatedPLN]))).toEqual({
+    expect(Object.fromEntries(result.dividends.map((d) => [d.ticker, d.estimatedPLN]))).toEqual({
       EURS: 42.5, // 1 EUR × 4.25 × 10, not at the USD rate
       NOCR: 85, // no currency given: the holding's own, EUR
       PNCE: 25, // 50 pence = 0.50 GBP × 5 × 10
     })
+    expect(result.incomplete).toBe(true)
   })
 })
 

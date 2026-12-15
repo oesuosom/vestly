@@ -23,7 +23,7 @@ import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calcul
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
 import { formatPLN, formatPercent, formatDate, formatQuantity } from '@/utils/formatters'
 import { accountNameTaken, accountPath, findAccountBySlug } from '@/domain/accountSlugs'
-import { fetchAllPrices, invalidatePriceCache } from '@/services/market-data/priceFetcher'
+import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -470,8 +470,6 @@ export function AccountDetail() {
   function handleEditHolding(data: HoldingFormValues) {
     if (!editingHolding || !account) return
     const edit = holdingEditFromForm(editingHolding, data)
-    // Prices cached before were converted from the old currency.
-    if (edit.currencyChanged) invalidatePriceCache()
     updateHolding(editingHolding.id, edit.patch)
     setEditingHolding(null)
     // A currency change a rescale can't follow (e.g. USD → GBP): fetch the price again.

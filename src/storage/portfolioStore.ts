@@ -60,6 +60,8 @@ export type DividendCacheEntry = {
 export type DividendCache = {
   dividends: DividendCacheEntry[]
   cachedAt: string
+  /** Some couldn't be fetched, so it's asked for again after an hour, not a day (#184). */
+  incomplete?: boolean
 }
 
 /** One stored news headline about a holding (#134). */

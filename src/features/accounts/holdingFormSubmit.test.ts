@@ -26,30 +26,29 @@ describe('holdingEditFromForm', () => {
   it('changes nothing about the price when the currency stays', () => {
     expect(holdingEditFromForm(before, form())).toEqual({
       patch: expect.objectContaining({ currentPrice: 50, chosenCurrency: undefined }),
-      currencyChanged: false,
       needsPriceRefresh: false,
     })
   })
 
   it('GBX → GBP rescales the current price by 100 at once', () => {
     const edit = holdingEditFromForm(before, form({ chosenCurrency: 'GBP' }))
-    expect(edit).toMatchObject({ patch: { chosenCurrency: 'GBP', currentPrice: 5000 }, currencyChanged: true, needsPriceRefresh: false })
+    expect(edit).toMatchObject({ patch: { chosenCurrency: 'GBP', currentPrice: 5000 }, needsPriceRefresh: false })
   })
 
   it('Reset brings the learned currency back, rescaling the price back', () => {
     const chosen = { ...before, chosenCurrency: 'GBP', currentPrice: 5000 }
     const edit = holdingEditFromForm(chosen, form({ currentPrice: 5000 }))
-    expect(edit).toMatchObject({ patch: { chosenCurrency: undefined, currentPrice: 50 }, currencyChanged: true })
+    expect(edit).toMatchObject({ patch: { chosenCurrency: undefined, currentPrice: 50 } })
   })
 
   it('a change that needs another rate asks for the price again', () => {
     const edit = holdingEditFromForm(before, form({ chosenCurrency: 'USD' }))
-    expect(edit).toMatchObject({ patch: { currentPrice: 50 }, currencyChanged: true, needsPriceRefresh: true })
+    expect(edit).toMatchObject({ patch: { currentPrice: 50 }, needsPriceRefresh: true })
   })
 
   it('a price typed in the same edit is kept as typed', () => {
     const edit = holdingEditFromForm(before, form({ chosenCurrency: 'GBP', currentPrice: 4321 }))
-    expect(edit).toMatchObject({ patch: { currentPrice: 4321 }, currencyChanged: true, needsPriceRefresh: false })
+    expect(edit).toMatchObject({ patch: { currentPrice: 4321 }, needsPriceRefresh: false })
   })
 
   it('a holding without ticker and exchange keeps its price: nothing converts it', () => {

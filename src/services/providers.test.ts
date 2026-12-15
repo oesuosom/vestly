@@ -116,7 +116,7 @@ describe('Anthropic', () => {
 describe('EODHD', () => {
   it('gets no price, rate or dividend request while off, even with a key saved', async () => {
     await fetchAllPrices([account([usStock])], allOff, { forceRefresh: true })
-    expect(await fetchUpcomingDividends([usStock], allOff)).toEqual([])
+    expect(await fetchUpcomingDividends([usStock], allOff)).toEqual({ dividends: [], incomplete: false })
     await expect(eodhdProvider.fetchPrices([{ holdingId: 'h-us', ticker: 'EXMP', exchange: 'US' }], allOff))
       .rejects.toThrow(ProviderOffError)
     expect(called('/api/eodhd')).toEqual([])

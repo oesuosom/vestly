@@ -16,6 +16,7 @@ import {
 import { todayISO } from '@/utils/today'
 
 const DIVIDEND_TTL_MS = 24 * 60 * 60 * 1000   // 24 hours
+const DIVIDEND_RETRY_MS = 60 * 60 * 1000      // 1 hour, when some couldn't be fetched
 const NEWS_TTL_MS = 60 * 60 * 1000            // 1 hour
 
 /**
@@ -179,7 +180,7 @@ export function usePortfolioInsight(
         // Dividends — use cache if fresh
         let dividends = (() => {
           const dc = getDividendCache()
-          return dc && isFresh(dc.cachedAt, DIVIDEND_TTL_MS) ? dc.dividends : null
+          return dc && isFresh(dc.cachedAt, dc.incomplete ? DIVIDEND_RETRY_MS : DIVIDEND_TTL_MS) ? dc.dividends : null
         })()
 
         // News — use cache if fresh
@@ -205,8 +206,8 @@ export function usePortfolioInsight(
         ])
 
         if (freshDividends !== null) {
-          dividends = freshDividends
-          saveDividendCache({ dividends: freshDividends, cachedAt: new Date().toISOString() })
+          dividends = freshDividends.dividends
+          saveDividendCache({ ...freshDividends, cachedAt: new Date().toISOString() })
         }
 
         if (freshNews !== null) {

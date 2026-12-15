@@ -36,12 +36,12 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 
 | Key | Holds | TTL | Defined in |
 |-----|-------|-----|-----------|
-| `ft_price_cache_v3` | live prices, PLN | **23 h** | `services/market-data/priceFetcher.ts` |
+| `ft_price_cache_v3` | live prices, PLN, and which couldn't be fetched | **23 h** per holding; a failed one is tried again after 1 h | `services/market-data/priceFetcher.ts` |
 | `ft_historical_prices_v7` | per-holding daily price series, stored compactly (see [Storage footprint](#storage-footprint)) | **7 d** | `storage/historicalPriceStorage.ts` |
 | `ft_stock_splits` | splits looked up for stocks no price history covers, by ticker | none (one lookup per stock) | `storage/splitStorage.ts` |
 | `ft_insight_cache` | portfolio-level AI summary | **4 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_account_insight_<accountId>` | per-account AI summary | **7 d** | `hooks/useAccountInsight.ts` |
-| `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h** | `hooks/usePortfolioInsight.ts` |
+| `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h**, or 1 h when some couldn't be fetched | `hooks/usePortfolioInsight.ts` |
 | `ft_news_cache` | headlines for held tickers | **1 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_no_div_cache` | negative cache: tickers known to pay no dividend | **7 d** | `services/market-data/eodhdDividends.ts` |
 

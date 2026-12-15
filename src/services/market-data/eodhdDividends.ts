@@ -2,7 +2,7 @@ import type { Holding } from '@/types'
 import type { DividendCacheEntry } from '@/storage/portfolioStore'
 import { getNoDivCache, saveNoDivCache } from '@/storage/portfolioStore'
 import { toEODHDTicker } from './tickerUtils'
-import { eodhdProvider, eodhdUrl } from './eodhd'
+import { eodhdHasNone, eodhdProvider, eodhdUrl } from './eodhd'
 import { currencyCode, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 
@@ -22,18 +22,28 @@ export function dividendCurrency(reported: string | null | undefined, holding: H
   return currencyCode(reported) ?? holdingPriceCurrency(holding)
 }
 
+export type UpcomingDividends = {
+  dividends: DividendCacheEntry[]
+  /**
+   * A request (a stock's dividends, or a rate to convert one) was refused or
+   * failed, so some may be missing: not the same as none coming up (#184).
+   */
+  incomplete: boolean
+}
+
 /** Upcoming dividends from EODHD. Empty, with no request, while EODHD is off. */
 export async function fetchUpcomingDividends(
   holdings: Holding[],
   settings: ProviderSettings,
-): Promise<DividendCacheEntry[]> {
-  if (!isProviderOn(settings, 'eodhd')) return []
+): Promise<UpcomingDividends> {
+  const none: UpcomingDividends = { dividends: [], incomplete: false }
+  if (!isProviderOn(settings, 'eodhd')) return none
   const eodhdApiKey = settings.priceProvider.apiKey
 
   const eligible = holdings.filter(
     (h) => h.ticker && !h.isSynthetic && h.exchange !== 'CC'
   )
-  if (eligible.length === 0) return []
+  if (eligible.length === 0) return none
 
   const today = new Date()
   const from = today.toISOString().slice(0, 10)
@@ -49,7 +59,7 @@ export async function fetchUpcomingDividends(
     return !cachedAt || now - new Date(cachedAt).getTime() >= NO_DIV_TTL_MS
   })
 
-  if (toFetch.length === 0) return []
+  if (toFetch.length === 0) return none
 
   // Each currency's PLN rate, fetched once when a dividend needs it. A rate
   // that can't be fetched is none: that dividend is left out, not guessed.
@@ -64,14 +74,14 @@ export async function fetchUpcomingDividends(
     return rate
   }
 
-  type FetchResult = { eodhdTicker: string; entry: DividendCacheEntry | null; is404: boolean }
+  type FetchResult = { eodhdTicker: string; entry: DividendCacheEntry | null; is404: boolean; failed?: boolean }
 
   const results = await Promise.allSettled(
     toFetch.map(async (h): Promise<FetchResult> => {
       const eodhdTicker = toEODHDTicker(h.ticker!, h.exchange ?? 'US')
       const url = eodhdUrl('div', eodhdTicker, { api_token: eodhdApiKey, from, to, fmt: 'json' })
       const res = await fetch(url)
-      if (!res.ok) return { eodhdTicker, entry: null, is404: res.status === 404 }
+      if (!res.ok) return { eodhdTicker, entry: null, is404: res.status === 404, failed: !eodhdHasNone(res.status) }
       const data = (await res.json()) as EODHDDividend[]
       if (!Array.isArray(data) || data.length === 0) return { eodhdTicker, entry: null, is404: false }
 
@@ -83,7 +93,7 @@ export async function fetchUpcomingDividends(
 
       const currency = dividendCurrency(next.currency, h)
       const rate = await rateFor(currency)
-      if (rate === undefined) return { eodhdTicker, entry: null, is404: false }
+      if (rate === undefined) return { eodhdTicker, entry: null, is404: false, failed: true }
       const valueInPln = priceToPLN(next.value, currency, rate)
       const exDate = new Date(next.ex_date)
       const daysUntil = Math.round((exDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
@@ -113,7 +123,8 @@ export async function fetchUpcomingDividends(
   }
   if (noDivChanged) saveNoDivCache({ tickers: updatedTickers })
 
-  return results
+  const incomplete = results.some((r) => r.status === 'rejected' || r.value.failed)
+  const dividends = results
     .filter(
       (r): r is PromiseFulfilledResult<FetchResult> =>
         r.status === 'fulfilled' && r.value.entry !== null
@@ -121,4 +132,5 @@ export async function fetchUpcomingDividends(
     .map((r) => r.value.entry!)
     .sort((a, b) => a.daysUntil - b.daysUntil)
     .slice(0, 5)
+  return { dividends, incomplete }
 }

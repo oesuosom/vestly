@@ -14,7 +14,7 @@ function SynchronizeSpinning({ size, className }: { size?: number; className?: s
 import { Toggle } from '@/components/ui/Toggle'
 import { useSettings } from '@/context/SettingsContext'
 import { usePortfolio } from '@/context/PortfolioContext'
-import { fetchAllPrices } from '@/services/market-data/priceFetcher'
+import { fetchAllPrices, forgetPriceMisses } from '@/services/market-data/priceFetcher'
 import {
   clearHistoricalPricesCache,
   saveHistoricalPricesCache,
@@ -275,7 +275,10 @@ export function MarketDataSettingsPage() {
             <ApiKeyRow
               provider="EODHD"
               savedKey={priceProvider.apiKey}
-              onSave={(key) => updatePriceProvider('eodhd', key, priceProvider.enabled)}
+              onSave={(key) => {
+                updatePriceProvider('eodhd', key, priceProvider.enabled)
+                forgetPriceMisses()
+              }}
             />
           )}
           <ProviderRow
@@ -319,6 +322,7 @@ export function MarketDataSettingsPage() {
               savedKey={coinGeckoApiKey}
               onSave={(key) => {
                 updateCoinGeckoApiKey(key)
+                forgetPriceMisses()
                 clearHistoricalPricesCache()
               }}
               isLast

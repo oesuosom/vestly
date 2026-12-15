@@ -19,6 +19,7 @@ vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => ({ accounts: 
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -58,5 +59,22 @@ describe('MarketDataSettingsPage — icon buttons', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show CoinGecko settings' }))
     expect(screen.getByRole('button', { name: 'Show CoinGecko API key' })).toBeTruthy()
+  })
+})
+
+describe('MarketDataSettingsPage — a new key (#184)', () => {
+  it('lets prices that could not be fetched be asked for again at once, keeping the rest', () => {
+    const saved = { holdingId: 'h1', price: 50, currency: 'PLN', fetchedAt: '2026-12-10T09:00:00.000Z', pricedAs: 'AAA|PL|' }
+    const miss = { holdingId: 'h2', pricedAs: 'BBB|PL|', retryAt: '2026-12-10T10:00:00.000Z' }
+    localStorage.setItem('ft_price_cache_v3', JSON.stringify({ entries: [saved], misses: [miss] }))
+
+    render(<MarketDataSettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show EODHD settings' }))
+    const key = screen.getByPlaceholderText(/key/i)
+    fireEvent.change(key, { target: { value: 'fake-new-key' } })
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    expect(settings.updatePriceProvider).toHaveBeenCalledWith('eodhd', 'fake-new-key', expect.anything())
+    expect(JSON.parse(localStorage.getItem('ft_price_cache_v3')!)).toEqual({ entries: [saved] })
   })
 })
