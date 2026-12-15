@@ -33,7 +33,7 @@ import { XTBConfirmationFlow } from './XTBConfirmationFlow'
 import { FORMAT_SPECS, type BadgeVariant } from './importFormats'
 import { RevolutStatementFlow } from './RevolutStatementFlow'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import type { AccountType } from '@/types'
+import type { Account, AccountType } from '@/types'
 import { Cross, Clipboard, FolderOpenedBold } from '@/generated/icons'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
@@ -101,8 +101,9 @@ export function UnifiedImportModal({
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
   const [detecting, setDetecting] = useState(false)
 
-  // Account selection
-  const [selectedAccountId, setSelectedAccountId] = useState<string>(preselectedAccountId ?? '')
+  // Account selection: the account picked in the dropdown, or '' before one is.
+  // Continue stores the account shown there, so it can't change during the import.
+  const [selectedAccountId, setSelectedAccountId] = useState('')
 
   // CSV data prepared for CSVImportFlow (populated when advancing from account step)
   const [csvHeaders, setCsvHeaders] = useState<string[]>([])
@@ -129,21 +130,34 @@ export function UnifiedImportModal({
     return FORMAT_SPECS[primaryFormatType].accounts
   }, [primaryFormatType])
 
-  /** Accounts filtered to suggested types (or all if no suggestion). */
+  /**
+   * Accounts filtered to suggested types (or all if no suggestion), and always
+   * the account the window was opened from: its type may not be suggested and
+   * still be right, e.g. an XTB file for an IKE or IKZE at XTB.
+   */
   const accountOptions: DropdownOption[] = useMemo(() => {
-    const filtered =
-      suggestedAccountTypes.length > 0
-        ? accounts.filter((a) => suggestedAccountTypes.includes(a.type))
-        : accounts
+    const fits = (a: Account) => suggestedAccountTypes.includes(a.type)
 
     // If suggestion yields no accounts, show all
-    const list = filtered.length > 0 ? filtered : accounts
+    const list = accounts.some(fits)
+      ? accounts.filter((a) => fits(a) || a.id === preselectedAccountId)
+      : accounts
 
     return list.map((a) => ({
       value: a.id,
       label: `${a.name} (${ACCOUNT_TYPE_LABELS[a.type]})`,
     }))
-  }, [accounts, suggestedAccountTypes])
+  }, [accounts, suggestedAccountTypes, preselectedAccountId])
+
+  /**
+   * The account the dropdown shows and the import goes into. Always one of
+   * `accountOptions`: the one picked, else the one the window was opened from,
+   * else the first suggested.
+   */
+  const targetAccountId =
+    [selectedAccountId, preselectedAccountId].find((id) => accountOptions.some((o) => o.value === id)) ??
+    accountOptions[0]?.value ??
+    ''
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.id === selectedAccountId),
@@ -161,7 +175,7 @@ export function UnifiedImportModal({
     setDragOver(false)
     setUploadedFiles([])
     setDetecting(false)
-    setSelectedAccountId(preselectedAccountId ?? '')
+    setSelectedAccountId('')
     setCsvHeaders([])
     setCsvRows([])
     setFlowDone(false)
@@ -208,20 +222,9 @@ export function UnifiedImportModal({
 
   // ─── Navigation ────────────────────────
 
-  function handleContinueToAccount() {
-    // Auto-select account if preselected or only one matching account
-    if (preselectedAccountId) {
-      setSelectedAccountId(preselectedAccountId)
-    } else if (accountOptions.length === 1) {
-      setSelectedAccountId(accountOptions[0].value)
-    } else if (!selectedAccountId && accountOptions.length > 0) {
-      setSelectedAccountId(accountOptions[0].value)
-    }
-    setStep('account')
-  }
-
   async function handleContinueToFlow() {
-    if (!selectedAccountId || !primaryFormat) return
+    if (!targetAccountId || !primaryFormat) return
+    setSelectedAccountId(targetAccountId)
 
     // For CSV-based formats, pre-parse the CSV text
     const csvFormats: DetectedFormatType[] = ['pko_ike', 'unknown_csv']
@@ -323,7 +326,7 @@ export function UnifiedImportModal({
             <Button
               variant="primary"
               type="button"
-              onClick={handleContinueToAccount}
+              onClick={() => setStep('account')}
               disabled={!canContinueUpload}
               className="w-20"
             >
@@ -348,7 +351,7 @@ export function UnifiedImportModal({
                   )}
                 </label>
                 <Dropdown
-                  value={selectedAccountId}
+                  value={targetAccountId}
                   onChange={setSelectedAccountId}
                   options={accountOptions}
                   portal
@@ -369,7 +372,7 @@ export function UnifiedImportModal({
               variant="primary"
               type="button"
               onClick={() => void handleContinueToFlow()}
-              disabled={!selectedAccountId}
+              disabled={!targetAccountId}
               className="w-20"
             >
               Continue

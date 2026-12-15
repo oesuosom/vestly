@@ -151,6 +151,13 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name }) a
 const continueButton = () => button('Continue')
 /** The account dropdown's trigger, which shows the chosen account. */
 const accountTrigger = () => button(/\((Brokerage|IKZE|IKE|Crypto|Savings)\)$/)
+/** Opens the account dropdown, reads its choices and closes it again. */
+function accountChoices() {
+  fireEvent.click(accountTrigger())
+  const choices = within(document.body.lastElementChild as HTMLElement).getAllByRole('button').map((b) => b.textContent)
+  fireEvent.pointerDown(document.body)
+  return choices
+}
 const option = (name: string) =>
   within(document.body.lastElementChild as HTMLElement).getByRole('button', { name })
 
@@ -260,6 +267,20 @@ describe('import window: choosing the account', () => {
     expect(accountTrigger().textContent).toBe('Second Broker (Brokerage)')
   })
 
+  it('opened from an account whose type doesn’t fit the file, lists it, shows it and imports into it (#173)', async () => {
+    // XTB offers IKZE accounts too, so the page's account may be the right one.
+    renderWindow({ preselectedAccountId: 'ikze' })
+    await choose(xtbCSV())
+    fireEvent.click(continueButton())
+
+    expect(accountTrigger().textContent).toBe('Example IKZE (IKZE)')
+    expect(accountChoices()).toEqual(['Example Broker (Brokerage)', 'Second Broker (Brokerage)', 'Example IKZE (IKZE)'])
+
+    fireEvent.click(continueButton())
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 2 transactions' }))
+    await waitFor(() => expect(portfolio.transactions.map((t) => t.accountId)).toEqual(['ikze', 'ikze']))
+  })
+
   it('with no accounts, says to create one first and Continue is off', async () => {
     seed([])
     renderWindow()
@@ -349,6 +370,40 @@ describe('import window: Back and Close', () => {
 
     fireEvent.click(button('Back'))
     expect(accountTrigger().textContent).toBe('Second Broker (Brokerage)')
+  })
+
+  it('Back and a different kind of file: shows the first account that fits it, and imports into that one (#173)', async () => {
+    seed([...ACCOUNTS, makeAccount({ id: 'rev2', name: 'Second Crypto', type: 'crypto' })])
+    renderWindow()
+    await choose(xtbCSV())
+    fireEvent.click(continueButton())
+    fireEvent.click(accountTrigger())
+    fireEvent.click(option('Second Broker (Brokerage)'))
+
+    fireEvent.click(button('Back'))
+    fireEvent.click(button('Remove cash_operations.csv'))
+    await choose(new File([''], REVOLUT, { type: 'application/pdf' }))
+    fireEvent.click(continueButton())
+
+    expect(accountTrigger().textContent).toBe('Example Crypto (Crypto)')
+    expect(accountChoices()).toEqual(['Example Crypto (Crypto)', 'Second Crypto (Crypto)'])
+
+    fireEvent.click(continueButton())
+    // The Revolut steps name the account they import into.
+    await screen.findByText('10 transactions to import')
+    expect(screen.getByText('Example Crypto')).toBeTruthy()
+  })
+
+  it('opened from an account, a different one picked in the list is kept after Back (#173)', async () => {
+    renderWindow({ preselectedAccountId: 'xtb2' })
+    await choose(xtbCSV())
+    fireEvent.click(continueButton())
+    fireEvent.click(accountTrigger())
+    fireEvent.click(option('Example Broker (Brokerage)'))
+
+    fireEvent.click(button('Back'))
+    fireEvent.click(continueButton())
+    expect(accountTrigger().textContent).toBe('Example Broker (Brokerage)')
   })
 
   it('Cancel forgets the files', async () => {

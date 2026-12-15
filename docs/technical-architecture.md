@@ -88,7 +88,7 @@ A typed wrapper over `Settings`, persisted to `ft_settings` on every change. It 
 
 ## Import system
 
-`UnifiedImportModal` in `features/import/` is the single entry point. Three steps: **upload** (CSV/XLS/XLSX/PDF, drag-drop or picker, format auto-detected), **account** (target account, pre-filtered to types that suit the detected format), then **flow** (delegates to the matching flow component).
+`UnifiedImportModal` in `features/import/` is the single entry point. Three steps: **upload** (CSV/XLS/XLSX/PDF, drag-drop or picker, format auto-detected), **account** (target account, pre-filtered to types that suit the detected format; the account the window was opened from is always listed, and the import goes into the account shown), then **flow** (delegates to the matching flow component).
 
 ### Detected formats
 
