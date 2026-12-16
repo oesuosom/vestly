@@ -94,7 +94,7 @@ describe('price history sources (#119)', () => {
   it('fetches the whole history when a catch-up comes from the other provider, instead of joining them', async () => {
     eodhdFails = true
     const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf('eodhd', 'eodhd,yahoo'))
-    expect(cache.histories[0]).toEqual({ holdingId: 'h', prices: ACTUAL, currency: 'PLN', source: 'yahoo', reportedCurrency: 'PLN', splits: [] })
+    expect(cache.histories[0]).toEqual({ holdingId: 'h', prices: ACTUAL, currency: 'PLN', source: 'yahoo', reportedCurrency: 'PLN', splits: [], askedAt: expect.any(String) })
     const chart = urls().filter((u) => u.includes('/chart/'))
     expect(chart[0]).toContain(period1Of('2026-01-05')) // the catch-up
     expect(chart.at(-1)).toContain(period1Of('2026-01-02')) // then in full

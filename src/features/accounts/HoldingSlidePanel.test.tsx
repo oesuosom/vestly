@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
@@ -350,5 +350,29 @@ describe('HoldingSlidePanel — price provider off', () => {
   it('shows no warning for a holding nothing can price, like a bond', () => {
     render(<HoldingSlidePanel holding={{ ...holding, category: 'bond' }} isOpen onClose={() => {}} />)
     expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
+  })
+})
+
+describe('HoldingSlidePanel — changing the ticker (#183)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks for the new price of that holding only', async () => {
+    settings.priceProvider = { id: 'eodhd', enabled: true, apiKey: 'fake-eodhd' }
+    const listed: Holding = { ...holding, ticker: 'AAA', exchange: 'PL' }
+    portfolio.accounts = [
+      { id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: '', lastUpdated: '', holdings: [listed, { ...listed, id: 'h2', ticker: 'BBB' }] },
+      { id: 'a2', name: 'Second Broker', type: 'brokerage', createdAt: '', lastUpdated: '', holdings: [{ ...listed, id: 'h3', accountId: 'a2', ticker: 'CCC' }] },
+    ]
+    const fetchMock = vi.fn(async (_url: unknown) => Response.json({ close: 50 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByDisplayValue('AAA'), { target: { value: 'NEW' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+    await waitFor(() => expect(portfolio.applyPrices).toHaveBeenCalled())
+
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('/real-time/NEW.WAR')])
+    expect(portfolio.applyPrices.mock.calls[0][0]).toEqual([expect.objectContaining({ holdingId: 'h1', price: 50 })])
   })
 })

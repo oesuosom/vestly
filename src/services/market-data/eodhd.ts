@@ -1,4 +1,4 @@
-import { toEODHDTicker } from './tickerUtils'
+import { stockKey, toEODHDTicker } from './tickerUtils'
 import { holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import type { NormalizedTicker, PriceProvider, PriceResult } from './types'
 import { assertProviderOn, type ProviderSettings } from '@/services/providers'
@@ -96,43 +96,40 @@ export const eodhdProvider: PriceProvider = {
       }
     }
 
-    // Fetch each ticker individually
-    const results = await Promise.all(
+    // One request per stock, however many holdings have it (#183).
+    type Quote = { rawPrice: number } | { error: string; noPrice?: boolean }
+    const quotes = new Map<string, Promise<Quote>>()
+    const quoteFor = (t: NormalizedTicker): Promise<Quote> => {
+      const key = stockKey(t.ticker, t.exchange)
+      const quote = quotes.get(key) ?? fetchQuote(t)
+      quotes.set(key, quote)
+      return quote
+    }
+    const fetchQuote = async (t: NormalizedTicker): Promise<Quote> => {
+      const url = eodhdUrl('real-time', toEODHDTicker(t.ticker, t.exchange), { api_token: apiKey, fmt: 'json' })
+      try {
+        const res = await fetch(url)
+        if (!res.ok) return { error: `HTTP ${res.status}`, noPrice: eodhdHasNone(res.status) }
+        const data = await res.json() as EODHDQuote
+        const rawPrice = data.close ?? data.previousClose
+        if (!rawPrice || isNaN(rawPrice)) return { error: 'No price returned', noPrice: true }
+        return { rawPrice }
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : 'Unknown error' }
+      }
+    }
+
+    return Promise.all(
       tickers.map(async (t): Promise<PriceResult> => {
         const currency = currencyOf(t)
+        const result = { holdingId: t.holdingId, currency, fetchedAt: now }
         const rateError = rateErrors.get(rateCurrency(currency))
         // No rate, no price: a price converted with another currency's rate would be wrong.
-        if (rateError) return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: rateError }
-        const eodhdTicker = toEODHDTicker(t.ticker, t.exchange)
-        const url = eodhdUrl('real-time', eodhdTicker, { api_token: apiKey, fmt: 'json' })
-        try {
-          const res = await fetch(url)
-          if (!res.ok) {
-            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: `HTTP ${res.status}`, noPrice: eodhdHasNone(res.status) }
-          }
-          const data = await res.json() as EODHDQuote
-          const rawPrice = data.close ?? data.previousClose
-          if (!rawPrice || isNaN(rawPrice)) {
-            return { holdingId: t.holdingId, price: 0, currency, fetchedAt: now, error: 'No price returned', noPrice: true }
-          }
-          return {
-            holdingId: t.holdingId,
-            price: priceToPLN(rawPrice, currency, rates.get(rateCurrency(currency))!),
-            currency,
-            fetchedAt: now,
-          }
-        } catch (err) {
-          return {
-            holdingId: t.holdingId,
-            price: 0,
-            currency,
-            fetchedAt: now,
-            error: err instanceof Error ? err.message : 'Unknown error',
-          }
-        }
+        if (rateError) return { ...result, price: 0, error: rateError }
+        const quote = await quoteFor(t)
+        if ('error' in quote) return { ...result, price: 0, ...quote }
+        return { ...result, price: priceToPLN(quote.rawPrice, currency, rates.get(rateCurrency(currency))!) }
       })
     )
-
-    return results
   },
 }

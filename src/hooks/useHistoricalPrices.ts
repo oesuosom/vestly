@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache } from '@/types'
-import { buildHistoricalPricesCache, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
+import { askedRecently, buildHistoricalPricesCache, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
 import { holdingPriceCurrency, withReportedCurrencies } from '@/domain/priceCurrency'
 import type { ProviderSettings } from '@/services/providers'
 import {
@@ -37,18 +37,24 @@ const DATA_STALE_DAYS = 4
 /**
  * True when any ticker/crypto holding's cached price series ends well before today — the
  * signature of a cache that froze and stopped advancing. Bonds (interpolated to today) and
- * holdings with no data (failed fetches, handled by the coverage check) are ignored.
+ * holdings with no data (failed fetches, handled by the coverage check) are ignored, and so
+ * is one that was just asked for: a delisted stock's prices never reach today (#183).
  */
-function cacheDataIsBehind(cache: HistoricalPricesCache | null, accounts: Account[]): boolean {
+function cacheDataIsBehind(
+  cache: HistoricalPricesCache | null,
+  accounts: Account[],
+  options: { retryFailed: boolean },
+): boolean {
   if (!cache) return false
-  const pricesById = new Map(cache.histories.map((h) => [h.holdingId, h.prices]))
+  const byId = new Map(cache.histories.map((h) => [h.holdingId, h]))
   const today = new Date()
   for (const account of accounts) {
     for (const holding of account.holdings) {
       const isFetched = !!(holding.ticker && holding.exchange) || holding.category === 'crypto'
       if (!isFetched) continue
-      const prices = pricesById.get(holding.id)
-      if (!prices || prices.length === 0) continue
+      const history = byId.get(holding.id)
+      if (!history || history.prices.length === 0 || askedRecently(history, options)) continue
+      const { prices } = history
       const lastDate = prices[prices.length - 1].date
       if (differenceInDays(today, parseISO(lastDate)) > DATA_STALE_DAYS) return true
     }
@@ -95,6 +101,7 @@ export function useHistoricalPrices(
   // so switching one on takes effect without a reload.
   const providers = historyProviderSignature(settings)
   const keys = `${settings.priceProvider.apiKey}|${settings.coinGeckoApiKey}`
+  const seenKeysRef = useRef(keys)
 
   // Latest settings for the effect below, which only re-runs on the strings above.
   const settingsRef = useRef(settings)
@@ -158,10 +165,6 @@ export function useHistoricalPrices(
     const today = todayISO()
     const cacheDate = cache?.fetchedAt ? localDateOf(cache.fetchedAt) : null
     const cacheIsFromPreviousDay = cacheDate !== null && cacheDate < today
-    // Also rebuild when the price data itself has stopped advancing (e.g. a cache frozen by
-    // an earlier bug). This heals on a plain page refresh instead of waiting for tomorrow's
-    // first open, since fetchedAt being today otherwise suppresses the daily rebuild.
-    const cacheIsBehind = cacheDataIsBehind(cache, accounts)
 
     // A provider switched on since the cache was built: fetch what it can now provide.
     const providerSwitchedOn = cache !== null &&
@@ -169,6 +172,16 @@ export function useHistoricalPrices(
 
     // Try again was pressed: refetch the series that came back empty.
     const retryRequested = retryToken !== handledRetryRef.current
+
+    // A request that failed may work now: don't wait the hour.
+    const retryFailed = retryRequested || providerSwitchedOn || seenKeysRef.current !== keys
+    seenKeysRef.current = keys
+
+    // Also rebuild when the price data itself has stopped advancing (e.g. every request was
+    // refused at the first open after a holiday). This heals on a plain page refresh instead
+    // of waiting for tomorrow's first open, since fetchedAt being today otherwise suppresses
+    // the daily rebuild.
+    const cacheIsBehind = cacheDataIsBehind(cache, accounts, { retryFailed })
 
     // A holding's price currency changed since its series was converted.
     const currencyChanged = cacheCurrencyIsStale(cache, accounts)
@@ -192,7 +205,7 @@ export function useHistoricalPrices(
     const cacheToReuse = cacheIsStale ? null : cache
     const builtWith = historyProviderSignature(settingsRef.current)
     const builtFor = holdingsKey
-    buildHistoricalPricesCache(accounts, settingsRef.current, cacheToReuse)
+    buildHistoricalPricesCache(accounts, settingsRef.current, cacheToReuse, { retryFailed })
       .then((newCache) => {
         saveHistoricalPricesCache(newCache)
         setHistoricalPrices(newCache)

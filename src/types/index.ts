@@ -259,6 +259,14 @@ export type HoldingPriceHistory = {
    * an empty history; the next fetch that answers drops it.
    */
   refusedBy?: 'yahoo'
+  /**
+   * When a provider was last asked for the prices. One that answered isn't
+   * asked again that day, even when the prices stop short of today (a delisted
+   * stock, say) (#183). Absent on bonds, and on caches built before it was stored.
+   */
+  askedAt?: string
+  /** That request was refused or failed, so it can be tried again after an hour. */
+  failed?: true
 }
 
 export type HistoricalPricesCache = {

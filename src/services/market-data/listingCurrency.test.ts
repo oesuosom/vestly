@@ -159,7 +159,7 @@ describe('price history: where the currency comes from', () => {
   it('uses what Yahoo reports when the holding has no currency, and says so', async () => {
     serve('GBp', 1000)
     const cache = await buildHistoricalPricesCache([account([uk()])], yahooOnly)
-    expect(cache.histories[0]).toEqual({ holdingId: 'uk', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', reportedCurrency: 'GBX', source: 'yahoo', splits: [] })
+    expect(cache.histories[0]).toEqual({ holdingId: 'uk', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', reportedCurrency: 'GBX', source: 'yahoo', splits: [], askedAt: expect.any(String) })
     expect(nbpCurrencies()).toEqual(['gbp'])
   })
 
@@ -192,7 +192,7 @@ describe('price history: where the currency comes from', () => {
     })
     const h: Holding = { ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX', purchaseDate: '2026-01-01' }
     const cache = await buildHistoricalPricesCache([account([h])], settings)
-    expect(cache.histories[0]).toEqual({ holdingId: 'gbx', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', source: 'eodhd', splits: [] })
+    expect(cache.histories[0]).toEqual({ holdingId: 'gbx', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', source: 'eodhd', splits: [], askedAt: expect.any(String) })
   })
 })
 

@@ -1,7 +1,7 @@
 import type { Holding } from '@/types'
 import type { DividendCacheEntry } from '@/storage/portfolioStore'
 import { getNoDivCache, saveNoDivCache } from '@/storage/portfolioStore'
-import { toEODHDTicker } from './tickerUtils'
+import { stockKey, toEODHDTicker } from './tickerUtils'
 import { eodhdHasNone, eodhdProvider, eodhdUrl } from './eodhd'
 import { currencyCode, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
@@ -31,7 +31,11 @@ export type UpcomingDividends = {
   incomplete: boolean
 }
 
-/** Upcoming dividends from EODHD. Empty, with no request, while EODHD is off. */
+/**
+ * Upcoming dividends from EODHD. Empty, with no request, while EODHD is off.
+ * A stock held in several accounts is asked for and listed once, with the
+ * amount for all its shares (#183).
+ */
 export async function fetchUpcomingDividends(
   holdings: Holding[],
   settings: ProviderSettings,
@@ -53,11 +57,16 @@ export async function fetchUpcomingDividends(
   // Skip tickers that returned 404 recently (no dividend data in EODHD)
   const noDivCache = getNoDivCache()
   const now = Date.now()
-  const toFetch = eligible.filter((h) => {
-    const eodhdTicker = toEODHDTicker(h.ticker!, h.exchange ?? 'US')
-    const cachedAt = noDivCache.tickers[eodhdTicker]
-    return !cachedAt || now - new Date(cachedAt).getTime() >= NO_DIV_TTL_MS
-  })
+  const stocks = new Map<string, { holding: Holding; quantity: number }>()
+  for (const h of eligible) {
+    const exchange = h.exchange ?? 'US'
+    const cachedAt = noDivCache.tickers[toEODHDTicker(h.ticker!, exchange)]
+    if (cachedAt && now - new Date(cachedAt).getTime() < NO_DIV_TTL_MS) continue
+    const key = stockKey(h.ticker!, exchange)
+    const stock = stocks.get(key)
+    stocks.set(key, { holding: stock?.holding ?? h, quantity: (stock?.quantity ?? 0) + h.quantity })
+  }
+  const toFetch = [...stocks.values()]
 
   if (toFetch.length === 0) return none
 
@@ -77,7 +86,7 @@ export async function fetchUpcomingDividends(
   type FetchResult = { eodhdTicker: string; entry: DividendCacheEntry | null; is404: boolean; failed?: boolean }
 
   const results = await Promise.allSettled(
-    toFetch.map(async (h): Promise<FetchResult> => {
+    toFetch.map(async ({ holding: h, quantity }): Promise<FetchResult> => {
       const eodhdTicker = toEODHDTicker(h.ticker!, h.exchange ?? 'US')
       const url = eodhdUrl('div', eodhdTicker, { api_token: eodhdApiKey, from, to, fmt: 'json' })
       const res = await fetch(url)
@@ -105,7 +114,7 @@ export async function fetchUpcomingDividends(
           name: h.name,
           exDividendDate: next.ex_date,
           daysUntil,
-          estimatedPLN: Math.round(valueInPln * h.quantity * 100) / 100,
+          estimatedPLN: Math.round(valueInPln * quantity * 100) / 100,
         },
         is404: false,
       }
