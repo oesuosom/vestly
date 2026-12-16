@@ -1,9 +1,9 @@
 import type { Account, Settings } from '@/types'
 import { knownPriceCurrency } from '@/domain/priceCurrency'
-import { priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
+import { pricedAs, priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
 import { eodhdProvider } from './eodhd'
 import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
-import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceProvider, PriceResult } from './types'
+import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceMiss, PriceProvider, PriceResult } from './types'
 import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } from '@/services/providers'
 
 // ─────────────────────────────────────────
@@ -21,6 +21,7 @@ async function fetchCryptoPrices(tickers: NormalizedTicker[], settings: Provider
   const unknownResults: PriceResult[] = unknown.map((t) => ({
     holdingId: t.holdingId, price: 0, currency: 'PLN', fetchedAt: now,
     error: `Unknown crypto ticker: ${t.ticker} — add it to the CoinGecko ID map`,
+    noPrice: true,
   }))
 
   if (known.length === 0) return unknownResults
@@ -36,6 +37,7 @@ async function fetchCryptoPrices(tickers: NormalizedTicker[], settings: Provider
         currency: 'PLN',
         fetchedAt: now,
         error: price == null ? `CoinGecko returned no price for ${t.ticker}` : undefined,
+        noPrice: price == null,
       }
     })
     return [...knownResults, ...unknownResults]
@@ -66,47 +68,62 @@ const PROVIDERS: Record<string, PriceProvider> = {
 // "DE" became XETRA and Amsterdam was added, so prices cached under v2 may be wrong.
 const CACHE_KEY = 'ft_price_cache_v3'
 const CACHE_MAX_AGE_MS = 23 * 60 * 60 * 1000  // 23 hours
+/** How long to leave a price alone after a refused or failed request, as the split lookup does. */
+const RETRY_AFTER_MS = 60 * 60 * 1000
 
 function readCache(): PriceCache | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as PriceCache
+    const cache = JSON.parse(raw) as PriceCache | null
+    return Array.isArray(cache?.entries) ? cache : null
   } catch {
     return null
   }
 }
 
-/** Which price providers are on — a cache written under another set is stale. */
-function providerSignature(settings: ProviderSettings): string {
-  return (['eodhd', 'coingecko'] as const).filter((id) => isProviderOn(settings, id)).join(',')
+/** Save the cache. Best-effort: without it, the prices are fetched again next time. */
+function writeCache(cache: PriceCache): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
+  } catch {
+    // Storage full or unavailable.
+  }
 }
 
-function writeCache(entries: PriceCacheEntry[], providers: string): PriceCache {
-  const cache: PriceCache = {
-    entries,
-    cachedAt: new Date().toISOString(),
-    providers,
-  }
-  localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
-  return cache
-}
+const isFresh = (entry: PriceCacheEntry, now: number) => now - Date.parse(entry.fetchedAt) < CACHE_MAX_AGE_MS
+const isWaiting = (miss: PriceMiss, now: number) => now < Date.parse(miss.retryAt)
 
 /**
- * Drop cached prices, so the next refresh fetches and converts again: for
- * when a holding's price currency was learned after its price was cached.
+ * Add what was just fetched to what's saved, holding by holding (#184): a
+ * refresh of one holding or account leaves the others' times alone, and a
+ * price that couldn't be fetched is saved as missing, not as up to date,
+ * unless a recent one is saved already. Read again here, not before the
+ * request, so two refreshes at once both count.
  */
-export function invalidatePriceCache(): void {
-  try {
-    localStorage.removeItem(CACHE_KEY)
-  } catch {
-    // Storage unavailable: nothing cached to drop.
+function saveResults(results: PriceResult[], pricedAsById: Map<string, string>): void {
+  const now = Date.now()
+  const saved = readCache()
+  const entries = new Map((saved?.entries ?? []).filter((e) => isFresh(e, now)).map((e) => [e.holdingId, e]))
+  const misses = new Map((saved?.misses ?? []).filter((m) => isWaiting(m, now)).map((m) => [m.holdingId, m]))
+  for (const { holdingId, price, currency, fetchedAt, error, noPrice } of results) {
+    const pricedAs = pricedAsById.get(holdingId) ?? ''
+    misses.delete(holdingId)
+    if (!error) {
+      entries.set(holdingId, { holdingId, price, currency, fetchedAt, pricedAs })
+    } else if (entries.get(holdingId)?.pricedAs !== pricedAs) {
+      entries.delete(holdingId)
+      const wait = noPrice ? CACHE_MAX_AGE_MS : RETRY_AFTER_MS
+      misses.set(holdingId, { holdingId, pricedAs, retryAt: new Date(now + wait).toISOString() })
+    }
   }
+  writeCache({ entries: [...entries.values()], misses: [...misses.values()] })
 }
 
-function isCacheFresh(cache: PriceCache): boolean {
-  const age = Date.now() - new Date(cache.cachedAt).getTime()
-  return age < CACHE_MAX_AGE_MS
+/** Ask again for prices that couldn't be fetched, without the wait: for when a key was changed. */
+export function forgetPriceMisses(): void {
+  const saved = readCache()
+  if (saved?.misses?.length) writeCache({ entries: saved.entries })
 }
 
 // ─────────────────────────────────────────
@@ -116,8 +133,8 @@ function isCacheFresh(cache: PriceCache): boolean {
 export type FetchAllPricesResult = {
   results: PriceResult[]
   warnings: string[]
+  /** Nothing was asked for: every price is saved and recent, or waiting to be tried again. */
   fromCache: boolean
-  cachedAt: string | null
   /**
    * The new prices, for `applyPriceUpdates` (`domain/priceUpdates`). Undefined when results came from
    * cache. Nothing is saved here: the request takes time, and the accounts it
@@ -136,7 +153,11 @@ export type FetchAllPricesResult = {
  * Eligible: holding.ticker && holding.exchange set, isSynthetic !== true.
  *
  * On success: returns the new prices as `updates`, for the caller to apply to
- * the current accounts with `applyPriceUpdates`. Results are cached for 23 hours.
+ * the current accounts with `applyPriceUpdates`.
+ *
+ * Unless `forceRefresh` is set, only holdings whose price is missing or older
+ * than 23 hours are asked for. One that couldn't be fetched waits an hour, or
+ * 23 when the provider has no price for it (#184).
  */
 export async function fetchAllPrices(
   accounts: Account[],
@@ -154,19 +175,20 @@ export async function fetchAllPrices(
       results: [],
       warnings: [`Unknown price provider: "${providerId}"`],
       fromCache: false,
-      cachedAt: null,
     }
   }
 
   // Build list of eligible tickers
   const tickers: NormalizedTicker[] = []
   const basisByHolding = new Map<string, string>()
+  const pricedAsById = new Map<string, string>()
   for (const account of accounts) {
     for (const holding of account.holdings) {
       if (holding.isSynthetic) continue
       if (!holding.ticker || !holding.exchange) continue
       const currency = knownPriceCurrency(holding)
       basisByHolding.set(holding.id, priceBasis(holding))
+      pricedAsById.set(holding.id, pricedAs(holding))
       tickers.push({
         holdingId: holding.id,
         ticker: holding.ticker,
@@ -181,7 +203,6 @@ export async function fetchAllPrices(
       results: [],
       warnings: ['No holdings with ticker and exchange set. Add exchange info to holdings to enable price fetching.'],
       fromCache: false,
-      cachedAt: null,
     }
   }
 
@@ -194,32 +215,35 @@ export async function fetchAllPrices(
     )
   }
 
-  // Check cache unless force refresh
-  if (!options.forceRefresh) {
+  // Separate crypto (CC) tickers — EODHD doesn't cover them, so they go to
+  // CoinGecko (see fetchCryptoPrices above), which returns PLN directly.
+  // A provider that's switched off is skipped: its holdings keep their price,
+  // and are asked for as soon as it's switched on.
+  const eodhdOn = isProviderOn(settings, 'eodhd')
+  const coinGeckoOn = isProviderOn(settings, 'coingecko')
+  let cryptoTickers = coinGeckoOn ? tickers.filter((t) => t.exchange === 'CC') : []
+  let nonCryptoTickers = eodhdOn ? tickers.filter((t) => t.exchange !== 'CC') : []
+
+  // Unless forced, leave out what's saved and recent, or waiting to be tried again.
+  if (!options.forceRefresh && cryptoTickers.length + nonCryptoTickers.length > 0) {
     const cache = readCache()
-    // A provider switched on since the cache was written hasn't been asked yet.
-    if (cache && isCacheFresh(cache) && cache.providers === providerSignature(settings)) {
+    const now = Date.now()
+    const isFor = (saved: { holdingId: string; pricedAs?: string }) => pricedAsById.get(saved.holdingId) === saved.pricedAs
+    const saved = (cache?.entries ?? []).filter((e) => isFor(e) && isFresh(e, now))
+    const settled = new Set([
+      ...saved,
+      ...(cache?.misses ?? []).filter((m) => isFor(m) && isWaiting(m, now)),
+    ].map((x) => x.holdingId))
+    cryptoTickers = cryptoTickers.filter((t) => !settled.has(t.holdingId))
+    nonCryptoTickers = nonCryptoTickers.filter((t) => !settled.has(t.holdingId))
+    if (cryptoTickers.length + nonCryptoTickers.length === 0) {
       return {
-        results: cache.entries.map((e) => ({
-          holdingId: e.holdingId,
-          price: e.price,
-          currency: e.currency,
-          fetchedAt: e.fetchedAt,
-        })),
+        results: saved.map(({ holdingId, price, currency, fetchedAt }) => ({ holdingId, price, currency, fetchedAt })),
         warnings,
         fromCache: true,
-        cachedAt: cache.cachedAt,
       }
     }
   }
-
-  // Separate crypto (CC) tickers — EODHD doesn't cover them, so they go to
-  // CoinGecko (see fetchCryptoPrices above), which returns PLN directly.
-  // A provider that's switched off is skipped: its holdings keep their price.
-  const eodhdOn = isProviderOn(settings, 'eodhd')
-  const coinGeckoOn = isProviderOn(settings, 'coingecko')
-  const cryptoTickers = coinGeckoOn ? tickers.filter((t) => t.exchange === 'CC') : []
-  const nonCryptoTickers = eodhdOn ? tickers.filter((t) => t.exchange !== 'CC') : []
 
   // Filter non-crypto tickers by what provider supports (e.g. Polish stocks)
   const supportedTickers = provider.supported.polishStocks
@@ -249,7 +273,6 @@ export async function fetchAllPrices(
           : 'No supported holdings for this provider after filtering.',
       ],
       fromCache: false,
-      cachedAt: null,
     }
   }
 
@@ -260,22 +283,12 @@ export async function fetchAllPrices(
       return basis === undefined ? [] : [{ holdingId: r.holdingId, price: r.price, basis }]
     })
 
-  // Write cache
-  const cacheEntries: PriceCacheEntry[] = results
-    .filter((r) => !r.error)
-    .map((r) => ({
-      holdingId: r.holdingId,
-      price: r.price,
-      currency: r.currency,
-      fetchedAt: r.fetchedAt,
-    }))
-  const written = writeCache(cacheEntries, providerSignature(settings))
+  saveResults(results, pricedAsById)
 
   return {
     results,
     warnings,
     fromCache: false,
-    cachedAt: written.cachedAt,
     updates,
   }
 }

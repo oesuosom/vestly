@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Prices keep updating after a refresh that failed or covered only some holdings** — Vestly kept
+  one "last updated" time for the whole portfolio. When EODHD refused every price (its daily limit
+  was used up, say), or you refreshed one holding or one account, everything counted as up to date
+  and Overview didn't ask for the other prices for 23 hours. Each holding now has its own time, and
+  Overview asks only for prices that are missing or old. One that couldn't be fetched is tried again
+  after an hour, or the next day if there's no price for it. Upcoming dividends that couldn't be
+  fetched are no longer saved as "none" for a day (#184).
 - **The import window always shows the account it imports into** — the account list could be blank
   while Continue still worked, so an import could go into an account you couldn't see. It happened
   when you opened the window from an account whose type doesn't fit the file (an XTB file for an

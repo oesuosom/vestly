@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache } from '@/types'
 import { buildHistoricalPricesCache, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
-import { invalidatePriceCache } from '@/services/market-data/priceFetcher'
 import { holdingPriceCurrency, withReportedCurrencies } from '@/domain/priceCurrency'
 import type { ProviderSettings } from '@/services/providers'
 import {
@@ -199,8 +198,6 @@ export function useHistoricalPrices(
         setHistoricalPrices(newCache)
         const withCurrencies = withReportedCurrencies(accountsRef.current, newCache.histories)
         if (withCurrencies !== accountsRef.current && onReportedRef.current) {
-          // Prices cached before the currency was known were converted from the market's default.
-          invalidatePriceCache()
           onReportedRef.current(withCurrencies)
         }
       })

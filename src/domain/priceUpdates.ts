@@ -14,12 +14,20 @@ export type PriceUpdate = {
 }
 
 /**
+ * What a holding's price is for: its ticker, exchange and price currency. A
+ * saved price for another one says nothing about this holding any more (#184).
+ */
+export function pricedAs(holding: Holding): string {
+  return [holding.ticker, holding.exchange, knownPriceCurrency(holding) ?? ''].join('|')
+}
+
+/**
  * What a fetched price depends on. If any of it changed while the request ran —
  * the ticker, exchange or price currency was edited, or a price was typed in —
  * the fetched price is for something else, or older than what the user set.
  */
 export function priceBasis(holding: Holding): string {
-  return [holding.ticker, holding.exchange, knownPriceCurrency(holding) ?? '', holding.currentPrice].join('|')
+  return `${pricedAs(holding)}|${holding.currentPrice}`
 }
 
 /**

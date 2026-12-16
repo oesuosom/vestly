@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/types'
 import type { InsightInput } from '@/services/claude'
+import type { UpcomingDividends } from '@/services/market-data/eodhdDividends'
 import {
   INSIGHT_SETTLE_MS,
   fitsSameNumbers,
@@ -16,7 +17,8 @@ vi.mock('@/services/claude', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/claude')>()),
   generateInsight: (input: InsightInput) => generateInsight(input),
 }))
-vi.mock('@/services/market-data/eodhdDividends', () => ({ fetchUpcomingDividends: async () => [] }))
+const fetchUpcomingDividends = vi.fn<() => Promise<UpcomingDividends>>()
+vi.mock('@/services/market-data/eodhdDividends', () => ({ fetchUpcomingDividends: () => fetchUpcomingDividends() }))
 vi.mock('@/services/news', () => ({ fetchNewsHeadlines: async () => [], insightHeadlines: () => [] }))
 
 const settings = { ...DEFAULT_SETTINGS, anthropicEnabled: true, claudeApiKey: 'test-key' }
@@ -56,6 +58,8 @@ beforeEach(() => {
   localStorage.clear()
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 10, 9, 0))
+  fetchUpcomingDividends.mockReset()
+  fetchUpcomingDividends.mockResolvedValue({ dividends: [], incomplete: false })
   generateInsight.mockReset()
   generateInsight.mockImplementation(async (sent) => `Insight for ${sent.delta} PLN.`)
 })
@@ -247,5 +251,37 @@ describe('fitsSameNumbers', () => {
     expect(fitsSameNumbers(base, { ...base, day: '2026-12-11' })).toBe(false)
     expect(fitsSameNumbers(base, { ...base, range: '1M' })).toBe(false)
     expect(fitsSameNumbers(base, { ...base, topHolding: 'OTH' })).toBe(false)
+  })
+})
+
+describe('usePortfolioInsight — upcoming dividends (#184)', () => {
+  /** Opens Overview with `delta`, so each call with another one asks Claude again. */
+  async function openWith(delta: number) {
+    const { unmount } = renderInsight({ base: input(delta), options: { range: '1Y', ready: true } })
+    await settle()
+    unmount()
+  }
+
+  it('asks again an hour after a refused request, instead of saving "no dividends" for a day', async () => {
+    const dividend = { ticker: 'PRZ', name: 'Przykład Energia SA', exDividendDate: '2026-12-20', daysUntil: 10, estimatedPLN: 12 }
+    fetchUpcomingDividends.mockResolvedValueOnce({ dividends: [], incomplete: true })
+    await openWith(810)
+
+    vi.setSystemTime(new Date(2026, 11, 10, 9, 50))
+    await openWith(2000)
+    expect(fetchUpcomingDividends).toHaveBeenCalledTimes(1)
+
+    fetchUpcomingDividends.mockResolvedValueOnce({ dividends: [dividend], incomplete: false })
+    vi.setSystemTime(new Date(2026, 11, 10, 10, 5))
+    await openWith(3000)
+    expect(fetchUpcomingDividends).toHaveBeenCalledTimes(2)
+    expect(generateInsight.mock.lastCall?.[0].upcomingDividends).toEqual([dividend])
+  })
+
+  it('keeps a full answer for a day, even when no dividend is coming up', async () => {
+    await openWith(810)
+    vi.setSystemTime(new Date(2026, 11, 10, 20, 0))
+    await openWith(2000)
+    expect(fetchUpcomingDividends).toHaveBeenCalledTimes(1)
   })
 })

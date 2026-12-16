@@ -13,7 +13,7 @@ import { findHoldingTransactions } from '@/domain/holdingDeletion'
 import { formatDate, formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
-import { fetchAllPrices, invalidatePriceCache } from '@/services/market-data/priceFetcher'
+import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { isProviderOn, isProviderSwitchedOn, PROVIDER_NAMES, type ProviderId } from '@/services/providers'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { Button } from '@/components/ui/Button'
@@ -333,8 +333,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // ── Handlers ─────────────────────────
   async function handleEdit(data: HoldingFormValues) {
     const edit = holdingEditFromForm(holding!, data)
-    // Prices cached before were converted from the old currency.
-    if (edit.currencyChanged) invalidatePriceCache()
     updateHolding(holding!.id, edit.patch)
     setEditOpen(false)
 
