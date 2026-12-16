@@ -472,12 +472,10 @@ export function AccountDetail() {
     const edit = holdingEditFromForm(editingHolding, data)
     updateHolding(editingHolding.id, edit.patch)
     setEditingHolding(null)
-    // A currency change a rescale can't follow (e.g. USD → GBP): fetch the price again.
+    // A currency change a rescale can't follow (e.g. USD → GBP): fetch its price again,
+    // and only its: the others' prices didn't change (#183).
     if (edit.needsPriceRefresh) {
-      void handleRefreshPrices({
-        ...account,
-        holdings: account.holdings.map((h) => (h.id === editingHolding.id ? { ...h, ...edit.patch } : h)),
-      })
+      void handleRefreshPrices({ ...account, holdings: [{ ...editingHolding, ...edit.patch }] })
     }
   }
 

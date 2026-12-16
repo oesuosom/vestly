@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountDetail } from '@/pages/AccountDetail'
@@ -34,9 +34,8 @@ const portfolio = {
   reopenPosition: vi.fn(),
 }
 vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => portfolio }))
-vi.mock('@/context/SettingsContext', () => ({
-  useSettings: () => ({ claudeApiKey: '', coinGeckoApiKey: '', priceProvider: { enabled: false, apiKey: '' } }),
-}))
+const settings = { claudeApiKey: '', coinGeckoApiKey: '', priceProvider: { id: 'eodhd', enabled: false, apiKey: '' } }
+vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
 vi.mock('@/hooks/useHistoricalPrices', () => ({ useHistoricalPrices: () => ({ historicalPrices: {} }) }))
 vi.mock('@/hooks/useAccountInsight', () => ({
   useAccountInsight: () => ({ summary: null, isLoading: false, error: null, cachedAt: null, regenerate: vi.fn() }),
@@ -168,5 +167,32 @@ describe('AccountDetail — renaming the account (#99)', () => {
     expect(screen.queryByText('Account not found')).toBeNull()
     expect(screen.getAllByText('test broker').length).toBeGreaterThan(0)
     expect(screen.queryByText('Example Corp')).toBeNull()
+  })
+})
+
+describe('AccountDetail — changing a holding’s price currency (#183)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    portfolio.accounts = [account]
+    settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: '' }
+  })
+
+  it('asks for the new price of that holding only', async () => {
+    settings.priceProvider = { id: 'eodhd', enabled: true, apiKey: 'fake-eodhd' }
+    const listed: Holding = { ...stock, ticker: 'AAA', exchange: 'US' }
+    portfolio.accounts = [{ ...account, holdings: [listed, { ...listed, id: 'h2', name: 'Other Corp', ticker: 'BBB' }] }]
+    const fetchMock = vi.fn(async (_url: unknown) => Response.json({ close: 50 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Example Corp' }))
+    fireEvent.click(within(document.querySelector<HTMLElement>('[data-dropdown-popover]')!).getByText('Edit'))
+    fireEvent.click(screen.getByText('Price currency').parentElement!.querySelector('button')!)
+    fireEvent.click(within(document.body.lastElementChild as HTMLElement).getByRole('button', { name: 'PLN' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+    await waitFor(() => expect(portfolio.applyPrices).toHaveBeenCalled())
+
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('/real-time/AAA.US')])
+    expect(portfolio.applyPrices.mock.calls[0][0]).toEqual([expect.objectContaining({ holdingId: 'h1', price: 50 })])
   })
 })

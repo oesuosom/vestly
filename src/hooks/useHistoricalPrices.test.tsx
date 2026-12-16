@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS, type Settings } from '@/types'
+import { makeAccount, makeHolding } from '@/test/builders'
+import { useHistoricalPrices } from '@/hooks/useHistoricalPrices'
+
+// Issue #183: one stock whose prices stopped (a delisted one, say) doesn't
+// make every open ask for the others again. Made-up tickers and prices.
+
+const settings: Settings = {
+  ...DEFAULT_SETTINGS,
+  priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true },
+  exchangeRateProvider: { id: 'yahoo', enabled: false },
+  coinGeckoEnabled: false,
+}
+const stock = (ticker: string) => makeHolding({ id: ticker, ticker, exchange: 'PL', purchaseDate: '2026-01-05' })
+const accounts = [makeAccount({ holdings: ['AAA', 'BBB', 'CCC', 'OLD'].map(stock) })]
+
+/** The day each stock's prices end. */
+let lastDay: Record<string, string>
+let refuse: number | undefined
+let asked: string[]
+const askedSince = () => asked.splice(0)
+
+beforeEach(() => {
+  localStorage.clear()
+  // Monday 2 February, before the day's close: the others end on Friday.
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 1, 2, 9, 0))
+  lastDay = { AAA: '2026-01-30', BBB: '2026-01-30', CCC: '2026-01-30', OLD: '2026-01-15' }
+  refuse = undefined
+  asked = []
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+    const [, endpoint, ticker] = String(input).match(/eodhd\/(\w+)\/(\w+)/)!
+    asked.push(`${endpoint} ${ticker}`)
+    if (refuse) return new Response('refused', { status: refuse })
+    return Response.json(endpoint === 'splits' ? [] : [{ date: '2026-01-05', close: 10 }, { date: lastDay[ticker], close: 11 }])
+  }))
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** Opens a page with the chart, waits for it to load, and leaves it again unless told to stay. */
+async function open(with_: Settings = settings) {
+  const page = renderHook((s: Settings) => useHistoricalPrices(accounts, s), { initialProps: with_ })
+  await act(async () => { await vi.runAllTimersAsync() })
+  return page
+}
+async function visit() {
+  (await open()).unmount()
+  return askedSince()
+}
+
+describe('opening a page with the chart', () => {
+  it('asks for nothing again the same day when one stock’s prices stopped', async () => {
+    expect(await visit()).toHaveLength(8) // prices and splits, for 4 stocks
+    expect(await visit()).toEqual([])
+    vi.setSystemTime(new Date(2026, 1, 2, 23, 0))
+    expect(await visit()).toEqual([])
+  })
+
+  it('asks once for each the next day', async () => {
+    await visit()
+    vi.setSystemTime(new Date(2026, 1, 3, 9, 0))
+    expect(await visit()).toEqual(['eod AAA', 'eod BBB', 'eod CCC', 'eod OLD'])
+    expect(await visit()).toEqual([])
+  })
+
+  it('tries again after an hour when every request was refused, not on every open', async () => {
+    await visit()
+    vi.setSystemTime(new Date(2026, 1, 10, 9, 0)) // after a holiday, on the last day of the cache
+    localStorage.setItem('ft_historical_prices_v7', localStorage.getItem('ft_historical_prices_v7')!.replace(/"expiresAt":"[^"]+"/, '"expiresAt":"2099-01-01T00:00:00.000Z"'))
+    refuse = 402
+    expect(await visit()).toHaveLength(4)
+    expect(await visit()).toEqual([])
+
+    vi.setSystemTime(new Date(2026, 1, 10, 10, 5))
+    refuse = undefined
+    lastDay = { AAA: '2026-02-09', BBB: '2026-02-09', CCC: '2026-02-09', OLD: '2026-01-15' }
+    expect(await visit()).toHaveLength(4)
+    expect(await visit()).toEqual([])
+  })
+
+  it('asks again at once with Retry, for what has no prices', async () => {
+    refuse = 402
+    const page = await open()
+    expect(askedSince()).toHaveLength(4)
+    refuse = undefined
+    act(() => page.result.current.retry())
+    await act(async () => { await vi.runAllTimersAsync() })
+    expect(askedSince()).toHaveLength(8)
+    expect(page.result.current.historicalPrices?.histories.every((h) => h.prices.length > 0)).toBe(true)
+    expect(page.result.current.isRetrying).toBe(false)
+  })
+
+  it('asks again at once after a new key', async () => {
+    await visit()
+    vi.setSystemTime(new Date(2026, 1, 6, 9, 0))
+    refuse = 401
+    const page = await open()
+    expect(askedSince()).toHaveLength(4)
+    refuse = undefined
+    page.rerender({ ...settings, priceProvider: { ...settings.priceProvider, apiKey: 'another-fake' } })
+    await act(async () => { await vi.runAllTimersAsync() })
+    expect(askedSince()).toHaveLength(4)
+  })
+})

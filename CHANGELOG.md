@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **EODHD is asked for each price once** — one stock whose prices had stopped (a delisted one, say)
+  made Vestly ask for the other stocks' chart prices again every time you opened Overview or an
+  account. A stock's chart prices are now asked for once a day, or again after an hour when the
+  request was refused or failed. A stock held in several accounts is asked for once, for its price,
+  chart, splits and dividends, and its upcoming dividend is listed once, for all its shares.
+  Changing a holding's ticker or currency asks for that holding's price only. This makes EODHD's
+  free plan (20 requests a day) last longer (#183).
 - **Prices keep updating after a refresh that failed or covered only some holdings** — Vestly kept
   one "last updated" time for the whole portfolio. When EODHD refused every price (its daily limit
   was used up, say), or you refreshed one holding or one account, everything counted as up to date

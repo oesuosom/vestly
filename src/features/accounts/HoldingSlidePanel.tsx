@@ -356,18 +356,16 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
 
       setPriceStatus('fetching')
 
-      // Build the updated holding+accounts in memory — React state from updateHolding
+      // Build the updated holding in memory — React state from updateHolding
       // hasn't flushed yet, so we need to construct the updated snapshot ourselves.
+      // Only this holding is asked for: the others' prices didn't change (#183).
       const updatedHolding: Holding = { ...holding!, ...edit.patch }
-      const patchedAccounts = accounts.map((account) => ({
-        ...account,
-        holdings: account.holdings.map((h) =>
-          h.id === holding!.id ? updatedHolding : h,
-        ),
-      }))
+      const editedOnly = accounts
+        .filter((a) => a.id === holding!.accountId)
+        .map((a) => ({ ...a, holdings: [updatedHolding] }))
 
       try {
-        const result = await fetchAllPrices(patchedAccounts, settings, { forceRefresh: true })
+        const result = await fetchAllPrices(editedOnly, settings, { forceRefresh: true })
         if (result.updates) {
           // Check whether our specific holding received a price update
           const updated = result.updates.find((u) => u.holdingId === holding!.id)

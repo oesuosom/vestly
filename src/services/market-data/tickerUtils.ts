@@ -67,6 +67,14 @@ export function toEODHDTicker(ticker: string, exchange: string): string {
 }
 
 /**
+ * The same for every holding of one stock, in whichever account: what it's
+ * asked for once by, with the answer shared between them (#183).
+ */
+export function stockKey(ticker: string, exchange: string): string {
+  return toEODHDTicker(ticker, exchange).toUpperCase()
+}
+
+/**
  * Convert a ticker + exchange to Alpha Vantage format.
  * Alpha Vantage uses plain tickers for US stocks.
  * Polish stocks are not well-supported; logs a warning.
