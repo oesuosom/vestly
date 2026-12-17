@@ -8,7 +8,6 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "types": ["node"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },

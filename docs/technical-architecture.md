@@ -7,7 +7,7 @@
 | Layer | Technology | Notes |
 |---|---|---|
 | Framework | React 19 + Vite 7 | SPA, no SSR |
-| Language | TypeScript 5.9 | Strict mode |
+| Language | TypeScript 6.0 | Strict mode |
 | Routing | React Router 7 | Declarative routes in `app/App.tsx` |
 | Styling | Tailwind CSS 4 | Via `@tailwindcss/vite`; design tokens in `utils/tokens.ts` |
 | State | React Context | `PortfolioContext`, `SettingsContext` |

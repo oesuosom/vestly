@@ -11,6 +11,11 @@ updates:
       # a Vitest release reads jsdom 31.3 again.
       - dependency-name: jsdom
         versions: [">=31.3.0"]
+      # typescript-eslint (lint) only accepts TypeScript below 6.1, and refuses
+      # TypeScript 7 (typescript-eslint/typescript-eslint#10940). Remove this
+      # once a typescript-eslint release supports TypeScript 7.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
     groups:
       # One PR for all minor and patch updates; major updates come one at a time
       minor-and-patch:
