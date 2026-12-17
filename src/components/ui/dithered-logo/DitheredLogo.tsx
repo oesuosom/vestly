@@ -117,9 +117,9 @@ export function DitheredLogo({
     const themeObserver = new MutationObserver(readColors)
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
-    const mono = toMonochromeMask(svg)
-    const blob = new Blob([mono], { type: 'image/svg+xml' })
-    const url = URL.createObjectURL(blob)
+    // A data: URL, not a Blob URL: there's nothing to revoke, so React running
+    // this effect twice in development no longer cancels the image while it
+    // loads (#197). The Content-Security-Policy allows data: images.
     const img = new Image()
     img.onload = () => {
       const off = document.createElement('canvas')
@@ -132,10 +132,8 @@ export function DitheredLogo({
       const m = new Float32Array(RESOLUTION * RESOLUTION)
       for (let i = 0; i < RESOLUTION * RESOLUTION; i++) m[i] = data[i * 4 + 3] / 255
       mask = m
-      URL.revokeObjectURL(url)
     }
-    img.onerror = () => URL.revokeObjectURL(url)
-    img.src = url
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toMonochromeMask(svg))}`
 
     const imgData = ctx.createImageData(RESOLUTION, RESOLUTION)
     const od = imgData.data
@@ -281,7 +279,7 @@ export function DitheredLogo({
       canvas.removeEventListener('mousemove', handleMouseMove)
       canvas.removeEventListener('mouseenter', handleMouseEnter)
       canvas.removeEventListener('mouseleave', handleMouseLeave)
-      URL.revokeObjectURL(url)
+      img.onload = null
     }
   }, [svg])
 

@@ -6,11 +6,6 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # jsdom 31.3 moved a file Vitest's jsdom environment reads, so every test
-      # that makes a Blob URL fails (vitest-dev/vitest#12288). Remove this once
-      # a Vitest release reads jsdom 31.3 again.
-      - dependency-name: jsdom
-        versions: [">=31.3.0"]
       # typescript-eslint (lint) only accepts TypeScript below 6.1, and refuses
       # TypeScript 7 (typescript-eslint/typescript-eslint#10940). Remove this
       # once a typescript-eslint release supports TypeScript 7.

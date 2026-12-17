@@ -20,9 +20,9 @@ function contentSecurityPolicy(dev: boolean): string {
     `script-src 'self'${inline}`,
     `style-src 'self' https://fonts.googleapis.com${inline}`,
     "font-src 'self' https://fonts.gstatic.com",
-    // data: for the profile photo and small inlined assets, blob: for the
-    // dithered logo, which draws itself from an in-memory SVG.
-    "img-src 'self' data: blob:",
+    // data: for the profile photo, small inlined assets and the dithered logo,
+    // which draws itself from an in-memory SVG.
+    "img-src 'self' data:",
     // NBP is called directly; it allows cross-origin requests.
     "connect-src 'self' https://api.nbp.pl",
     "worker-src 'self'",
