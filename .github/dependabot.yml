@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # jsdom 31.3 moved a file Vitest's jsdom environment reads, so every test
+      # that makes a Blob URL fails (vitest-dev/vitest#12288). Remove this once
+      # a Vitest release reads jsdom 31.3 again.
+      - dependency-name: jsdom
+        versions: [">=31.3.0"]
     groups:
       # One PR for all minor and patch updates; major updates come one at a time
       minor-and-patch:
