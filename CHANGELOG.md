@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The chart follows a holding's new ticker** — after you changed a holding's ticker or exchange,
+  the chart kept the old stock's prices and splits, and from the next day added the new stock's
+  prices after them, so the line could jump. Moving the purchase date earlier left the added days
+  without prices. It lasted up to a week, or until Rebuild in Settings. The chart now loads that
+  holding's prices again as soon as you save, and shows none rather than the old stock's when they
+  can't be loaded. The same goes for a crypto holding changed to another coin (#188).
 - **EODHD is asked for each price once** — one stock whose prices had stopped (a delisted one, say)
   made Vestly ask for the other stocks' chart prices again every time you opened Overview or an
   account. A stock's chart prices are now asked for once a day, or again after an hour when the

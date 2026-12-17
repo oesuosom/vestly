@@ -395,6 +395,31 @@ export function askedRecently(entry: HoldingPriceHistory | undefined, options: {
   return !options.retryFailed && Date.now() - Date.parse(entry.askedAt) < RETRY_AFTER_MS
 }
 
+/**
+ * Which stock a holding's prices are for (`stockKey`), or for crypto which
+ * coin; undefined when it has none to fetch (bonds, an unknown coin).
+ */
+export function historyStock(holding: Holding): string | undefined {
+  if (holding.category === 'crypto') {
+    const coin = holding.ticker && getCoinGeckoId(holding.ticker.replace(/-USD$/, ''))
+    return coin ? `coin:${coin}` : undefined
+  }
+  return holding.ticker && holding.exchange ? stockKey(holding.ticker, holding.exchange) : undefined
+}
+
+/**
+ * Whether a cached history no longer fits its holding, so it's dropped and
+ * fetched again in full (#188): it's for another stock or coin (the ticker or
+ * exchange was changed since), or the purchase date was moved before the day
+ * it was asked from. Histories saved before these were stored are kept until
+ * the cache expires.
+ */
+export function historyDoesntFit(holding: Holding, entry: HoldingPriceHistory | undefined): boolean {
+  if (!entry) return false
+  if (entry.stock !== undefined && entry.stock !== historyStock(holding)) return true
+  return entry.askedFrom !== undefined && holding.purchaseDate < entry.askedFrom
+}
+
 /** Which history providers are on — stored with the cache so switching one on refetches. */
 export function historyProviderSignature(settings: ProviderSettings): string {
   return (['eodhd', 'yahoo', 'nbp', 'coingecko'] as const).filter((id) => isProviderOn(settings, id)).join(',')
@@ -453,6 +478,10 @@ export async function buildHistoricalPricesCache(
       histories.push({ holdingId: holding.id, prices: interpolateBondHistory(holding) })
       continue
     }
+
+    // Prices for another stock, or starting after the purchase date: not this
+    // holding's any more, so they're neither kept nor joined to (#188).
+    if (historyDoesntFit(holding, reuseMap.get(holding.id))) reuseMap.delete(holding.id)
 
     // A series converted from GBX when the holding is now in GBP (or the other
     // way round) only needs rescaling: no request, so the chart follows a
@@ -625,6 +654,11 @@ export async function buildHistoricalPricesCache(
       ...(splits && { splits }),
       // Only while there's nothing to draw: the chart says why (#126).
       ...(answer.refusedBy && series.prices.length === 0 && { refusedBy: answer.refusedBy }),
+      // Which stock and from when (#188): a catch-up keeps what the cached
+      // days said, so a history from before these were stored stays unmarked.
+      ...(full
+        ? { stock: keyOf(holding), askedFrom: holding.purchaseDate }
+        : { ...(keep?.stock && { stock: keep.stock }), ...(keep?.askedFrom && { askedFrom: keep.askedFrom }) }),
       ...asked,
     }
   }
@@ -647,7 +681,12 @@ export async function buildHistoricalPricesCache(
       }
       fetched = prices
     }
-    return { holdingId: holding.id, prices: mergeHistories(cached?.prices ?? [], fetched), askedAt: new Date().toISOString() }
+    return {
+      holdingId: holding.id,
+      prices: mergeHistories(cached?.prices ?? [], fetched),
+      ...(coin && { stock: `coin:${coin}` }),
+      askedAt: new Date().toISOString(),
+    }
   }
 
   for (const task of fetchTasks) {
@@ -659,7 +698,8 @@ export async function buildHistoricalPricesCache(
       // extend failure never wipes good data; otherwise store an empty entry so the cache
       // still "covers" this holding and we don't loop re-fetching it. Tried again with the
       // next build: see `askedRecently`.
-      histories.push({ ...(cached ?? { holdingId: holding.id, prices: [] }), askedAt: new Date().toISOString(), failed: true })
+      const stock = historyStock(holding)
+      histories.push({ ...(cached ?? { holdingId: holding.id, prices: [], ...(stock && { stock }) }), askedAt: new Date().toISOString(), failed: true })
       console.warn(`[HistoricalPrices] Skipped ${holding.name}:`, err)
     }
   }
