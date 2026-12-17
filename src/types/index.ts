@@ -267,6 +267,21 @@ export type HoldingPriceHistory = {
   askedAt?: string
   /** That request was refused or failed, so it can be tried again after an hour. */
   failed?: true
+  /**
+   * Which stock the prices are for (`stockKey`, e.g. "AAA.WAR"), or for
+   * crypto which coin ("coin:" and its CoinGecko id). A history for another
+   * (the holding's ticker or exchange was changed since) is dropped and
+   * fetched again in full (#188). Absent on bonds, and on caches built before
+   * it was stored, which are used until they expire.
+   */
+  stock?: string
+  /**
+   * The purchase date a stock's full history was asked from. When the
+   * purchase date is moved earlier, the history is fetched again in full, so
+   * the added days get prices (#188). Absent on bonds and crypto, and on
+   * caches built before it was stored.
+   */
+  askedFrom?: string
 }
 
 export type HistoricalPricesCache = {

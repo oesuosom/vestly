@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache } from '@/types'
-import { askedRecently, buildHistoricalPricesCache, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
+import { askedRecently, buildHistoricalPricesCache, historyDoesntFit, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
 import { holdingPriceCurrency, withReportedCurrencies } from '@/domain/priceCurrency'
 import type { ProviderSettings } from '@/services/providers'
 import {
@@ -74,6 +74,17 @@ function cacheCurrencyIsStale(cache: HistoricalPricesCache | null, accounts: Acc
 }
 
 /**
+ * True when a holding's cached series is for another stock or coin, or starts
+ * after its purchase date now: its ticker, exchange or purchase date was
+ * changed in the holding form (#188).
+ */
+function cacheStockChanged(cache: HistoricalPricesCache | null, accounts: Account[]): boolean {
+  if (!cache) return false
+  const byId = new Map(cache.histories.map((h) => [h.holdingId, h]))
+  return accounts.some((a) => a.holdings.some((h) => historyDoesntFit(h, byId.get(h.id))))
+}
+
+/**
  * Manages historical price data lifecycle:
  * - Loads from localStorage cache on mount
  * - Fetches fresh data when cache is stale, holdings are added/removed, or a
@@ -133,11 +144,14 @@ export function useHistoricalPrices(
   const [isBuilding, setIsBuilding] = useState(false)
 
   // Stable string that only changes when holdings are added/removed or a ticker
-  // holding's price currency changes — NOT on price updates. A currency changed
-  // in the holding form then reaches the chart without a reload.
+  // holding's ticker, exchange, purchase date or price currency changes — NOT
+  // on price updates. A change made in the holding form then reaches the chart
+  // without a reload (#188).
   const holdingsKey = useMemo(
     () => accounts
-      .flatMap((a) => a.holdings.map((h) => (h.ticker && h.exchange ? `${h.id}:${holdingPriceCurrency(h)}` : h.id)))
+      .flatMap((a) => a.holdings.map((h) => ((h.ticker && h.exchange) || h.category === 'crypto'
+        ? [h.id, h.ticker, h.exchange, h.purchaseDate, holdingPriceCurrency(h)].join(':')
+        : h.id)))
       .sort()
       .join(','),
     [accounts],
@@ -186,7 +200,10 @@ export function useHistoricalPrices(
     // A holding's price currency changed since its series was converted.
     const currencyChanged = cacheCurrencyIsStale(cache, accounts)
 
-    const shouldRebuild = cacheIsStale || !cacheCoversAll || cacheIsFromPreviousDay || cacheIsBehind || providerSwitchedOn || retryRequested || currencyChanged
+    // A holding's ticker, exchange or purchase date changed since its series was fetched.
+    const stockChanged = cacheStockChanged(cache, accounts)
+
+    const shouldRebuild = cacheIsStale || !cacheCoversAll || cacheIsFromPreviousDay || cacheIsBehind || providerSwitchedOn || retryRequested || currencyChanged || stockChanged
 
     // No rebuild: state already matches the cache — it's initialised from it,
     // and every later write is picked up by the listeners below.
