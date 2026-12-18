@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.0.8] — 2026-12-17
+## [0.0.8] — 2026-12-18
 
 Lighter on EODHD, steadier imports. Each stock's price and chart are asked for once, a refresh
 that failed or covered only some holdings no longer stops prices updating, and the chart follows a
