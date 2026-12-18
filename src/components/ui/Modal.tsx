@@ -1,9 +1,10 @@
-import { type CSSProperties, type DragEventHandler, type ReactNode } from 'react'
+import { type CSSProperties, type DragEventHandler, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Cross } from '@/generated/icons'
 import { useEnterExit } from '@/hooks/useEnterExit'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
+import { focusOpener, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { CAPPED_PANEL_HEIGHT } from './modalLayout'
 
@@ -57,6 +58,34 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
 
   useScrollLock(mounted)
 
+  // What had focus when the modal opened, so closing can hand it back (a menu
+  // item's menu button, since the item closes with its menu). Read during
+  // render, on the render that opens it: by the time an effect runs, a field
+  // with autoFocus inside (Close position's amount) has already taken it.
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
+  const [wasOpen, setWasOpen] = useState(false)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    if (isOpen) setOpener(focusOpener())
+  }
+  const openerRef = useMemo(() => ({ current: opener }), [opener])
+
+  // Move focus into the dialog on open, unless a field inside already took it.
+  // The panel itself takes it, so a screen reader announces the dialog by its
+  // title and no focus ring lights up on the first control.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    const panel = panelRef.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus()
+  }, [isOpen])
+
+  // Portalled to the end of <body>, so without a trap Tab walks the page
+  // behind the open dialog.
+  useFocusTrap(panelRef, isOpen, { returnFocusTo: openerRef, modal: true })
+
+  const titleId = useId()
+
   if (!mounted) return null
 
   const isCard = variant === 'card'
@@ -67,10 +96,19 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
   return (
     <div
       className={`fixed inset-0 bg-black/20 z-modal flex items-center justify-center transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      // While it plays its exit animation, keep its controls out of the tab
+      // order and the accessibility tree.
+      inert={!isOpen}
       onClick={onClose}
     >
       <div
-        className={`relative ${isCard ? 'bg-background' : 'bg-surface'} rounded-xl shadow-md border ${dragActive ? 'border-foreground ring-1 ring-foreground' : 'border-border'} ${widthClass} ${heightClass} t-dialog-slide transition-colors`}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        // Without a header there is no visible title to point at.
+        {...(isCard && hideHeader ? { 'aria-label': title } : { 'aria-labelledby': titleId })}
+        tabIndex={-1}
+        className={`relative ${isCard ? 'bg-background' : 'bg-surface'} rounded-xl shadow-md border ${dragActive ? 'border-foreground ring-1 ring-foreground' : 'border-border'} ${widthClass} ${heightClass} t-dialog-slide transition-colors outline-none`}
         data-open={open}
         onClick={(e) => e.stopPropagation()}
         onDragOver={onDragOver}
@@ -90,7 +128,7 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
             )}
             {!hideHeader && (
               <div className="relative shrink-0 flex items-center gap-2 px-6 pt-5 pb-3">
-                <p className="flex-1 text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1]">
+                <p id={titleId} className="flex-1 text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1]">
                   {title}
                 </p>
                 <button
@@ -112,7 +150,7 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
         ) : (
           <>
             <div className="px-6 pt-6 pb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">{title}</h2>
+              <h2 id={titleId} className="text-base font-semibold text-foreground">{title}</h2>
               <Button variant="ghost" icon={Cross} iconPosition="only" onClick={onClose} aria-label="Close" />
             </div>
 

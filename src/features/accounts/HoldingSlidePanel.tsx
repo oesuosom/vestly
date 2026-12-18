@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Holding, Transaction, TransactionType } from '@/types'
 import {
@@ -28,6 +28,7 @@ import { AlertTriangle, CircleCheck, CircleInfo, Loader, SidebarRightBold } from
 import { useEnterExit } from '@/hooks/useEnterExit'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
+import { focusOpener, useFocusTrap } from '@/hooks/useFocusTrap'
 
 // ─────────────────────────────────────────
 // Types
@@ -286,9 +287,13 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // Reset sub-modals and price status when the panel closes or the holding
   // changes — adjusted during render, same "store previous value" pattern as
   // `holding` below, rather than in an effect that renders stale state first.
+  // It also remembers what had focus on open (the holding's row), so closing
+  // can hand it back.
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen)
+    if (isOpen) setOpener(focusOpener())
     if (!isOpen) {
       setEditOpen(false)
       setDeleteConfirmOpen(false)
@@ -312,6 +317,20 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
     setPrevProp(holdingProp)
     setHolding(holdingProp)
   }
+  // Move focus into the panel on open, so a screen reader announces it by the
+  // holding's name, and keep it there: the panel is portalled to the end of
+  // <body>, so without a trap Tab walks the page behind it. A dialog opened
+  // from the panel (Edit, Close position, Delete) traps on top of it.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    const panel = panelRef.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus()
+  }, [isOpen])
+  const openerRef = useMemo(() => ({ current: opener }), [opener])
+  useFocusTrap(panelRef, isOpen, { returnFocusTo: openerRef, modal: true })
+  const titleId = useId()
+
   if (!holding) return null
 
   // ── Derived values ────────────────────
@@ -426,7 +445,12 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
 
       {/* Panel */}
       <div
-        className="fixed right-0 top-0 h-full w-[480px] z-panel-nested p-3 t-panel-slide"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="fixed right-0 top-0 h-full w-[480px] z-panel-nested p-3 t-panel-slide outline-none"
         data-open={open}
         inert={!isOpen}
       >
@@ -442,7 +466,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
                   {isCash ? account?.name : holding.ticker}
                 </span>
               )}
-              <span className="text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1] truncate">
+              <span id={titleId} className="text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1] truncate">
                 {holding.name}
               </span>
             </div>

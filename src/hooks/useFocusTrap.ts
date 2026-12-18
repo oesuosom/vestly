@@ -3,6 +3,44 @@ import { useEffect, type RefObject } from 'react'
 type FocusTrapOptions = {
   /** Gets focus back when the trap deactivates, unless an outside click closed it. */
   returnFocusTo?: RefObject<HTMLElement | null>
+  /**
+   * For a modal dialog or panel: a press outside it lands on its own backdrop,
+   * not on something else the user meant to focus, so focus is returned even
+   * when an outside click closed it.
+   */
+  modal?: boolean
+}
+
+type Trap = {
+  onKeyDown: (e: KeyboardEvent) => void
+  container: HTMLElement | null
+  returnFocusTo?: RefObject<HTMLElement | null>
+  modal: boolean
+}
+
+/** Active traps, oldest first. Only the last one handles Tab. */
+const traps: Trap[] = []
+
+function onDocumentKeyDown(e: KeyboardEvent) {
+  traps[traps.length - 1]?.onKeyDown(e)
+}
+
+/**
+ * What a dialog opening now should give focus back to when it closes: the
+ * focused element — or, when that is inside a popover (a menu) that closes as
+ * the dialog opens, the popover's own trigger, since the menu item is gone by
+ * the time the dialog closes. Modal traps are left alone: a dialog opened
+ * from another dialog returns to the button in it.
+ */
+export function focusOpener(): HTMLElement | null {
+  let current = document.activeElement
+  for (let i = traps.length - 1; i >= 0; i--) {
+    const trap = traps[i]
+    if (!trap.modal && current && trap.container?.contains(current)) {
+      current = trap.returnFocusTo?.current ?? current
+    }
+  }
+  return current instanceof HTMLElement ? current : null
 }
 
 const CANDIDATES = [
@@ -43,14 +81,21 @@ function getTabbables(container: HTMLElement): HTMLElement[] {
  *   item unmounted, or is still on the trigger) or on the container itself,
  *   Tab / Shift+Tab bring it to the first / last item.
  * - On deactivation, focus returns to `returnFocusTo` — unless the trap was
- *   closed by a pointer press outside it, so a click elsewhere keeps its focus.
+ *   closed by a pointer press outside it, so a click elsewhere keeps its focus
+ *   (`modal` traps return it anyway).
+ * - Traps stack like `useEscapeKey`'s layers: only the one activated last
+ *   handles Tab, so a dropdown or confirm dialog opened inside a dialog or
+ *   panel keeps focus, and the outer trap takes over again when it closes.
+ *   One shared `document` listener does the dispatch, since separate
+ *   listeners all fire, oldest first, and the outer one would pull focus
+ *   back into itself.
  *
  * Escape and outside-click closing stay with the caller.
  */
 export function useFocusTrap(
   ref: RefObject<HTMLElement | null>,
   active: boolean,
-  { returnFocusTo }: FocusTrapOptions = {},
+  { returnFocusTo, modal = false }: FocusTrapOptions = {},
 ) {
   useEffect(() => {
     if (!active) return
@@ -89,18 +134,25 @@ export function useFocusTrap(
     }
 
     function onPointerDown(e: PointerEvent) {
-      if (!ref.current?.contains(e.target as Node)) pressedOutside = true
+      // Presses inside a trap opened on top of this one aren't outside presses
+      // that close it.
+      if (traps[traps.length - 1] !== trap) return
+      pressedOutside = !ref.current?.contains(e.target as Node)
     }
 
-    document.addEventListener('keydown', onKeyDown)
+    const trap: Trap = { onKeyDown, container, returnFocusTo, modal }
+    traps.push(trap)
+    if (traps.length === 1) document.addEventListener('keydown', onDocumentKeyDown)
     // Capture phase: runs before the caller's own outside-click handler closes it.
     document.addEventListener('pointerdown', onPointerDown, true)
 
     return () => {
-      document.removeEventListener('keydown', onKeyDown)
+      const i = traps.lastIndexOf(trap)
+      if (i !== -1) traps.splice(i, 1)
+      if (traps.length === 0) document.removeEventListener('keydown', onDocumentKeyDown)
       document.removeEventListener('pointerdown', onPointerDown, true)
 
-      if (pressedOutside || !returnTarget?.isConnected) return
+      if ((pressedOutside && !modal) || !returnTarget?.isConnected) return
       // Only reclaim focus that was in the container, or that fell to <body>
       // because the focused item unmounted with it.
       const current = document.activeElement
@@ -108,5 +160,5 @@ export function useFocusTrap(
         returnTarget.focus()
       }
     }
-  }, [ref, active, returnFocusTo])
+  }, [ref, active, returnFocusTo, modal])
 }
