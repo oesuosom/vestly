@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] — 2026-12-18
+
+Lighter on EODHD, steadier imports. Each stock's price and chart are asked for once, a refresh
+that failed or covered only some holdings no longer stops prices updating, and the chart follows a
+holding's new ticker. XTB imports show trades already imported, keep a foreign unit price in its
+own currency and always show the account they import into. After updating, press Rebuild once in
+Settings → Market Data so saved chart prices are loaded again with what this release keeps.
+
 ### Fixed
 
 - **The chart follows a holding's new ticker** — after you changed a holding's ticker or exchange,
@@ -755,7 +763,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.7...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.8...HEAD
+[0.0.8]: https://github.com/oesuosom/vestly/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/oesuosom/vestly/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/oesuosom/vestly/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/oesuosom/vestly/compare/v0.0.4...v0.0.5
