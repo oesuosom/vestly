@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
 import { StorageErrorBanner } from './StorageErrorBanner'
-import { UnifiedImportModal } from '@/features/import/UnifiedImportModal'
+import { ImportModal } from '@/features/import/ImportModal'
 import { Toast } from '@/components/ui/Toast'
 import { useOpenSettings } from '@/features/settings/openSettings'
 
@@ -25,7 +25,7 @@ export function Layout({ children }: LayoutProps) {
         {children}
       </main>
 
-      <UnifiedImportModal
+      <ImportModal
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
         onImportDone={(msg) => setToast({ open: true, message: msg })}

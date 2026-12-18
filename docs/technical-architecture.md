@@ -228,7 +228,7 @@ Tests run in Node, where pdf.js hands over pictures differently from a browser: 
 | Directive | Allows | Why |
 |---|---|---|
 | `default-src` | `'self'` | Anything not listed below comes from Vestly itself. |
-| `script-src` | `'self'` | Vestly's own bundles, including the lazily loaded xlsx and pdf.js chunks. No `eval`. |
+| `script-src` | `'self'` | Vestly's own bundles, including the chunks loaded on demand: xlsx, pdf.js, the import window and the crypto icons. No `eval`. |
 | `style-src` | `'self'`, `https://fonts.googleapis.com` | The app stylesheet, and the Google Fonts stylesheet `index.css` imports for TASA Orbiter. Runtime styles must live in a stylesheet: a `<style>` tag added by script is blocked (style props set by React and Motion are fine). |
 | `font-src` | `'self'`, `https://fonts.gstatic.com` | The TASA Orbiter font files. |
 | `img-src` | `'self'`, `data:` | Vestly's images; `data:` for the profile photo, small inlined assets and the dithered logo, which draws itself from an in-memory SVG. |

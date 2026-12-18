@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   processor core for as long as it was in view. It now draws once, then only while it follows the
   mouse and settles back, and again when the theme changes. Opening or closing Settings also no
   longer redraws the page behind it (#201).
+- **Vestly starts faster** — opening the app loaded about 2.2 MB of code, including the crypto icon
+  list and the import window, which most visits never use. They now load the first time a crypto
+  holding is shown or the import window opens, so start-up loads about 1.6 MB. The animated Add
+  button in the sidebar also stopped redrawing itself 60 times a second; it spins as before (#205).
 
 ## [0.0.8] — 2026-12-18
 

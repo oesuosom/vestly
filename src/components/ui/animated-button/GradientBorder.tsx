@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import "./gradientBorder.css";
 
 export type GradientBorderMode = "static" | "animated" | "cursor" | "auto";
@@ -47,12 +47,25 @@ export function GradientBorder({
   backgroundColor,
 }: Props) {
   const outerRef = useRef<HTMLDivElement>(null);
-  const [displayAngle, setDisplayAngle] = useState(staticAngle);
   const targetRef = useRef(staticAngle);
   const currentRef = useRef(staticAngle);
   const rafRef = useRef(0);
   const animDurationRef = useRef(animationDuration);
   useEffect(() => { animDurationRef.current = animationDuration; }, [animationDuration]);
+
+  // Cursor and auto modes move the angle on every animation frame. They write it
+  // straight to the element, not to React state: a state update each frame would
+  // re-render 60 times a second and keep interrupting slower renders, such as a
+  // part of the page that loads on demand, so they never finished (#205).
+  const writeAngle = (angle: number) => {
+    outerRef.current?.style.setProperty("--gb-angle", `${angle}deg`);
+  };
+
+  // Switching to static puts the fixed angle back over the last animated one, which
+  // React wouldn't rewrite on its own since the style value below stays the same.
+  useEffect(() => {
+    if (mode === "static") writeAngle(staticAngle);
+  }, [mode, staticAngle]);
 
   // Cursor mode
   useEffect(() => {
@@ -69,7 +82,7 @@ export function GradientBorder({
       const delta = shortestDelta(currentRef.current, targetRef.current);
       if (Math.abs(delta) > 0.05) {
         currentRef.current += delta * 0.12;
-        setDisplayAngle(currentRef.current);
+        writeAngle(currentRef.current);
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -126,7 +139,7 @@ export function GradientBorder({
         const delta = shortestDelta(currentRef.current, baseAngle);
         currentRef.current += delta * 0.08;
       }
-      setDisplayAngle(currentRef.current);
+      writeAngle(currentRef.current);
       rafRef.current = requestAnimationFrame(tick);
     };
     window.addEventListener("mousemove", onMove);
@@ -151,10 +164,10 @@ export function GradientBorder({
     background: backgroundColor ? `${gradientFn}, ${backgroundColor}` : gradientFn,
   };
 
-  if (mode === "static") {
+  if (mode === "static" || mode === "cursor" || mode === "auto") {
+    // Cursor and auto start here; from then on the animation frames set it, and
+    // React leaves it alone because this value doesn't change between renders.
     outerStyle["--gb-angle"] = `${staticAngle}deg`;
-  } else if (mode === "cursor" || mode === "auto") {
-    outerStyle["--gb-angle"] = `${displayAngle}deg`;
   } else {
     outerStyle["animation"] = `gb-rotate ${animationDuration}s linear infinite`;
   }
