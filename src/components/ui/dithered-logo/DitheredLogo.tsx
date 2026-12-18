@@ -27,6 +27,8 @@ export type DitheredLogoProps = {
 const RESOLUTION = 480
 const PADDING = 80
 const OFF_CANVAS = -1000
+/** How close (in internal px) the smoothed cursor must be to the real one to stop drawing. */
+const SETTLED = 0.5
 
 const BAYER_4 = [
   [0, 8, 2, 10],
@@ -89,9 +91,12 @@ export function DitheredLogo({
 }: DitheredLogoProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const configRef = useRef({ style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar })
+  /** Reads the colours again and draws one frame; set while the canvas is drawing. */
+  const redrawRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     configRef.current = { style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar }
+    redrawRef.current?.()
   }, [style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar])
 
   useEffect(() => {
@@ -114,7 +119,19 @@ export function DitheredLogo({
     }
     readColors()
 
-    const themeObserver = new MutationObserver(readColors)
+    // Draws only while something changes: once when the shape is ready, again
+    // after a theme or prop change, and while the dots follow the mouse or
+    // settle back after it leaves. A logo at rest costs nothing (#201).
+    const requestFrame = () => {
+      if (!rafId && !cancelled) rafId = requestAnimationFrame(frame)
+    }
+    const redraw = () => {
+      readColors()
+      requestFrame()
+    }
+    redrawRef.current = redraw
+
+    const themeObserver = new MutationObserver(redraw)
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
     // A data: URL, not a Blob URL: there's nothing to revoke, so React running
@@ -132,6 +149,7 @@ export function DitheredLogo({
       const m = new Float32Array(RESOLUTION * RESOLUTION)
       for (let i = 0; i < RESOLUTION * RESOLUTION; i++) m[i] = data[i * 4 + 3] / 255
       mask = m
+      requestFrame()
     }
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toMonochromeMask(svg))}`
 
@@ -140,11 +158,8 @@ export function DitheredLogo({
     const grayBuf = new Float32Array(RESOLUTION * RESOLUTION)
 
     const frame = () => {
-      if (cancelled) return
-      if (!mask) {
-        rafId = requestAnimationFrame(frame)
-        return
-      }
+      rafId = 0
+      if (cancelled || !mask) return
 
       mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * 0.15
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.15
@@ -245,14 +260,16 @@ export function DitheredLogo({
       }
 
       ctx.putImageData(imgData, 0, 0)
-      rafId = requestAnimationFrame(frame)
+      const moving =
+        Math.abs(mouseTarget.x - mouseSmooth.x) > SETTLED || Math.abs(mouseTarget.y - mouseSmooth.y) > SETTLED
+      if (moving) requestFrame()
     }
-    rafId = requestAnimationFrame(frame)
 
     const handleMouseMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
       mouseTarget.x = (e.clientX - rect.left) * (RESOLUTION / rect.width)
       mouseTarget.y = (e.clientY - rect.top) * (RESOLUTION / rect.height)
+      requestFrame()
     }
     const handleMouseEnter = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
@@ -262,10 +279,12 @@ export function DitheredLogo({
       mouseTarget.y = y
       mouseSmooth.x = x
       mouseSmooth.y = y
+      requestFrame()
     }
     const handleMouseLeave = () => {
       mouseTarget.x = OFF_CANVAS
       mouseTarget.y = OFF_CANVAS
+      requestFrame()
     }
 
     canvas.addEventListener('mousemove', handleMouseMove)
@@ -274,6 +293,7 @@ export function DitheredLogo({
 
     return () => {
       cancelled = true
+      redrawRef.current = null
       cancelAnimationFrame(rafId)
       themeObserver.disconnect()
       canvas.removeEventListener('mousemove', handleMouseMove)

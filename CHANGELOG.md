@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Empty screens no longer keep the processor busy** — the animated logo on empty screens redrew
+  itself on every frame, about 60 times a second, even when nothing moved: roughly 5% of one
+  processor core for as long as it was in view. It now draws once, then only while it follows the
+  mouse and settles back, and again when the theme changes. Opening or closing Settings also no
+  longer redraws the page behind it (#201).
+
 ## [0.0.8] — 2026-12-18
 
 Lighter on EODHD, steadier imports. Each stock's price and chart are asked for once, a refresh

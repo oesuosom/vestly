@@ -1,4 +1,3 @@
-import { useCallback, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/layout/Layout'
 import { ScrollRestoration } from '@/components/layout/ScrollRestoration'
@@ -9,9 +8,7 @@ import { Portfolio } from '@/pages/Portfolio'
 import { Activity } from '@/pages/Activity'
 import { AccountDetail } from '@/pages/AccountDetail'
 import { DevShowcase } from '@/dev/DevShowcase'
-import { SettingsDialog } from '@/features/settings/SettingsDialog'
-import { OpenSettingsContext } from '@/features/settings/openSettings'
-import type { SettingsPage } from '@/features/settings/SettingsSidebar'
+import { SettingsDialogHost } from '@/features/settings/SettingsDialogHost'
 import { useSplitLookups } from '@/hooks/useSplitLookups'
 
 /** Background work that needs both the portfolio and the settings. */
@@ -20,22 +17,16 @@ function BackgroundLookups() {
   return null
 }
 
+// No state here: a change in App would redraw every page (#201).
 export default function App() {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsPage, setSettingsPage] = useState<SettingsPage | undefined>()
-  const openSettings = useCallback((page?: SettingsPage) => {
-    setSettingsPage(page)
-    setSettingsOpen(true)
-  }, [])
-
   return (
     <BrowserRouter>
       <ScrollRestoration />
       <PortfolioProvider>
         <SettingsProvider>
           <BackgroundLookups />
-          <OpenSettingsContext.Provider value={openSettings}>
-            <Layout onOpenSettings={() => openSettings()}>
+          <SettingsDialogHost>
+            <Layout>
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/accounts/:accountSlug" element={<AccountDetail />} />
@@ -46,8 +37,7 @@ export default function App() {
                 )}
               </Routes>
             </Layout>
-            <SettingsDialog isOpen={settingsOpen} page={settingsPage} onClose={() => setSettingsOpen(false)} />
-          </OpenSettingsContext.Provider>
+          </SettingsDialogHost>
         </SettingsProvider>
       </PortfolioProvider>
     </BrowserRouter>

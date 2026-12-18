@@ -3,13 +3,14 @@ import { Sidebar } from './Sidebar'
 import { StorageErrorBanner } from './StorageErrorBanner'
 import { UnifiedImportModal } from '@/features/import/UnifiedImportModal'
 import { Toast } from '@/components/ui/Toast'
+import { useOpenSettings } from '@/features/settings/openSettings'
 
 type LayoutProps = {
   children: ReactNode
-  onOpenSettings: () => void
 }
 
-export function Layout({ children, onOpenSettings }: LayoutProps) {
+export function Layout({ children }: LayoutProps) {
+  const openSettings = useOpenSettings()
   const [importOpen, setImportOpen] = useState(false)
   const [toast, setToast] = useState<{ open: boolean; message: string }>({
     open: false,
@@ -18,7 +19,7 @@ export function Layout({ children, onOpenSettings }: LayoutProps) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <Sidebar onImportClick={() => setImportOpen(true)} onOpenSettings={onOpenSettings} />
+      <Sidebar onImportClick={() => setImportOpen(true)} onOpenSettings={() => openSettings()} />
       <main className="flex-1 ml-24 pr-24 py-8">
         <StorageErrorBanner />
         {children}
