@@ -100,6 +100,7 @@ export default defineConfig({
         // doesn't make returning visitors re-download it. Each group pulls its
         // packages' dependencies in with it (recharts → d3, redux toolkit…),
         // except those already claimed by a higher-priority group (react).
+        // web3icons-meta isn't loaded at start-up: only with the first crypto icon (#205).
         codeSplitting: {
           includeDependenciesRecursively: true,
           groups: [

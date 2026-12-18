@@ -1,10 +1,12 @@
-import type { ComponentType } from 'react'
-import { TokenIcon } from '@web3icons/react/dynamic'
+import { lazy, Suspense, type ComponentType } from 'react'
 import type { Holding, AssetCategory } from '@/types'
 import { colors } from '@/utils/tokens'
 import { getTickerInitials, getInitialsColor } from '@/utils/holdingIcon'
 import { LOGO_REGISTRY } from '@/generated/logos'
 import { CoinsBold, MedalBold, SparkleBold } from '@/generated/icons'
+
+// Loaded the first time a crypto holding is drawn, so web3icons stays out of start-up (#205).
+const CryptoTokenIcon = lazy(() => import('@/components/ui/CryptoTokenIcon'))
 
 const CATEGORY_COLORS: Record<AssetCategory, string> = {
   stock:  colors.chartGroupEquity,
@@ -58,19 +60,18 @@ function resolveLogoKey(holding: Holding): string | null {
 }
 
 export function HoldingIcon({ holding, size = 24 }: HoldingIconProps) {
-  // Crypto: delegate to web3icons — background variant with category circle fallback
+  // Crypto: delegate to web3icons — background variant with category circle fallback,
+  // also shown while the icon code loads
   if (holding.category === 'crypto' && holding.ticker) {
+    const fallback = <CategoryIcon holding={holding} size={size} />
     return (
       <div
         style={{ width: size, height: size }}
         className="rounded-full overflow-hidden shrink-0"
       >
-        <TokenIcon
-          symbol={holding.ticker}
-          size={size}
-          variant="background"
-          fallback={<CategoryIcon holding={holding} size={size} />}
-        />
+        <Suspense fallback={fallback}>
+          <CryptoTokenIcon symbol={holding.ticker} size={size} fallback={fallback} />
+        </Suspense>
       </div>
     )
   }

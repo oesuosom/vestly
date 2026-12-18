@@ -43,7 +43,7 @@ import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
 import { DeleteHoldingDialog } from '@/features/accounts/DeleteHoldingDialog'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { ClosedPositions } from '@/features/accounts/ClosedPositions'
-import { UnifiedImportModal } from '@/features/import/UnifiedImportModal'
+import { ImportModal } from '@/features/import/ImportModal'
 import type { Holding, AccountType, Snapshot } from '@/types'
 import { contributionStatus } from '@/domain/contributions'
 import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
@@ -805,7 +805,7 @@ export function AccountDetail() {
         onClose={() => setDeletingHolding(null)}
       />
 
-      <UnifiedImportModal
+      <ImportModal
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
         preselectedAccountId={account.id}
