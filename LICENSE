@@ -19,19 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party assets — NOT covered by the MIT license above:
-
-- Logos under src/assets/providers/ (Anthropic, CoinGecko, EODHD, NBP,
-  Yahoo Finance) are trademarks of their respective owners and are used
-  for identification purposes only.
-- Brand marks under src/logos/ (and the components generated from them
-  under src/logos/components/) — company, broker and ETF-provider logos
-  such as XTB, PKO, NVDA, iShares and VanEck — are trademarks of their
-  respective owners. They are included solely to identify the holdings a
-  user tracks, are not covered by the MIT license above, and imply no
-  affiliation with or endorsement by those companies.
-- Token and network icons rendered via @web3icons/react are provided by
-  the web3icons project (MIT, https://github.com/0xa3k5/web3icons).

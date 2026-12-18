@@ -94,7 +94,7 @@ npm run build   # type-check + production build
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Provider logos are third-party assets with their own licenses (see the LICENSE file's third-party section).
+MIT — see [LICENSE](LICENSE). Not covered by it: the data-provider logos and the company, broker and ETF logos shown for holdings, which are trademarks of their owners, and the UI icons taken from [Lucide](https://lucide.dev) and [Heroicons](https://heroicons.com), which keep their own licenses. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, with both icon licenses in full.
 
 ## Disclaimer
 
