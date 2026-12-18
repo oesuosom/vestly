@@ -7,7 +7,7 @@
 | Layer | Technology | Notes |
 |---|---|---|
 | Framework | React 19 + Vite 7 | SPA, no SSR |
-| Language | TypeScript 5.9 | Strict mode |
+| Language | TypeScript 6.0 | Strict mode |
 | Routing | React Router 7 | Declarative routes in `app/App.tsx` |
 | Styling | Tailwind CSS 4 | Via `@tailwindcss/vite`; design tokens in `utils/tokens.ts` |
 | State | React Context | `PortfolioContext`, `SettingsContext` |
@@ -231,7 +231,7 @@ Tests run in Node, where pdf.js hands over pictures differently from a browser: 
 | `script-src` | `'self'` | Vestly's own bundles, including the lazily loaded xlsx and pdf.js chunks. No `eval`. |
 | `style-src` | `'self'`, `https://fonts.googleapis.com` | The app stylesheet, and the Google Fonts stylesheet `index.css` imports for TASA Orbiter. Runtime styles must live in a stylesheet: a `<style>` tag added by script is blocked (style props set by React and Motion are fine). |
 | `font-src` | `'self'`, `https://fonts.gstatic.com` | The TASA Orbiter font files. |
-| `img-src` | `'self'`, `data:`, `blob:` | Vestly's images; `data:` for the profile photo and small inlined assets; `blob:` for the dithered logo, which draws itself from an in-memory SVG. |
+| `img-src` | `'self'`, `data:` | Vestly's images; `data:` for the profile photo, small inlined assets and the dithered logo, which draws itself from an in-memory SVG. |
 | `connect-src` | `'self'`, `https://api.nbp.pl` | Every other API (EODHD, Yahoo Finance, CoinGecko, Anthropic, Bankier) goes through the `/api/*` proxies in `vite.config.ts`, which count as `'self'`. NBP is called directly; it allows cross-origin requests. |
 | `worker-src` | `'self'` | The pdf.js worker. |
 | `object-src` | `'none'` | No plugins. |
