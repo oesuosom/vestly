@@ -13,4 +13,8 @@ re-run `npm run icons`. Export UI icons at the full 24×24 frame so they arrive
 with `viewBox="0 0 24 24"` — every icon here uses that, and the build does no
 viewBox correction of its own.
 
-Brand marks under `logos/` are third-party trademarks; see the LICENSE file.
+Brand marks under `logos/` are third-party trademarks; see `THIRD_PARTY_NOTICES.md`.
+
+UI icons under `icons/` are hand-drawn or taken from Lucide or Heroicons, whose
+licenses are reproduced in `THIRD_PARTY_NOTICES.md`. Before adding an icon from
+any other set, check its license and credit the set there.
