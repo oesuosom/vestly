@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
@@ -73,6 +73,68 @@ describe('HoldingSlidePanel', () => {
     const { panel, backdrop } = overlayRoots()
     expect(panel.hasAttribute('inert')).toBe(true)
     expect(backdrop.hasAttribute('inert')).toBe(true)
+  })
+})
+
+/** Fires Tab on the focused element; returns whether a focus trap took over the key. */
+function tab(shift = false) {
+  return !fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: shift })
+}
+
+/** A holding row that opens the panel, as on the account page. */
+function Row({ open, onClose = () => {} }: { open: boolean; onClose?: () => void }) {
+  return (
+    <>
+      <button>Test Holding row</button>
+      <HoldingSlidePanel holding={open ? holding : null} isOpen={open} onClose={onClose} />
+    </>
+  )
+}
+
+describe('HoldingSlidePanel — announced as a dialog, keeping keyboard focus (#207)', () => {
+  function openFromRow() {
+    const { rerender } = render(<Row open={false} />)
+    const row = screen.getByRole('button', { name: 'Test Holding row' })
+    row.focus()
+    rerender(<Row open />)
+    return { row, rerender }
+  }
+
+  it('is a modal dialog named by the holding', () => {
+    render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
+    expect(screen.getByRole('dialog', { name: 'Test Holding' }).getAttribute('aria-modal')).toBe('true')
+  })
+
+  it('takes focus on open, keeps Tab inside, and gives focus back to the row on close', () => {
+    const { row, rerender } = openFromRow()
+    const panel = screen.getByRole('dialog', { name: 'Test Holding' })
+    expect(document.activeElement).toBe(panel)
+
+    screen.getByRole('button', { name: 'Delete' }).focus()
+    expect(tab()).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }))
+    expect(tab(true)).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }))
+
+    rerender(<Row open={false} />)
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('lets the delete dialog opened from it keep focus, then hands it back to Delete', () => {
+    openFromRow()
+    const del = screen.getByRole('button', { name: 'Delete' })
+    del.focus()
+    fireEvent.click(del)
+
+    const confirm = screen.getByRole('dialog', { name: /delete/i })
+    expect(confirm.contains(document.activeElement)).toBe(true)
+    // Shift+Tab from its first control wraps to its last, not into the panel.
+    within(confirm).getByRole('button', { name: 'Close' }).focus()
+    expect(tab(true)).toBe(true)
+    expect(confirm.contains(document.activeElement)).toBe(true)
+
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(document.activeElement).toBe(del)
   })
 })
 

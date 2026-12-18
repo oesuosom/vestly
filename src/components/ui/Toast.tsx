@@ -90,9 +90,19 @@ export function Toast({
     setTimeout(onClose, 200)
   }
 
-  if (!isOpen) return null
+  // Screen readers announce a live region's text when it changes, but often
+  // not one that appears with its text already in it. So the region is always
+  // on the page, empty while closed, and only its text comes and goes, which
+  // also announces the same message again when it's shown a second time.
+  const liveRegion = (
+    <div role="status" className="sr-only">
+      {isOpen ? message : ''}
+    </div>
+  )
 
-  return createPortal(
+  if (!isOpen) return liveRegion
+
+  return <>{liveRegion}{createPortal(
     <div
       className={`
         fixed bottom-6 right-6 z-toast
@@ -119,5 +129,5 @@ export function Toast({
       </div>
     </div>,
     document.body
-  )
+  )}</>
 }

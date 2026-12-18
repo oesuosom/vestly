@@ -152,3 +152,89 @@ describe('useFocusTrap', () => {
     expect(document.activeElement).toBe(document.body)
   })
 })
+
+/** An outer trap (a dialog) with a button that opens an inner one (a dropdown or confirm dialog). */
+function Nested({ inner, outer = true, modal = false }: { inner: boolean; outer?: boolean; modal?: boolean }) {
+  const outerRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const openerRef = useRef<HTMLButtonElement>(null)
+  useFocusTrap(outerRef, outer, { returnFocusTo: triggerRef, modal })
+  useFocusTrap(innerRef, inner, { returnFocusTo: openerRef, modal })
+  return (
+    <>
+      <button ref={triggerRef}>Trigger</button>
+      <div ref={outerRef}>
+        <button ref={openerRef}>Opener</button>
+        <button>Outer last</button>
+      </div>
+      {/* Portalled in the app: a sibling, not inside the outer trap. */}
+      {inner && (
+        <div ref={innerRef}>
+          <button>Inner first</button>
+          <button>Inner last</button>
+        </div>
+      )}
+    </>
+  )
+}
+
+describe('useFocusTrap — a trap opened inside another (#207)', () => {
+  it('lets only the newest trap handle Tab', () => {
+    render(<Nested inner />)
+    el('Inner last').focus()
+    expect(tab()).toBe(true)
+    expect(document.activeElement).toBe(el('Inner first'))
+    expect(tab(true)).toBe(true)
+    expect(document.activeElement).toBe(el('Inner last'))
+  })
+
+  it('hands focus back to the outer trap when the inner one closes, which then handles Tab again', () => {
+    const { rerender } = render(<Nested inner />)
+    el('Inner first').focus()
+    rerender(<Nested inner={false} />)
+    expect(document.activeElement).toBe(el('Opener'))
+    el('Outer last').focus()
+    expect(tab()).toBe(true)
+    expect(document.activeElement).toBe(el('Opener'))
+  })
+
+  it('doesn’t count a press inside the inner trap as outside the outer one', () => {
+    const { rerender } = render(<Nested inner />)
+    el('Inner first').focus()
+    fireEvent.pointerDown(el('Inner first'))
+    rerender(<Nested inner={false} />)
+    expect(document.activeElement).toBe(el('Opener'))
+    // Closed from inside (e.g. its Cancel button): focus goes back to its trigger.
+    rerender(<Nested inner={false} outer={false} />)
+    expect(document.activeElement).toBe(el('Trigger'))
+  })
+})
+
+describe('useFocusTrap — modal', () => {
+  function ModalHarness({ open }: { open: boolean }) {
+    const containerRef = useRef<HTMLDivElement>(null)
+    const triggerRef = useRef<HTMLButtonElement>(null)
+    useFocusTrap(containerRef, open, { returnFocusTo: triggerRef, modal: true })
+    return (
+      <>
+        <button ref={triggerRef}>Trigger</button>
+        <div data-testid="backdrop">
+          {open && (
+            <div ref={containerRef}>
+              <button>Inside</button>
+            </div>
+          )}
+        </div>
+      </>
+    )
+  }
+
+  it('returns focus to the trigger even when a press on its backdrop closed it', () => {
+    const { rerender } = render(<ModalHarness open />)
+    el('Inside').focus()
+    fireEvent.pointerDown(screen.getByTestId('backdrop'))
+    rerender(<ModalHarness open={false} />)
+    expect(document.activeElement).toBe(el('Trigger'))
+  })
+})

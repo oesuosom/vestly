@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   list and the import window, which most visits never use. They now load the first time a crypto
   holding is shown or the import window opens, so start-up loads about 1.6 MB. The animated Add
   button in the sidebar also stopped redrawing itself 60 times a second; it spins as before (#205).
+- **Dialogs work with the keyboard and screen readers** — most dialogs (the import window, every
+  "Are you sure?" dialog, Close position, the account and holding forms) and the holding panel
+  weren't announced as dialogs, and keyboard focus stayed on the page behind them, so Tab walked
+  through the dimmed page. They are now announced by their title, take focus when they open, keep
+  Tab inside, and give focus back to what opened them when they close, including a dialog opened
+  from another or from a menu. The account page's ⋯ menu now also closes with Escape and keeps Tab
+  inside it, like the other menus. Screen readers now also read the short messages at the bottom
+  right, such as "Transaction deleted" (#207).
 
 ## [0.0.8] — 2026-12-18
 
