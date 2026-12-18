@@ -72,9 +72,9 @@ The sidebar exposes three destinations — Overview (`O`), Portfolio (`P`), Acti
 
 Owns accounts, snapshots, and transactions. Each slice persists to localStorage through its own `useEffect`, written on every change without debouncing.
 
-State: `accounts`, `snapshots`, `transactions`, `isLoading`, `error`, and `lastImportUndo` (in-memory only, never persisted).
+State: `accounts`, `snapshots`, `transactions`, `isLoading` and `error`.
 
-Actions: account and holding CRUD, `importHoldings` (diff-based bulk import), `importTransactions` (merge plus post-processing), `undoLastImport` / `clearImportUndo`, `deleteTransaction`, `setTransactions`, `replaceAccounts` (after cost-basis recalculation), `relinkDividends`, `importSnapshot`.
+Actions: account and holding CRUD, `importHoldings` (diff-based bulk import), `importTransactions` (merge plus post-processing), `deleteTransaction`, `setTransactions`, `replaceAccounts` (after cost-basis recalculation), `relinkDividends`, `importSnapshot`.
 
 **On mount:** `upsertTodaySnapshot`, `resolveDividendLinks`, plus two unversioned migrations — old `"yyyy-MM"` snapshot dates become `"yyyy-MM-01"`, and `receive` transactions stored with a negative `amountPLN` are sign-corrected.
 

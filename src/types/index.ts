@@ -313,16 +313,6 @@ export type ContributionTracking = {
 }
 
 // ─────────────────────────────────────────
-// IMPORT UNDO
-// ─────────────────────────────────────────
-
-export type ImportUndoData = {
-  updates: { holdingId: string; oldQuantity: number; oldCurrentPrice: number }[]
-  adds: string[] // holding IDs that were added
-  accountId: string
-}
-
-// ─────────────────────────────────────────
 // TRANSACTIONS
 // ─────────────────────────────────────────
 
