@@ -8,6 +8,7 @@ import { StorageErrorBanner } from '@/components/layout/StorageErrorBanner'
 import { KEYS } from '@/storage/portfolioStore'
 import type { Account, Holding, Transaction } from '@/types'
 import { priceBasis } from '@/domain/priceUpdates'
+import { makeAccount, makeHolding, TEST_ACCOUNT_ID } from '@/test/builders'
 
 type Ctx = ReturnType<typeof usePortfolio>
 
@@ -523,5 +524,65 @@ describe('PortfolioProvider — prices arriving after changes (#97)', () => {
     expect(stored[0].name).toBe('Renamed Broker')
     expect(stored[0].holdings.find((h) => h.id === 'a')?.currentPrice).toBe(150)
     expect(stored[0].holdings.some((h) => h.id === 'b')).toBe(false)
+  })
+})
+
+describe('PortfolioProvider — importing holdings (#208)', () => {
+  function seed(account: Account) {
+    const now = new Date().toISOString()
+    localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: now, updatedAt: now }))
+    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([account]))
+    localStorage.setItem(KEYS.SNAPSHOTS, '[]')
+    localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+  }
+  const stored = (): Account[] => JSON.parse(localStorage.getItem(KEYS.ACCOUNTS)!)
+  /** The account's own holdings, without the Cash row a brokerage account always gets. */
+  const own = (account: Account) => account.holdings.filter((h) => !h.isSynthetic)
+  const { id: _id, accountId: _a, createdAt: _c, updatedAt: _u, ...newHolding } = makeHolding({ name: 'New Corp', quantity: 4, currentPrice: 25 })
+
+  it('updates and adds holdings once, even under StrictMode, and saves them', () => {
+    seed(makeAccount({ holdings: [makeHolding({ id: 'kept', quantity: 10, currentPrice: 100 })] }))
+    render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
+
+    let result: { updated: number; added: number } | undefined
+    act(() => {
+      result = ctx.importHoldings(TEST_ACCOUNT_ID, [
+        { type: 'update', existingId: 'kept', quantity: 12, currentPrice: 110 },
+        { type: 'add', holding: newHolding },
+      ])
+    })
+
+    expect(result).toEqual({ updated: 1, added: 1 })
+    const holdings = own(ctx.accounts[0])
+    expect(holdings).toHaveLength(2)
+    expect(holdings.find((h) => h.id === 'kept')).toMatchObject({ quantity: 12, currentPrice: 110 })
+    expect(holdings.find((h) => h.id !== 'kept')).toMatchObject({ name: 'New Corp', quantity: 4, accountId: TEST_ACCOUNT_ID })
+    expect(own(stored()[0]).map((h) => h.quantity).sort()).toEqual([12, 4].sort())
+  })
+
+  it('keeps a holding added by hand straight after an import', () => {
+    seed(makeAccount())
+    render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
+
+    act(() => {
+      ctx.importHoldings(TEST_ACCOUNT_ID, [{ type: 'add', holding: newHolding }])
+      ctx.addHolding(TEST_ACCOUNT_ID, { ...newHolding, name: 'Manual Corp' })
+    })
+
+    expect(own(ctx.accounts[0]).map((h) => h.name).sort()).toEqual(['Manual Corp', 'New Corp'])
+    expect(own(stored()[0])).toHaveLength(2)
+  })
+
+  it('changes nothing for an account that no longer exists', () => {
+    seed(makeAccount({ holdings: [makeHolding({ id: 'kept' })] }))
+    render(<PortfolioProvider><Probe /></PortfolioProvider>)
+
+    let result: { updated: number; added: number } | undefined
+    act(() => {
+      result = ctx.importHoldings('gone', [{ type: 'add', holding: newHolding }])
+    })
+
+    expect(result).toEqual({ updated: 0, added: 0 })
+    expect(own(ctx.accounts[0]).map((h) => h.id)).toEqual(['kept'])
   })
 })

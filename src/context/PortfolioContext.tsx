@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { v4 as uuidv4 } from 'uuid'
-import type { Account, CurrencySource, Holding, ImportUndoData, Snapshot, Transaction } from '@/types'
+import type { Account, CurrencySource, Holding, Snapshot, Transaction } from '@/types'
 import { upsertTodaySnapshot } from '@/domain/snapshots'
 import { applyPriceUpdates, type PriceUpdate } from '@/domain/priceUpdates'
 import {
@@ -90,7 +90,6 @@ type PortfolioState = {
    * that failed has been written successfully again.
    */
   saveError: string | null
-  lastImportUndo: ImportUndoData | null
 }
 
 type PortfolioActions = {
@@ -129,8 +128,6 @@ type PortfolioActions = {
    * that can't be closed are skipped. Returns the ids closed.
    */
   closeImportedHoldings: (accountId: string, closes: ImportClose[], transactions: Transaction[]) => string[]
-  undoLastImport: () => void
-  clearImportUndo: () => void
   /** Delete a single transaction by id. */
   deleteTransaction: (id: string) => void
   /** Replace the full transactions array (used after a CSV import). */
@@ -203,13 +200,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [lastImportUndo, setLastImportUndo] = useState<ImportUndoData | null>(null)
-
-  // Track whether a batch import is in progress to avoid clearing undo
-  const importInProgressRef = useRef(false)
-
-  // Ref mirror of lastImportUndo so undoLastImport can read it outside of a state updater
-  const lastImportUndoRef = useRef<ImportUndoData | null>(null)
 
   // Ref mirrors of accounts and transactions so importTransactions can read
   // current state synchronously without closures going stale.
@@ -343,10 +333,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   // Keep refs in sync with state
   useEffect(() => {
-    lastImportUndoRef.current = lastImportUndo
-  }, [lastImportUndo])
-
-  useEffect(() => {
     accountsRef.current = accounts
   }, [accounts])
 
@@ -395,17 +381,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     },
     []
   )
-
-  /** Clear import undo if a manual holding change happens outside of a batch import. */
-  const invalidateUndo = useCallback(() => {
-    if (!importInProgressRef.current) {
-      setLastImportUndo(null)
-    }
-  }, [])
-
-  const clearImportUndo = useCallback(() => {
-    setLastImportUndo(null)
-  }, [])
 
   const addAccount = useCallback(
     (data: Omit<Account, 'id' | 'createdAt' | 'lastUpdated' | 'holdings'>) => {
@@ -468,7 +443,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const addHolding = useCallback(
     (accountId: string, data: Omit<Holding, 'id' | 'accountId' | 'createdAt' | 'updatedAt'>) => {
-      invalidateUndo()
       const now = new Date().toISOString()
       const newHolding: Holding = {
         ...data,
@@ -479,8 +453,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
       // Capture next accounts in a ref so we can relink after the updater runs.
       // flushSync guarantees the updater executes before we read the ref —
-      // without it React defers the updater when another update is pending
-      // (e.g. invalidateUndo right after an import), skipping the relink.
+      // without it React defers the updater when another update is pending,
+      // skipping the relink.
       const nextAccountsRef = { current: null as Account[] | null }
       flushSync(() => setAccounts((prev) => {
         const next = prev.map((a) =>
@@ -506,14 +480,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         )
       }
     },
-    [refreshSnapshot, invalidateUndo]
+    [refreshSnapshot]
   )
 
   const updateHolding = useCallback(
     (holdingId: string, data: Partial<Omit<Holding, 'id' | 'accountId' | 'createdAt'>>) => {
       // Cash is recalculated from the log; an edit would only last until reload.
       if (findHolding(accountsRef.current, holdingId)?.isSynthetic) return
-      invalidateUndo()
       const now = new Date().toISOString()
       // flushSync: see addHolding — guarantees nextAccountsRef is populated below.
       const nextAccountsRef = { current: null as Account[] | null }
@@ -540,7 +513,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         )
       }
     },
-    [refreshSnapshot, invalidateUndo]
+    [refreshSnapshot]
   )
 
   const deleteHolding = useCallback(
@@ -548,7 +521,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const holding = findHolding(accountsRef.current, holdingId)
       // Cash is rebuilt from the log on every load, so it can't be deleted.
       if (holding?.isSynthetic) return
-      invalidateUndo()
       const now = new Date().toISOString()
 
       // Remove the transactions that belong to the holding (counted by the
@@ -585,7 +557,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         return next
       })
     },
-    [refreshSnapshot, invalidateUndo]
+    [refreshSnapshot]
   )
 
   const closePosition = useCallback(
@@ -594,7 +566,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const holding = account?.holdings.find((h) => h.id === holdingId)
       if (!account || !holding || holding.isSynthetic || findSharedPositionHolding(holding, account)) return null
 
-      invalidateUndo()
       const now = new Date().toISOString()
       // Planned once, outside any updater, so StrictMode's double-run can't
       // mint two sets of ids.
@@ -618,7 +589,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       })
       return plan
     },
-    [refreshSnapshot, invalidateUndo]
+    [refreshSnapshot]
   )
 
   const reopenPosition = useCallback(
@@ -627,7 +598,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const holding = account?.closedHoldings?.find((h) => h.id === holdingId)
       if (!account || !holding || findSharedPositionHolding(holding, account)) return false
 
-      invalidateUndo()
       const now = new Date().toISOString()
       const nextTransactionsRef = { current: null as Transaction[] | null }
       flushSync(() => setTransactionsState((prev) => {
@@ -645,13 +615,11 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       })
       return true
     },
-    [refreshSnapshot, invalidateUndo]
+    [refreshSnapshot]
   )
 
   const importHoldings = useCallback(
     (accountId: string, actions: ImportAction[]): { updated: number; added: number } => {
-      importInProgressRef.current = true
-
       const now = new Date().toISOString()
 
       // Pre-generate stable UUIDs for add actions OUTSIDE the updater
@@ -660,19 +628,15 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         .filter((a): a is Extract<ImportAction, { type: 'add' }> => a.type === 'add')
         .map(() => uuidv4())
 
-      // Use a ref to capture undo data from the updater without closure mutation issues.
+      // Use a ref to capture the counts from the updater without closure mutation issues.
       // The updater is pure: it rebuilds these each time, so StrictMode re-runs are safe.
       const resultRef = {
-        undoUpdates: [] as ImportUndoData['updates'],
-        undoAdds: [] as string[],
         updated: 0,
         added: 0,
       }
 
       flushSync(() => setAccounts((prev) => {
         // Reset — makes updater safe for StrictMode double-invocation
-        const undoUpdates: ImportUndoData['updates'] = []
-        const undoAdds: string[] = []
         let updated = 0
         let added = 0
 
@@ -690,11 +654,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           if (action.type !== 'update') continue
           const existing = holdings.find((h) => h.id === action.existingId)
           if (existing) {
-            undoUpdates.push({
-              holdingId: existing.id,
-              oldQuantity: existing.quantity,
-              oldCurrentPrice: existing.currentPrice,
-            })
             holdings = holdings.map((h) =>
               h.id === action.existingId
                 ? {
@@ -723,7 +682,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             updatedAt: now,
           }
           holdings = [...holdings, newHolding]
-          undoAdds.push(newHolding.id)
           added++
         }
 
@@ -732,8 +690,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         next[accountIndex] = account
 
         // Write results to ref (last invocation wins, which is what React uses)
-        resultRef.undoUpdates = undoUpdates
-        resultRef.undoAdds = undoAdds
         resultRef.updated = updated
         resultRef.added = added
 
@@ -780,14 +736,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
 
       // flushSync above ensures the updater ran synchronously, so resultRef is populated
-      setLastImportUndo({
-        updates: resultRef.undoUpdates,
-        adds: resultRef.undoAdds,
-        accountId,
-      })
-
-      importInProgressRef.current = false
-
       return { updated: resultRef.updated, added: resultRef.added }
     },
     [refreshSnapshot]
@@ -826,8 +774,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
       if (closed.length === 0) return []
 
-      // A partial undo would restore the import's updates but not reopen these.
-      setLastImportUndo(null)
       // flushSync: see addHolding — Cash below is recalculated from exactly
       // the log that was committed, including what the import queued before.
       const nextTransactionsRef = { current: null as Transaction[] | null }
@@ -848,47 +794,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     },
     [refreshSnapshot]
   )
-
-  const undoLastImport = useCallback(() => {
-    // Read undo data from ref (avoids nesting setAccounts inside another updater)
-    const undoData = lastImportUndoRef.current
-    if (!undoData) return
-
-    // Clear undo data first (prevents double-invocation issues)
-    setLastImportUndo(null)
-
-    const now = new Date().toISOString()
-
-    setAccounts((prev) => {
-      const next = [...prev]
-      const accountIndex = next.findIndex((a) => a.id === undoData.accountId)
-      if (accountIndex === -1) return prev
-
-      const account = { ...next[accountIndex] }
-      let holdings = [...account.holdings]
-
-      // 1. Undo updates — restore old values
-      for (const update of undoData.updates) {
-        holdings = holdings.map((h) =>
-          h.id === update.holdingId
-            ? { ...h, quantity: update.oldQuantity, currentPrice: update.oldCurrentPrice, updatedAt: now }
-            : h
-        )
-      }
-
-      // 2. Undo adds — delete them
-      const addIds = new Set(undoData.adds)
-      holdings = holdings.filter((h) => !addIds.has(h.id))
-
-
-      account.holdings = holdings
-      account.lastUpdated = now
-      next[accountIndex] = account
-
-      refreshSnapshot(next)
-      return next
-    })
-  }, [refreshSnapshot])
 
   const deleteTransaction = useCallback((id: string) => {
     // flushSync: see addHolding — the updater runs now, so the refs below hold
@@ -1006,7 +911,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         isLoading,
         loadError,
         saveError,
-        lastImportUndo,
         addAccount,
         updateAccount,
         deleteAccount,
@@ -1019,8 +923,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         importSnapshot,
         importHoldings,
         closeImportedHoldings,
-        undoLastImport,
-        clearImportUndo,
         deleteTransaction,
         setTransactions,
         importTransactions,
