@@ -193,6 +193,8 @@ export function AccountDetail() {
   const [selectedHoldingId, setSelectedHoldingId] = useState<string | null>(null)
   const [dateRange, setDateRange] = useState<DateRange>('1Y')
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const moreMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const closeMoreMenu = useCallback(() => setMoreMenuOpen(false), [setMoreMenuOpen])
   const [editAccountOpen, setEditAccountOpen] = useState(false)
   const [addHoldingOpen, setAddHoldingOpen] = useState(false)
   const [editingHolding, setEditingHolding] = useState<Holding | null>(null)
@@ -517,45 +519,45 @@ export function AccountDetail() {
               Edit
             </Button>
 
-            <div className="relative">
+            <div>
               <Button
+                ref={moreMenuButtonRef}
                 variant="secondary"
                 icon={MoreHorizontal}
                 iconPosition="only"
                 aria-label="Account actions"
+                aria-haspopup="true"
+                aria-expanded={moreMenuOpen}
                 onClick={() => setMoreMenuOpen((v) => !v)}
               />
-              {moreMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMoreMenuOpen(false)} />
-                  <div className="absolute right-0 top-10 z-20">
-                    <DropdownMenu>
-                      <DropdownMenuGroup divider>
-                        <DropdownItem
-                          type="default"
-                          icon={<Plus size={16} />}
-                          label="Add holding"
-                          onClick={() => { setMoreMenuOpen(false); setAddHoldingOpen(true) }}
-                        />
-                        <DropdownItem
-                          type="default"
-                          icon={<ArrowBoxOut size={16} />}
-                          label="Import"
-                          onClick={() => { setMoreMenuOpen(false); setImportOpen(true) }}
-                        />
-                      </DropdownMenuGroup>
-                      <DropdownMenuGroup>
-                        <DropdownItem
-                          type="default"
-                          icon={<Trash size={16} className="text-negative" />}
-                          label="Delete account"
-                          onClick={() => { setMoreMenuOpen(false); setDeleteAccountOpen(true) }}
-                        />
-                      </DropdownMenuGroup>
-                    </DropdownMenu>
-                  </div>
-                </>
-              )}
+              {/* The shared menu panel: Escape and a click away close it, Tab stays in it,
+                  and focus goes back to the button, also from a dialog one of its items opens. */}
+              <DropdownPopover open={moreMenuOpen} onClose={closeMoreMenu} anchorRef={moreMenuButtonRef}>
+                <DropdownMenu>
+                  <DropdownMenuGroup divider>
+                    <DropdownItem
+                      type="default"
+                      icon={<Plus size={16} />}
+                      label="Add holding"
+                      onClick={() => { setMoreMenuOpen(false); setAddHoldingOpen(true) }}
+                    />
+                    <DropdownItem
+                      type="default"
+                      icon={<ArrowBoxOut size={16} />}
+                      label="Import"
+                      onClick={() => { setMoreMenuOpen(false); setImportOpen(true) }}
+                    />
+                  </DropdownMenuGroup>
+                  <DropdownMenuGroup>
+                    <DropdownItem
+                      type="default"
+                      icon={<Trash size={16} className="text-negative" />}
+                      label="Delete account"
+                      onClick={() => { setMoreMenuOpen(false); setDeleteAccountOpen(true) }}
+                    />
+                  </DropdownMenuGroup>
+                </DropdownMenu>
+              </DropdownPopover>
             </div>
           </div>
         }
