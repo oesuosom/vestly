@@ -18,6 +18,7 @@ vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => portfolio }))
 
 const settings = {
   priceProvider: { id: 'eodhd' as const, enabled: false, apiKey: '' },
+  exchangeRateProvider: { id: 'yahoo' as const, enabled: false },
   coinGeckoEnabled: true,
 }
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
@@ -25,6 +26,7 @@ vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
 afterEach(() => {
   cleanup()
   settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: '' }
+  settings.exchangeRateProvider = { id: 'yahoo', enabled: false }
   settings.coinGeckoEnabled = true
   portfolio.accounts = []
   portfolio.transactions = []
@@ -381,12 +383,19 @@ describe('HoldingSlidePanel — price provider off', () => {
   const listed: Holding = { ...holding, ticker: 'EXMP', exchange: 'US' }
   const coin: Holding = { ...holding, name: 'Test Coin', category: 'crypto', ticker: 'BTC', exchange: 'CC' }
 
-  it('says the price isn’t updated and hides Refresh Price while EODHD is off, key or not', () => {
+  it('says the price isn’t updated and hides Refresh Price while Yahoo and EODHD are off, key or not', () => {
     settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: 'fake-eodhd' }
     render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
     expect(screen.getByText('This price isn’t updated automatically')).toBeTruthy()
-    expect(screen.getByText('EODHD is off, so the current price is the last one you entered or imported.')).toBeTruthy()
+    expect(screen.getByText('Yahoo Finance and EODHD are off, so the current price is the last one you entered or imported.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Refresh Price' })).toBeNull()
+  })
+
+  it('shows Refresh Price and no warning with Yahoo on and EODHD off', () => {
+    settings.exchangeRateProvider = { id: 'yahoo', enabled: true }
+    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Refresh Price' })).toBeTruthy()
   })
 
   it('names CoinGecko for crypto', () => {

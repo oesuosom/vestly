@@ -263,7 +263,7 @@ export function MarketDataSettingsPage() {
           <ProviderRow
             icon={eodhdIcon}
             name="EODHD"
-            description="Price updates, price history and dividends for AI insights."
+            description="Backup for prices and price history, and dividends for AI insights."
             enabled={priceProvider.enabled}
             onToggle={(v) => updatePriceProvider('eodhd', priceProvider.apiKey, v)}
             hasApiKey
@@ -284,7 +284,7 @@ export function MarketDataSettingsPage() {
           <ProviderRow
             icon={yahooIcon}
             name="Yahoo Finance"
-            description="Price history and news for AI insights."
+            description="Prices, price history and news for AI insights."
             enabled={exchangeRateProvider.enabled}
             onToggle={(v) => updateExchangeRateProvider('yahoo', undefined, v)}
           />

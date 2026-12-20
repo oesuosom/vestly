@@ -17,7 +17,7 @@ Polish investors juggle accounts across XTB, eMakler, PKO (IKE bonds), Revolut, 
 - **Transactions** — dividends, withholding tax, interest, deposits; realized and unrealized P&L; income summaries per year
 - **Allocation & rebalancing** — custom allocation groups with drift alerts
 - **IKE / IKZE contribution tracking** against your configured annual limits
-- **Market data** — live prices via EODHD, Yahoo Finance, or CoinGecko; FX via NBP (no key needed)
+- **Market data** — live prices and history from Yahoo Finance (no key needed), with EODHD as a backup, and CoinGecko for crypto; FX via NBP (no key needed)
 - **AI insights** *(optional)* — short portfolio and account summaries generated with your own Anthropic API key
 - **Backup / restore** — export everything as a plain JSON file (API keys are never included)
 
@@ -38,11 +38,11 @@ The app is fully usable without any keys — prices can be entered or imported m
 
 | Provider | Used for | Free tier |
 |----------|----------|-----------|
-| [EODHD](https://eodhd.com) | Stock/ETF prices, FX, dividend calendar | yes |
+| [EODHD](https://eodhd.com) | Backup for stock/ETF prices and history, dividend calendar | yes (20 requests a day) |
 | [CoinGecko](https://www.coingecko.com/en/api) | Crypto prices & history | yes (keyless works too) |
 | [Anthropic](https://console.anthropic.com) | AI portfolio insights | pay-as-you-go |
 
-Yahoo Finance and NBP (exchange rates) require no keys. All keys are stored in your browser's localStorage and sent only to the respective provider — never to any third party.
+Yahoo Finance (stock/ETF prices, history and US news, asked first) and NBP (exchange rates) require no keys. All keys are stored in your browser's localStorage and sent only to the respective provider — never to any third party.
 
 ## Privacy model
 

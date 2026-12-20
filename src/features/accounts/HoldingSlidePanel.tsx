@@ -14,7 +14,7 @@ import { formatDate, formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
-import { isProviderOn, isProviderSwitchedOn, PROVIDER_NAMES, type ProviderId } from '@/services/providers'
+import { describeOff, isProviderOn, isProviderSwitchedOn, type ProviderId } from '@/services/providers'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -234,14 +234,17 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
   )
 }
 
-/** The provider that refreshes a holding's price: CoinGecko for crypto, EODHD for the rest. Null when nothing can. */
-function priceProviderFor(holding: Pick<Holding, 'category' | 'ticker' | 'exchange'>): ProviderId | null {
-  if (!holding.ticker || !holding.exchange) return null
-  return holding.category === 'crypto' || holding.exchange === 'CC' ? 'coingecko' : 'eodhd'
+/**
+ * The providers that can refresh a holding's price: CoinGecko for crypto,
+ * Yahoo Finance and then EODHD for the rest. Empty when nothing can.
+ */
+function priceProvidersFor(holding: Pick<Holding, 'category' | 'ticker' | 'exchange'>): ProviderId[] {
+  if (!holding.ticker || !holding.exchange) return []
+  return holding.category === 'crypto' || holding.exchange === 'CC' ? ['coingecko'] : ['yahoo', 'eodhd']
 }
 
-/** Shown in the stats stack while the holding's price provider is off. */
-function PriceNotUpdatedNote({ provider }: { provider: ProviderId }) {
+/** Shown in the stats stack while every provider for the holding's price is off. */
+function PriceNotUpdatedNote({ providers }: { providers: ProviderId[] }) {
   return (
     <div className="flex flex-col rounded-lg overflow-clip" role="note">
       <div className="flex items-center gap-3 p-3 bg-warningForeground border-b border-surface">
@@ -252,7 +255,7 @@ function PriceNotUpdatedNote({ provider }: { provider: ProviderId }) {
       </div>
       <div className="p-3 bg-warningForeground">
         <p className="text-xs leading-normal text-warning [font-feature-settings:'lnum'_1,'tnum'_1]">
-          {PROVIDER_NAMES[provider]} is off, so the current price is the last one you entered or imported.
+          {describeOff(providers)}, so the current price is the last one you entered or imported.
         </p>
       </div>
     </div>
@@ -344,8 +347,8 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   const isClosed           = holding.closedAt !== undefined
   const isCash             = holding.isSynthetic === true && !isClosed
   const account            = accounts.find((a) => a.id === holding.accountId)
-  const priceProvider      = priceProviderFor(holding)
-  const priceProviderOn    = priceProvider !== null && isProviderOn(settings, priceProvider)
+  const priceProviders     = priceProvidersFor(holding)
+  const priceProviderOn    = priceProviders.some((p) => isProviderOn(settings, p))
   // Reopen waits while a rebuy of the same ticker is open (one position per ticker).
   const reopenBlockedBy    = isClosed && account ? findSharedPositionHolding(holding, account) : undefined
 
@@ -366,10 +369,10 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
     if (hasTicker && (data.currentPrice === 0 || tickerChanged || edit.needsPriceRefresh)) {
       // Guard: the holding's price provider must be on. When it's off the panel
       // already says so, and nothing is requested.
-      const provider = priceProviderFor({ category: data.category, ticker: data.ticker, exchange: data.exchange })
-      if (!provider || !isProviderOn(settings, provider)) {
+      const providers = priceProvidersFor({ category: data.category, ticker: data.ticker, exchange: data.exchange })
+      if (!providers.some((p) => isProviderOn(settings, p))) {
         // Switched on but missing its key: say it needs configuring.
-        if (provider && isProviderSwitchedOn(settings, provider)) setPriceStatus('no-provider')
+        if (providers.some((p) => isProviderSwitchedOn(settings, p))) setPriceStatus('no-provider')
         return
       }
 
@@ -400,7 +403,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   }
 
   async function handleRefreshPrice() {
-    if (!priceProvider || !priceProviderOn) return
+    if (!priceProviderOn) return
     setPriceStatus('fetching')
     // Pass only this holding so we make exactly one API call
     const singleHoldingAccounts = accounts
@@ -579,7 +582,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
             </StatCell>
           </div>
 
-          {priceProvider && !priceProviderOn && <PriceNotUpdatedNote provider={priceProvider} />}
+          {priceProviders.length > 0 && !priceProviderOn && <PriceNotUpdatedNote providers={priceProviders} />}
 
           {/* ── Purchase history ── */}
           {buyLots.length > 0 && (

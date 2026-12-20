@@ -25,7 +25,7 @@ vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
     accounts: [account], snapshots: [], transactions: [], isLoading: false,
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(),
+    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),
 }))
 vi.mock('@/components/charts/PortfolioAreaChart', () => ({ PortfolioAreaChart: () => <div data-testid="chart" /> }))
@@ -69,7 +69,9 @@ describe.each(Object.entries(pages))('%s: every holding’s history failed to lo
     expect(screen.queryByTestId('chart')).toBeNull()
     expect(screen.queryByRole('button', { name: '1Y' })).toBeNull()
     // Nothing was refetched on its own.
-    expect(fetchMock).not.toHaveBeenCalled()
+    // No history was refetched on its own (Overview may refresh today's prices).
+    const history = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('period1=') || u.includes('market_chart'))
+    expect(history).toEqual([])
   })
 
   it('Try again refetches the history, showing the chart while it loads', async () => {

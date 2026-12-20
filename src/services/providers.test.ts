@@ -209,6 +209,6 @@ describe('CoinGecko', () => {
 describe('fetchAllPrices', () => {
   it('says which switches to turn on when every price provider is off', async () => {
     const result = await fetchAllPrices([account([usStock, coin])], allOff, { forceRefresh: true })
-    expect(result.warnings).toContain('EODHD and CoinGecko are off, so no prices were updated. Switch them on in Settings › Market Data.')
+    expect(result.warnings).toContain('Yahoo Finance, EODHD and CoinGecko are off, so no prices were updated. Switch them on in Settings › Market Data.')
   })
 })

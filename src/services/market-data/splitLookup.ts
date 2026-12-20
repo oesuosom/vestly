@@ -85,8 +85,8 @@ const RETRY_AFTER_MS = 60 * 60 * 1000
 
 /**
  * Look up the splits of `stocks` and save them (`ft_stock_splits`), one stock
- * at a time: EODHD first when it is on (the same splits, without Yahoo's
- * current 429s, #126), then Yahoo. A stock neither can answer for isn't
+ * at a time: Yahoo first when it is on (free, no daily limit), then EODHD,
+ * whose free plan has 20 requests a day. A stock neither can answer for isn't
  * saved, and is tried again after an hour; until then its rows count as they
  * are, as before #124. Returns what was found.
  */
@@ -103,16 +103,16 @@ export async function lookUpSplits(stocks: SplitStock[], settings: ProviderSetti
 }
 
 async function lookUpOne(stock: SplitStock, settings: ProviderSettings) {
-  if (isProviderOn(settings, 'eodhd')) {
-    try {
-      return await fetchEodhdSplits(toEODHDTicker(stock.ticker, stock.exchange), settings.priceProvider.apiKey!, stock.from)
-    } catch {
-      // Yahoo next
-    }
-  }
   if (isProviderOn(settings, 'yahoo')) {
     try {
       return await fetchYahooSplits(stock.ticker, stock.exchange, stock.from)
+    } catch {
+      // EODHD next
+    }
+  }
+  if (isProviderOn(settings, 'eodhd')) {
+    try {
+      return await fetchEodhdSplits(toEODHDTicker(stock.ticker, stock.exchange), settings.priceProvider.apiKey!, stock.from)
     } catch {
       // neither: tried again later
     }

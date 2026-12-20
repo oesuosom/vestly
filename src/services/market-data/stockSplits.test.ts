@@ -10,14 +10,16 @@ import { buildChartData, rangeFlows } from '@/components/charts/chartData'
 
 const now = '2026-01-01T00:00:00.000Z'
 
-const eodhdOn: Settings = {
+const bothOn: Settings = {
   ...DEFAULT_SETTINGS,
   priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true },
   exchangeRateProvider: { id: 'yahoo', enabled: true },
   nbpEnabled: false,
   coinGeckoEnabled: false,
 }
-const yahooOnly: Settings = { ...eodhdOn, priceProvider: { ...eodhdOn.priceProvider, enabled: false } }
+/** EODHD alone: with Yahoo on too, Yahoo answers first. */
+const eodhdOn: Settings = { ...bothOn, exchangeRateProvider: { id: 'yahoo', enabled: false } }
+const yahooOnly: Settings = { ...bothOn, priceProvider: { ...bothOn.priceProvider, enabled: false } }
 
 const holding = (quantity = 24): Holding => ({
   id: 'h', accountId: 'a1', name: 'Example', ticker: 'EXMP', exchange: 'US', currency: 'PLN', category: 'stock',
@@ -181,10 +183,16 @@ describe('stock splits and the rest of the chart', () => {
     expect(eodhdUrls()).toEqual([])
   })
 
-  it('falls back to Yahoo, splits and all, when EODHD’s splits can’t be loaded', async () => {
+  it('takes the history and its splits from Yahoo when both are on, with no EODHD request', async () => {
+    const cache = await buildHistoricalPricesCache([account()], bothOn, null)
+    expect(cache.histories[0]).toMatchObject({ prices: ADJUSTED, splits: SPLITS, source: 'yahoo' })
+    expect(eodhdUrls()).toEqual([])
+  })
+
+  it('tries again soon when EODHD alone can’t load the splits', async () => {
     eodhdSplitsFail = true
     const cache = await buildHistoricalPricesCache([account()], eodhdOn, null)
-    expect(cache.histories[0]).toMatchObject({ prices: ADJUSTED, splits: SPLITS, source: 'yahoo' })
+    expect(cache.histories[0]).toMatchObject({ prices: [], failed: true })
   })
 
   it('fetches a history cached before #123 again in full, since it has no splits', async () => {

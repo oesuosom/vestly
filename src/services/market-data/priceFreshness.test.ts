@@ -8,9 +8,11 @@ import { fetchAllPrices, forgetPriceMisses } from '@/services/market-data/priceF
 // Issue #184: each holding has its own "last updated", and a price that
 // couldn't be fetched isn't saved as up to date. Made-up tickers and prices.
 
+// EODHD alone: with Yahoo on, Yahoo is asked first (yahooPrices.test.ts).
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
   priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true },
+  exchangeRateProvider: { id: 'yahoo', enabled: false },
   coinGeckoEnabled: false,
 }
 

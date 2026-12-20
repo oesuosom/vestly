@@ -112,6 +112,8 @@ type StockSeries = {
   newSplit?: true
   /** Refused or failed, rather than answered with nothing: worth trying again soon. */
   failed?: true
+  /** Yahoo doesn't have the stock at all (404), unlike an answer with no new days: EODHD may have it. */
+  unknown?: true
 }
 
 /** A split from its two sides (`numerator` new shares for `denominator` old ones), or undefined when they make no ratio. */
@@ -156,7 +158,7 @@ async function fetchYahooSeries(holding: Holding, settings: ProviderSettings, fr
   const res = await fetch(url)
 
   if (res.status === 429) throw new YahooRefusedError(symbol)
-  if (res.status === 404) return { points: [], source: 'yahoo' } // Yahoo doesn't have it
+  if (res.status === 404) return { points: [], source: 'yahoo', unknown: true } // Yahoo doesn't have it
   if (!res.ok) throw new Error(`Yahoo historical: HTTP ${res.status} for ${symbol}`)
 
   const data = (await res.json()) as YahooHistoricalResponse
@@ -205,7 +207,7 @@ export async function fetchYahooSplits(ticker: string, exchange: string, from: s
 }
 
 // ─────────────────────────────────────────
-// EODHD historical (primary when an API key is set; Yahoo otherwise)
+// EODHD historical (for stocks Yahoo can't answer, or when Yahoo is off)
 // ─────────────────────────────────────────
 
 type EODHDBar = { date: string; close: number; adjusted_close?: number }
@@ -462,14 +464,15 @@ export async function buildHistoricalPricesCache(
   // A stock or ETF history is fetched again in full, never joined from two
   // providers (#119), when it doesn't say where it came from (caches from
   // before #119, which may hold EODHD's dividend-adjusted prices), when its
-  // provider is off now, or when EODHD was switched on since the cache was
-  // built and the history came from Yahoo. Also when it has no splits stored
+  // provider is off now, or when Yahoo was switched on since the cache was
+  // built and the history came from EODHD. Also when it has no splits stored
   // (caches from before #123): its earlier buys and sales can't be put in
-  // today's share count without them.
-  const eodhdSwitchedOn = isProviderOn(settings, 'eodhd') &&
-    !(existingCache?.providers ?? '').split(',').includes('eodhd')
+  // today's share count without them. A history from EODHD while Yahoo was on
+  // already moves to Yahoo at its next catch-up Yahoo answers (fetchStockHistory).
+  const yahooSwitchedOn = isProviderOn(settings, 'yahoo') &&
+    !(existingCache?.providers ?? '').split(',').includes('yahoo')
   const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
-    !entry?.source || !entry.splits || !isProviderOn(settings, entry.source) || (entry.source === 'yahoo' && eodhdSwitchedOn)
+    !entry?.source || !entry.splits || !isProviderOn(settings, entry.source) || (entry.source === 'eodhd' && yahooSwitchedOn)
   for (const holding of allHoldings) {
     const hasTicker = !!(holding.ticker && holding.exchange)
     const isCrypto = holding.category === 'crypto'
@@ -534,8 +537,9 @@ export async function buildHistoricalPricesCache(
 
   // Process one at a time with per-provider throttling to stay within rate limits.
   // Demo CoinGecko key: 100 req/min → 750ms between calls keeps us at ~80 req/min.
-  // EODHD (keyed): generous limits → light spacing. Yahoo (public): 429s hard → 2.5s spacing.
-  const YAHOO_DELAY_MS = 2500
+  // EODHD: light spacing (its limit is per day). Yahoo: two a second, well
+  // under what it allows a browser-like client.
+  const YAHOO_DELAY_MS = 500
   const EODHD_DELAY_MS = 250
   const COINGECKO_DELAY_MS = 750
   let lastYahooFetch = 0
@@ -547,34 +551,34 @@ export async function buildHistoricalPricesCache(
     if (last > 0 && elapsed < delay) await new Promise((r) => setTimeout(r, delay - elapsed))
   }
 
-  // Stocks/ETFs: prefer EODHD when a key is set (keyed, reliable, no 429s) and fall back to
-  // the public Yahoo endpoint; with no key, Yahoo is the only option. Either way the loser is
-  // a fallback, so a single provider failing never blanks the series.
+  // Stocks/ETFs: Yahoo first (free, no daily limit) and EODHD for a stock Yahoo
+  // doesn't have or couldn't answer for, since EODHD's free plan has 20 requests
+  // a day. Either alone when only it is on. Yahoo answering with no new days (a
+  // weekend) stands: EODHD wouldn't have any either.
   const eodhdOn = isProviderOn(settings, 'eodhd')
   const yahooOn = isProviderOn(settings, 'yahoo')
   const fetchStock = async (holding: Holding, from: string, full: boolean): Promise<StockSeries> => {
-    // Whether EODHD answered, if only that it has nothing: then Yahoo failing too isn't worth a retry.
-    let answered = false
-    if (eodhdOn) {
-      await throttle(lastEodhdFetch, EODHD_DELAY_MS)
-      lastEodhdFetch = Date.now()
+    // Yahoo refused or failed, rather than not having the stock: then EODHD having nothing is worth a retry.
+    let yahooFailed = false
+    if (yahooOn) {
+      await throttle(lastYahooFetch, YAHOO_DELAY_MS)
+      lastYahooFetch = Date.now()
       try {
-        const eodhd = await fetchEodhdSeries(holding, settings, from, full)
-        if (eodhd.points.length > 0 || eodhd.newSplit || !yahooOn) return eodhd
-        answered = true
-      } catch {
-        if (!yahooOn) return { points: [], failed: true }
+        const yahoo = await fetchYahooSeries(holding, settings, from, full)
+        if (!yahoo.unknown || !eodhdOn) return yahoo
+      } catch (err) {
+        // With EODHD off, Yahoo was the only way: the chart says it refused (#126).
+        if (!eodhdOn) return { points: [], failed: true, ...(err instanceof YahooRefusedError && { refusedBy: 'yahoo' as const }) }
+        yahooFailed = true
       }
     }
-    const failed = answered ? {} : { failed: true as const }
-    await throttle(lastYahooFetch, YAHOO_DELAY_MS)
-    lastYahooFetch = Date.now()
+    await throttle(lastEodhdFetch, EODHD_DELAY_MS)
+    lastEodhdFetch = Date.now()
     try {
-      const yahoo = await fetchYahooSeries(holding, settings, from, full)
-      return yahoo.points.length === 0 && eodhdOn ? { ...yahoo, ...failed } : yahoo
-    } catch (err) {
-      // With EODHD off, Yahoo was the only way: the chart says it refused (#126).
-      return { points: [], ...failed, ...(err instanceof YahooRefusedError && !eodhdOn && { refusedBy: 'yahoo' as const }) }
+      const eodhd = await fetchEodhdSeries(holding, settings, from, full)
+      return eodhd.points.length === 0 && !eodhd.newSplit && yahooFailed ? { ...eodhd, failed: true } : eodhd
+    } catch {
+      return { points: [], failed: true }
     }
   }
 

@@ -27,7 +27,7 @@ vi.mock('@/context/PortfolioContext', () => ({
     accounts: [{ id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings } satisfies Account],
     snapshots: [], transactions: [], isLoading: false,
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(),
+    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),
 }))
 vi.mock('@/components/charts/PortfolioAreaChart', () => ({ PortfolioAreaChart: () => <div data-testid="chart" /> }))
@@ -84,7 +84,9 @@ describe.each(Object.entries(pages))('%s: Yahoo refused the price history (#126)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open Market data' }))
     expect(openSettings).toHaveBeenCalledWith('market-data')
-    expect(fetchMock).not.toHaveBeenCalled()
+    // No history was refetched on its own (Overview may refresh today's prices).
+    const history = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('period1=') || u.includes('market_chart'))
+    expect(history).toEqual([])
   })
 
   it('names Yahoo in the pill when it refused some holdings', async () => {
