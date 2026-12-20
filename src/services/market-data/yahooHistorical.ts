@@ -15,7 +15,8 @@ const YAHOO_BASE = '/api/yahoo'
 /**
  * Yahoo answered 429. It turns away clients that don't connect like a browser
  * (#126), whatever their headers or how often they ask, so asking again
- * (or on query2) doesn't help.
+ * (or on query2) doesn't help. The dev proxy connects like Chrome (impit, in
+ * vite.config.ts), so this shouldn't happen unless Yahoo changes its checks.
  */
 export class YahooRefusedError extends Error {
   constructor(symbol: string) {
