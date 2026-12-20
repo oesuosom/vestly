@@ -436,6 +436,12 @@ export function Portfolio() {
     setFilterOpen(true)
   }
 
+  /** Removes a filter from its chip, then moves focus to the Filter button, since the chip is gone (#57). */
+  function removeFilter(clear: () => void) {
+    clear()
+    filterButtonRef.current?.focus()
+  }
+
   // "F" toggles the filter panel (matches the filter button)
   useFilterShortcut(useCallback(() => {
     setFilterAnchorEl(filterButtonRef.current)
@@ -548,7 +554,7 @@ export function Portfolio() {
                 label="Category"
                 values={[...categoryFilter].map((c) => ASSET_CATEGORY_LABELS[c])}
                 valueLabel="categories"
-                onRemove={() => setCategoryFilter(new Set())}
+                onRemove={() => removeFilter(() => setCategoryFilter(new Set()))}
                 onEdit={(el) => openFilterAt('category', el)}
               />
             )}
@@ -557,7 +563,7 @@ export function Portfolio() {
                 label="Instrument"
                 values={[...instrumentFilter]}
                 valueLabel="instruments"
-                onRemove={() => setInstrumentFilter(new Set())}
+                onRemove={() => removeFilter(() => setInstrumentFilter(new Set()))}
                 onEdit={(el) => openFilterAt('instrument', el)}
               />
             )}
@@ -566,7 +572,7 @@ export function Portfolio() {
                 label="Account"
                 values={[accountOptions.find((o) => o.value === accountFilter)?.label ?? accountFilter]}
                 valueLabel="account"
-                onRemove={() => setAccountFilter('all')}
+                onRemove={() => removeFilter(() => setAccountFilter('all'))}
                 onEdit={(el) => openFilterAt('account', el)}
               />
             )}
