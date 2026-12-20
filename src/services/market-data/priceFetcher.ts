@@ -2,6 +2,7 @@ import type { Account, Settings } from '@/types'
 import { knownPriceCurrency } from '@/domain/priceCurrency'
 import { pricedAs, priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
 import { eodhdProvider } from './eodhd'
+import { yahooProvider } from './yahooPrices'
 import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
 import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceMiss, PriceProvider, PriceResult } from './types'
 import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } from '@/services/providers'
@@ -55,6 +56,41 @@ async function fetchCryptoPrices(tickers: NormalizedTicker[], settings: Provider
 
 const PROVIDERS: Record<string, PriceProvider> = {
   eodhd: eodhdProvider,
+}
+
+/**
+ * Stocks and ETFs: Yahoo first, since it's free and has no daily limit, then
+ * EODHD for each one Yahoo couldn't price (its free plan has 20 requests a
+ * day). Either alone when only it is on. A price is missing for good
+ * (`noPrice`) only when every provider asked has none.
+ */
+async function fetchStockPrices(
+  tickers: NormalizedTicker[],
+  settings: ProviderSettings,
+  eodhd: PriceProvider | undefined,
+): Promise<PriceResult[]> {
+  if (tickers.length === 0) return []
+  const yahooOn = isProviderOn(settings, 'yahoo')
+  const eodhdOn = eodhd !== undefined && isProviderOn(settings, 'eodhd')
+  if (!yahooOn) return eodhdOn ? eodhd.fetchPrices(tickers, settings) : []
+
+  const fromYahoo = await yahooProvider.fetchPrices(tickers, settings)
+  const missing = fromYahoo.filter((r) => r.error)
+  if (!eodhdOn || missing.length === 0) return fromYahoo
+
+  const missingIds = new Set(missing.map((r) => r.holdingId))
+  const fromEodhd = new Map((await eodhd.fetchPrices(tickers.filter((t) => missingIds.has(t.holdingId)), settings))
+    .map((r) => [r.holdingId, r]))
+  return fromYahoo.map((yahoo) => {
+    const other = yahoo.error ? fromEodhd.get(yahoo.holdingId) : undefined
+    if (!other) return yahoo
+    if (!other.error) return other
+    return {
+      ...other,
+      error: `Yahoo Finance: ${yahoo.error}; EODHD: ${other.error}`,
+      noPrice: yahoo.noPrice === true && other.noPrice === true,
+    }
+  })
 }
 
 // ─────────────────────────────────────────
@@ -215,14 +251,14 @@ export async function fetchAllPrices(
     )
   }
 
-  // Separate crypto (CC) tickers — EODHD doesn't cover them, so they go to
-  // CoinGecko (see fetchCryptoPrices above), which returns PLN directly.
+  // Separate crypto (CC) tickers — Yahoo and EODHD aren't asked for them; they
+  // go to CoinGecko (see fetchCryptoPrices above), which returns PLN directly.
   // A provider that's switched off is skipped: its holdings keep their price,
   // and are asked for as soon as it's switched on.
-  const eodhdOn = isProviderOn(settings, 'eodhd')
+  const stocksOn = isProviderOn(settings, 'yahoo') || isProviderOn(settings, 'eodhd')
   const coinGeckoOn = isProviderOn(settings, 'coingecko')
   let cryptoTickers = coinGeckoOn ? tickers.filter((t) => t.exchange === 'CC') : []
-  let nonCryptoTickers = eodhdOn ? tickers.filter((t) => t.exchange !== 'CC') : []
+  let nonCryptoTickers = stocksOn ? tickers.filter((t) => t.exchange !== 'CC') : []
 
   // Unless forced, leave out what's saved and recent, or waiting to be tried again.
   if (!options.forceRefresh && cryptoTickers.length + nonCryptoTickers.length > 0) {
@@ -250,19 +286,17 @@ export async function fetchAllPrices(
     ? nonCryptoTickers
     : nonCryptoTickers.filter((t) => t.exchange !== 'PL')
 
-  // Fetch prices from main provider (non-crypto) and CoinGecko (crypto) in parallel
-  const [providerResults, cryptoResults] = await Promise.all([
-    supportedTickers.length > 0
-      ? provider.fetchPrices(supportedTickers, settings)
-      : Promise.resolve([] as PriceResult[]),
+  // Stocks (Yahoo, then EODHD) and crypto (CoinGecko) in parallel
+  const [stockResults, cryptoResults] = await Promise.all([
+    fetchStockPrices(supportedTickers, settings, provider),
     fetchCryptoPrices(cryptoTickers, settings),
   ])
 
-  const results = [...providerResults, ...cryptoResults]
+  const results = [...stockResults, ...cryptoResults]
 
   if (results.length === 0) {
     const off: ProviderId[] = []
-    if (!eodhdOn && tickers.some((t) => t.exchange !== 'CC')) off.push('eodhd')
+    if (!stocksOn && tickers.some((t) => t.exchange !== 'CC')) off.push('yahoo', 'eodhd')
     if (!coinGeckoOn && tickers.some((t) => t.exchange === 'CC')) off.push('coingecko')
     return {
       results: [],

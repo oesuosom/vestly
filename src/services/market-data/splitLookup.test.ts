@@ -109,7 +109,7 @@ describe('lookUpSplits', () => {
     fetchMock.mockClear()
   })
 
-  it('asks EODHD first, and Yahoo not at all when EODHD answers; saves what it found', async () => {
+  it('asks Yahoo first, and EODHD not at all when Yahoo answers; saves what it found', async () => {
     const saved = vi.fn()
     window.addEventListener(STOCK_SPLITS_UPDATED_EVENT, saved)
     const found = await lookUpSplits([STOCK], eodhdOn)
@@ -117,21 +117,27 @@ describe('lookUpSplits', () => {
     expect(found.EXMP).toMatchObject({ splits: [{ date: '2026-01-06', ratio: 2 }], from: '2026-01-02' })
     expect(loadSplitLookups()).toEqual(found)
     expect(saved).toHaveBeenCalledOnce()
-    expect(asked()).toEqual([expect.stringContaining('/api/eodhd/splits/EXMP.US?')])
-    expect(asked()[0]).toContain('from=2026-01-02')
+    expect(asked()).toEqual([expect.stringContaining('/v8/finance/chart/EXMP?interval=1mo&')])
+    expect(asked()[0]).toContain(`period1=${Date.parse('2026-01-02T00:00:00Z') / 1000}&`)
   })
 
-  it('falls back to Yahoo, in one request, when EODHD can’t answer', async () => {
-    eodhdFails = true
+  it('falls back to EODHD, in one request, when Yahoo can’t answer', async () => {
+    yahooFails = true
     const found = await lookUpSplits([STOCK], eodhdOn)
     expect(found.EXMP.splits).toEqual([{ date: '2026-01-06', ratio: 2 }])
     expect(asked()).toHaveLength(2)
-    expect(asked()[1]).toContain('/v8/finance/chart/EXMP?interval=1mo&')
+    expect(asked()[1]).toContain('/api/eodhd/splits/EXMP.US?')
+    expect(asked()[1]).toContain('from=2026-01-02')
   })
 
   it('asks only Yahoo when EODHD is off', async () => {
     expect((await lookUpSplits([STOCK], yahooOnly)).EXMP.splits).toHaveLength(1)
     expect(asked().filter((u) => u.includes('eodhd'))).toEqual([])
+  })
+
+  it('asks only EODHD when Yahoo is off', async () => {
+    expect((await lookUpSplits([STOCK], { ...eodhdOn, exchangeRateProvider: { id: 'yahoo', enabled: false } })).EXMP.splits).toHaveLength(1)
+    expect(asked().filter((u) => u.includes('/chart/'))).toEqual([])
   })
 
   it('saves nothing when neither answers, and doesn’t ask again for an hour', async () => {

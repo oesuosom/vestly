@@ -59,23 +59,23 @@ export function Overview() {
     setAddModalOpen(false)
   }
 
-  // Auto-refresh prices once on load if EODHD is on and the cache is stale —
-  // and again if EODHD is switched on later, without a reload.
-  const eodhdOn = isProviderOn(settings, 'eodhd')
+  // Auto-refresh prices once on load if a stock price provider (Yahoo or EODHD)
+  // is on and the cache is stale — and again if one is switched on later, without a reload.
+  const stockPricesOn = isProviderOn(settings, 'yahoo') || isProviderOn(settings, 'eodhd')
   const autoFetchDoneRef = useRef(false)
   // Until that refresh is done the total may still change, so the AI insight waits.
   const [autoFetchSettled, setAutoFetchSettled] = useState(false)
-  const pricesRefreshing = eodhdOn && !autoFetchSettled
+  const pricesRefreshing = stockPricesOn && !autoFetchSettled
   useEffect(() => {
     if (isLoading || autoFetchDoneRef.current) return
-    if (!eodhdOn) return
+    if (!stockPricesOn) return
     autoFetchDoneRef.current = true
     void fetchAllPrices(accounts, settings)
       .then((result) => {
         if (result.updates) applyPrices(result.updates)
       })
       .finally(() => setAutoFetchSettled(true))
-  }, [isLoading, eodhdOn]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoading, stockPricesOn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { historicalPrices, retry: retryHistory, isRetrying, isBuilding: historyBuilding } = useHistoricalPrices(accounts, settings, replaceAccounts)
   const openSettings = useOpenSettings()

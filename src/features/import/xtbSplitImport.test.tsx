@@ -56,7 +56,7 @@ beforeEach(() => {
   localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'xtb', name: 'Demo Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
   localStorage.setItem(KEYS.SNAPSHOTS, '[]')
   localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  localStorage.setItem(KEYS.SETTINGS, JSON.stringify({ nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true } }))
+  localStorage.setItem(KEYS.SETTINGS, JSON.stringify({ nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true }, exchangeRateProvider: { id: 'yahoo', enabled: false } }))
   splitsAnswer = [{ date: '2026-01-06', split: '2.000000/1.000000' }]
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)

@@ -17,6 +17,7 @@ const bothOn: Settings = {
   coinGeckoEnabled: false,
 }
 const yahooOnly: Settings = { ...bothOn, priceProvider: { ...bothOn.priceProvider, enabled: false } }
+const eodhdOnly: Settings = { ...bothOn, exchangeRateProvider: { id: 'yahoo', enabled: false } }
 
 const holding = (extra: Partial<Holding> = {}): Holding => ({
   id: 'h', accountId: 'a1', name: 'Example', ticker: 'EXMP', exchange: 'US', currency: 'PLN', category: 'stock',
@@ -29,6 +30,8 @@ const account = (h: Holding): Account => ({
 /** Daily bars both providers serve: actual closes, and EODHD's dividend-adjusted ones. */
 let bars: { date: string; close: number; adjusted_close: number }[]
 let eodhdFails: boolean
+/** What Yahoo answers other than its chart: 404 when it doesn't have the stock, 429 when it refuses. */
+let yahooStatus: number | null
 
 const fetchMock = vi.fn(async (input: unknown) => {
   const url = String(input)
@@ -38,6 +41,7 @@ const fetchMock = vi.fn(async (input: unknown) => {
     return Response.json(bars)
   }
   if (url.includes('/v8/finance/chart/')) {
+    if (yahooStatus !== null) return new Response('no', { status: yahooStatus })
     const from = Number(new URL(url, 'http://localhost').searchParams.get('period1')) * 1000
     const served = bars.filter((b) => Date.parse(`${b.date}T00:00:00Z`) >= from)
     return Response.json({
@@ -65,6 +69,7 @@ const cacheOf = (source: 'eodhd' | 'yahoo' | undefined, providers: string, lastD
 beforeEach(() => {
   localStorage.clear()
   eodhdFails = false
+  yahooStatus = null
   bars = [
     { date: '2026-01-02', close: 100, adjusted_close: 90 },
     { date: '2026-01-05', close: 102, adjusted_close: 92 },
@@ -85,7 +90,7 @@ const ACTUAL = [
 
 describe('price history sources (#119)', () => {
   it('gives the same actual closes from EODHD and Yahoo, not EODHD’s dividend-adjusted ones', async () => {
-    const fromEodhd = await buildHistoricalPricesCache([account(holding())], bothOn, null)
+    const fromEodhd = await buildHistoricalPricesCache([account(holding())], eodhdOnly, null)
     const fromYahoo = await buildHistoricalPricesCache([account(holding())], yahooOnly, null)
     expect(fromEodhd.histories[0]).toMatchObject({ prices: ACTUAL, source: 'eodhd' })
     expect(fromYahoo.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
@@ -115,10 +120,49 @@ describe('price history sources (#119)', () => {
     expect(cache.histories[0]).toMatchObject({ prices: cacheOf('eodhd', '').histories[0].prices, source: 'eodhd' })
   })
 
-  it('switching EODHD on fetches a Yahoo history again in full from EODHD, even one that reaches today', async () => {
+  it('switching Yahoo on fetches an EODHD history again in full from Yahoo, even one that reaches today', async () => {
+    const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf('eodhd', 'eodhd', '2099-12-31'))
+    expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
+    expect(urls().some((u) => u.includes('/api/eodhd/'))).toBe(false)
+  })
+
+  it('switching EODHD on keeps a Yahoo history, and asks nobody for one that reaches today', async () => {
     const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf('yahoo', 'yahoo', '2099-12-31'))
+    expect(cache.histories[0]).toMatchObject({ source: 'yahoo' })
+    expect(urls()).toEqual([])
+  })
+
+  it('asks Yahoo first, and EODHD not at all when Yahoo answers', async () => {
+    const cache = await buildHistoricalPricesCache([account(holding())], bothOn, null)
+    expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
+    expect(urls().some((u) => u.includes('/api/eodhd/'))).toBe(false)
+  })
+
+  it('asks EODHD for a stock Yahoo doesn’t have', async () => {
+    yahooStatus = 404
+    const cache = await buildHistoricalPricesCache([account(holding())], bothOn, null)
     expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'eodhd' })
-    expect(urls().some((u) => u.includes('/chart/'))).toBe(false)
+    expect(cache.histories[0].failed).toBeUndefined()
+  })
+
+  it('asks EODHD when Yahoo refuses, without saying Yahoo refused', async () => {
+    yahooStatus = 429
+    const cache = await buildHistoricalPricesCache([account(holding())], bothOn, null)
+    expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'eodhd' })
+    expect(cache.histories[0].refusedBy).toBeUndefined()
+  })
+
+  it('tries again soon when Yahoo refuses and EODHD has nothing', async () => {
+    yahooStatus = 429
+    bars = []
+    const cache = await buildHistoricalPricesCache([account(holding())], bothOn, null)
+    expect(cache.histories[0]).toMatchObject({ prices: [], failed: true })
+  })
+
+  it('asks EODHD for nothing more on a catch-up Yahoo answers with no new days (a weekend)', async () => {
+    bars = []
+    await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf('yahoo', 'eodhd,yahoo'))
+    expect(urls().some((u) => u.includes('/api/eodhd/'))).toBe(false)
   })
 
   it('fetches a history again in full when its provider is switched off', async () => {
@@ -128,7 +172,7 @@ describe('price history sources (#119)', () => {
 
   it('fetches a history cached before #119 again in full, since it may hold adjusted prices', async () => {
     const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf(undefined, 'eodhd,yahoo', '2099-12-31'))
-    expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'eodhd' })
+    expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
   })
 
   it('asks Yahoo for the whole history of a holding bought more than 5 years ago', async () => {
