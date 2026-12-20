@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   price, chart or splits, because Yahoo Finance and EODHD write share classes with a dash (BRK-B).
   Vestly now asks both with a dash, and charts saved before still count as the same stock (#213,
   #214).
+- **Filter chips work with the keyboard** — the active filter chips on Activity and Portfolio
+  (such as "Account · Demo Broker") could only be used with a mouse. Tab now reaches each chip's
+  edit and remove actions, Enter and Space use them, and screen readers name them, for example
+  "Remove Account filter". After a chip is removed, focus moves to the Filter button. They look
+  and work the same with a mouse (#57).
 
 ## [0.0.8] — 2026-12-18
 

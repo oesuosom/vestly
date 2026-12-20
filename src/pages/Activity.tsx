@@ -348,6 +348,12 @@ export function Activity() {
     setFilterOpen(true)
   }
 
+  /** Removes a filter from its chip, then moves focus to the Filter button, since the chip is gone (#57). */
+  function removeFilter(clear: () => void) {
+    clear()
+    filterButtonRef.current?.focus()
+  }
+
   // ── Delete with undo ─────────────────
   // deleteHolding cascades to the transactions that belong to the holding
   // (dividends, taxes, …), so undo restores pre-delete snapshots of both stores
@@ -579,7 +585,7 @@ export function Activity() {
                     values={[...typeFilter].map(t => TYPE_META[t].label)}
                     valueLabel="types"
                     stackItems={typeStackItems}
-                    onRemove={() => setTypeFilter(new Set())}
+                    onRemove={() => removeFilter(() => setTypeFilter(new Set()))}
                     onEdit={el => openFilterAt('type', el)}
                   />
                 ),
@@ -589,7 +595,7 @@ export function Activity() {
                     label="Account"
                     values={[accountOptions.find(o => o.value === accountFilter)?.label ?? accountFilter]}
                     valueLabel="account"
-                    onRemove={() => setAccountFilter('all')}
+                    onRemove={() => removeFilter(() => setAccountFilter('all'))}
                     onEdit={el => openFilterAt('account', el)}
                   />
                 ),
@@ -600,7 +606,7 @@ export function Activity() {
                     values={[...instrumentFilter]}
                     valueLabel="instruments"
                     stackItems={instrumentStackItems}
-                    onRemove={() => setInstrumentFilter(new Set())}
+                    onRemove={() => removeFilter(() => setInstrumentFilter(new Set()))}
                     onEdit={el => openFilterAt('instrument', el)}
                   />
                 ),

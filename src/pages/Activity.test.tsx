@@ -44,11 +44,9 @@ function renderAt(url: string) {
   )
 }
 
-/** Clicks the account chip's remove zone (its left quarter). */
+/** Clicks the account chip's remove button (its left quarter). */
 function clearAccountChip() {
-  const chip = screen.getByText('Demo Broker', { selector: 'span' }).parentElement!
-  chip.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect
-  fireEvent.click(chip, { clientX: 10 })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Account filter' }))
 }
 
 const shows = (text: string) => screen.queryAllByText(text, { exact: false }).length > 0
@@ -86,6 +84,23 @@ describe('Activity — ?account=', () => {
     expect(where().dataset.search).toBe('?other=1')
     // In place, so Back doesn't return to the filtered list.
     expect(where().dataset.navigation).toBe('REPLACE')
+  })
+})
+
+describe('Activity — filter chips (#57)', () => {
+  it('moves focus to the Filter button after a chip is removed', () => {
+    renderAt('/activity?account=acc_a')
+    const removeButton = screen.getByRole('button', { name: 'Remove Account filter' })
+    removeButton.focus()
+    clearAccountChip()
+    expect(removeButton.isConnected).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter transactions' }))
+  })
+
+  it('opens the filter at the account list from the chip', () => {
+    renderAt('/activity?account=acc_a')
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Demo Broker, edit filter' }))
+    expect(screen.getAllByText('Other Broker').length).toBeGreaterThan(0)
   })
 })
 
