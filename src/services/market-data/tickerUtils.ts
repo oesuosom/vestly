@@ -16,7 +16,8 @@ const EXCHANGE_TO_YAHOO: Record<string, string> = {
 
 /**
  * Convert a ticker + exchange to Yahoo Finance symbol format.
- * e.g. ('AGNC', 'US') → 'AGNC', ('KRU', 'PL') → 'KRU.WA', ('ETH', 'CC') → 'ETH-USD'
+ * e.g. ('AGNC', 'US') → 'AGNC', ('KRU', 'PL') → 'KRU.WA', ('ETH', 'CC') → 'ETH-USD'.
+ * A share class's dot is a dash on Yahoo: ('BRK.B', 'US') → 'BRK-B', ('BT.A', 'UK') → 'BT-A.L'.
  */
 export function toYahooTicker(ticker: string, exchange: string): string {
   if (exchange === 'CC') {
@@ -25,7 +26,7 @@ export function toYahooTicker(ticker: string, exchange: string): string {
     return `${ticker}-USD`
   }
   const suffix = EXCHANGE_TO_YAHOO[exchange] ?? ''
-  return `${ticker}${suffix}`
+  return `${ticker.replaceAll('.', '-')}${suffix}`
 }
 
 /** Maps our internal exchange codes to EODHD exchange suffixes. */

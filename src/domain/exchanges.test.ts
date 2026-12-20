@@ -37,6 +37,12 @@ describe('pickable exchanges resolve to provider tickers', () => {
     expect(toYahooTicker('ABC', code)).toBe(expected[code].yahoo)
     expect(toEODHDTicker('ABC', code)).toBe(expected[code].eodhd)
   })
+
+  it("writes a share class's dot as a dash for Yahoo, but leaves crypto as it is", () => {
+    expect(toYahooTicker('BRK.B', 'US')).toBe('BRK-B')
+    expect(toYahooTicker('BT.A', 'UK')).toBe('BT-A.L')
+    expect(toYahooTicker('ETH-USD', 'CC')).toBe('ETH-USD')
+  })
 })
 
 // ─── XTB's market suffixes ────────────────────────────────────────────────────
