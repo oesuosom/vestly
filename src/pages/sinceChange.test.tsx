@@ -57,7 +57,7 @@ vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
     accounts: data.accounts, snapshots: data.snapshots, transactions: data.transactions, isLoading: false,
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(),
+    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),
 }))
 
