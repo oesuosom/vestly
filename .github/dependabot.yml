@@ -11,6 +11,11 @@ updates:
       # once a typescript-eslint release supports TypeScript 7.
       - dependency-name: typescript
         versions: [">=6.1.0"]
+      # Node's types follow the Node version Vestly runs on (.nvmrc: 24), so
+      # the code can't use what Node 24 doesn't have. Remove this when .nvmrc
+      # moves to a newer Node.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
     groups:
       # One PR for all minor and patch updates; major updates come one at a time
       minor-and-patch:
