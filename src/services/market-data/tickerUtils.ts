@@ -58,8 +58,14 @@ export function currencyForExchange(exchange: string): 'PLN' | 'USD' | 'EUR' {
  *
  * For CC (crypto) exchange, EODHD expects the quote currency appended:
  * ('ETH', 'CC') → 'ETH-USD.CC'  (tickers without an existing dash get -USD appended)
+ *
+ * A share class's dot is a dash on EODHD, as on Yahoo: ('BRK.B', 'US') → 'BRK-B.US'.
  */
 export function toEODHDTicker(ticker: string, exchange: string): string {
+  return withEODHDSuffix(exchange === 'CC' ? ticker : ticker.replaceAll('.', '-'), exchange)
+}
+
+function withEODHDSuffix(ticker: string, exchange: string): string {
   const suffix = EXCHANGE_TO_EODHD[exchange] ?? exchange
   if (exchange === 'CC' && !ticker.includes('-')) {
     return `${ticker}-USD.${suffix}`
@@ -69,10 +75,12 @@ export function toEODHDTicker(ticker: string, exchange: string): string {
 
 /**
  * The same for every holding of one stock, in whichever account: what it's
- * asked for once by, with the answer shared between them (#183).
+ * asked for once by, with the answer shared between them (#183). Keeps the
+ * ticker's dot ('BRK.B.US'), as it did before EODHD was asked with a dash, so
+ * histories saved under it still count as the same stock.
  */
 export function stockKey(ticker: string, exchange: string): string {
-  return toEODHDTicker(ticker, exchange).toUpperCase()
+  return withEODHDSuffix(ticker, exchange).toUpperCase()
 }
 
 /**
