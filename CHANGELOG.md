@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Yahoo Finance is now the main source for stock prices** — EODHD's free plan allows 20
+  requests a day and one year of history, so it ran out quickly. Prices, chart history and stock
+  splits now come from Yahoo Finance first, which is free and has no daily limit, converted to PLN
+  at Yahoo's own exchange rate. EODHD is only asked for stocks Yahoo can't price, or for all of
+  them when Yahoo is switched off. Overview and the holding panel's Refresh Price now work with
+  Yahoo alone, and the Market data descriptions in Settings say what each source is used for
+  (#212).
+
 ### Fixed
 
 - **Empty screens no longer keep the processor busy** — the animated logo on empty screens redrew
@@ -26,6 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from another or from a menu. The account page's ⋯ menu now also closes with Escape and keeps Tab
   inside it, like the other menus. Screen readers now also read the short messages at the bottom
   right, such as "Transaction deleted" (#207).
+- **Yahoo Finance answers again** — Yahoo refused every request from Vestly with "Too Many
+  Requests", so with EODHD off charts had no price history and US stocks had no news for AI
+  insights. Vestly now connects to Yahoo the way Chrome does, and Yahoo answers (#211).
+- **Share classes like BRK.B get prices** — a ticker with a dot, such as BRK.B or BT.A, got no
+  price, chart or splits, because Yahoo Finance and EODHD write share classes with a dash (BRK-B).
+  Vestly now asks both with a dash, and charts saved before still count as the same stock (#213,
+  #214).
 
 ## [0.0.8] — 2026-12-18
 
