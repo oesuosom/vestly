@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import type { Connect, Plugin } from 'vite'
+import type { Impit } from 'impit'
 
 /**
  * Content-Security-Policy: the browser runs only Vestly's own scripts and
@@ -33,9 +35,44 @@ function contentSecurityPolicy(dev: boolean): string {
   ].join('; ')
 }
 
+/**
+ * `/api/yahoo/*` → `https://query1.finance.yahoo.com/*`, fetched the way
+ * Chrome connects. Yahoo answers 429 to anything that doesn't connect like a
+ * browser, whatever its headers (#126): Node's own fetch and curl both get
+ * it, so a plain proxy can't reach Yahoo. impit copies Chrome's TLS handshake
+ * and headers. It's loaded on the first Yahoo request, so builds and tests
+ * never load it. Only GET; the browser's own headers and cookies aren't sent.
+ */
+function yahooProxy(): Plugin {
+  let impit: Promise<Impit> | null = null
+  const handler: Connect.NextHandleFunction = async (req, res) => {
+    if (req.method !== 'GET') {
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      impit ??= import('impit').then(({ Impit }) => new Impit({ browser: 'chrome', timeout: 20_000 }))
+      const answer = await (await impit).fetch(`https://query1.finance.yahoo.com${req.url ?? '/'}`)
+      res.statusCode = answer.status
+      const type = answer.headers.get('content-type')
+      if (type) res.setHeader('Content-Type', type)
+      res.end(Buffer.from(await answer.arrayBuffer()))
+    } catch (err) {
+      res.statusCode = 502
+      res.end(`Couldn't reach Yahoo Finance: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  return {
+    name: 'vestly-yahoo-proxy',
+    configureServer: (server) => void server.middlewares.use('/api/yahoo', handler),
+    configurePreviewServer: (server) => void server.middlewares.use('/api/yahoo', handler),
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), react(), yahooProxy()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -55,20 +92,7 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/eodhd/, ''),
       },
-      // Proxy Yahoo Finance chart requests to avoid CORS restrictions.
-      // Usage: fetch('/api/yahoo/v8/finance/chart/USDPLN=X')
-      '/api/yahoo': {
-        target: 'https://query1.finance.yahoo.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/yahoo/, ''),
-        configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq) => {
-            proxyReq.setHeader('User-Agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36')
-            proxyReq.setHeader('Accept', 'application/json, text/plain, */*')
-            proxyReq.setHeader('Accept-Language', 'en-US,en;q=0.9')
-          })
-        },
-      },
+      // Yahoo Finance (/api/yahoo) isn't here: see yahooProxy() above.
       // Proxy CoinGecko free/demo API (x_cg_demo_api_key).
       '/api/coingecko': {
         target: 'https://api.coingecko.com',
