@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { EXCHANGE_CODES, exchangeFromXTBSuffix, exchangeOptions } from './exchanges'
-import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
+import { stockKey, toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
 
 const CODE_LABELS = { US: 'US', PL: 'PL', UK: 'UK', XETRA: 'XETRA', NL: 'NL' }
 
@@ -42,6 +42,14 @@ describe('pickable exchanges resolve to provider tickers', () => {
     expect(toYahooTicker('BRK.B', 'US')).toBe('BRK-B')
     expect(toYahooTicker('BT.A', 'UK')).toBe('BT-A.L')
     expect(toYahooTicker('ETH-USD', 'CC')).toBe('ETH-USD')
+  })
+
+  it("writes a share class's dot as a dash for EODHD, but keeps it in the stock's key", () => {
+    expect(toEODHDTicker('BRK.B', 'US')).toBe('BRK-B.US')
+    expect(toEODHDTicker('BT.A', 'UK')).toBe('BT-A.LSE')
+    expect(toEODHDTicker('ETH', 'CC')).toBe('ETH-USD.CC')
+    // Saved histories name the stock this way, so it mustn't change.
+    expect(stockKey('BRK.B', 'US')).toBe('BRK.B.US')
   })
 })
 
