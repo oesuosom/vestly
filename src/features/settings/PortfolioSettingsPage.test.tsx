@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortfolioSettingsPage } from '@/features/settings/PortfolioSettingsPage'
 import { SettingsProvider } from '@/context/SettingsContext'
 import { KEYS } from '@/storage/portfolioStore'
@@ -52,11 +52,20 @@ function clickToType(name: string): HTMLInputElement {
   const el = target(name)
   fireEvent.mouseDown(el, { clientX: 100 })
   fireEvent.mouseUp(document, { clientX: 100 })
-  return within(row(name)).getByRole('spinbutton') as HTMLInputElement
+  return typingField()!
 }
 
+/** The open typing field, if any. */
+const typingField = () => document.querySelector<HTMLInputElement>('input[type="number"]')
+
+/** A target as the keyboard and screen readers find it: the number, or its typing field. */
+const spin = (name: string) => screen.getByRole('spinbutton', { name: `${name} target (%)` })
+
 beforeEach(() => localStorage.clear())
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('PortfolioSettingsPage — old numbers', () => {
   it('shows targets changed in another tab while the page is open', () => {
@@ -164,7 +173,7 @@ describe('PortfolioSettingsPage — typing a target', () => {
     fireEvent.blur(input)
 
     expect(savedTargets().Bonds).toBe(25)
-    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(typingField()).toBeNull()
     expect(shown().Bonds).toBe(25)
   })
 
@@ -176,7 +185,7 @@ describe('PortfolioSettingsPage — typing a target', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     expect(savedTargets().Cash).toBe(12)
-    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(typingField()).toBeNull()
   })
 
   it('pulls a number above the limit back to it, and below 0 up to 0', () => {
@@ -201,6 +210,73 @@ describe('PortfolioSettingsPage — typing a target', () => {
     fireEvent.blur(input)
     expect(savedTargets().Equity).toBe(0)
     expect(shown().Equity).toBe(0)
+  })
+})
+
+describe('PortfolioSettingsPage — targets with the keyboard (#219)', () => {
+  it('names each target and gives its value and limits', () => {
+    seed()
+    renderPage()
+    const bonds = spin('Bonds')
+    expect(bonds.tabIndex).toBe(0)
+    // The others take 65%, so Bonds can go up to 35.
+    expect(['now', 'min', 'max'].map((v) => bonds.getAttribute(`aria-value${v}`))).toEqual(['30', '0', '35'])
+  })
+
+  it('changes a target by 1 with the arrow keys and saves it, without scrolling the page', () => {
+    seed()
+    renderPage()
+    // false: the default was prevented.
+    expect(fireEvent.keyDown(spin('Bonds'), { key: 'ArrowUp' })).toBe(false)
+    fireEvent.keyDown(spin('Bonds'), { key: 'ArrowUp' })
+    expect(savedTargets().Bonds).toBe(32)
+    expect(fireEvent.keyDown(spin('Cash'), { key: 'ArrowDown' })).toBe(false)
+    expect(savedTargets()).toEqual({ Bonds: 32, Equity: 50, Cash: 9, Crypto: 5 })
+    expect(shown()).toEqual({ Bonds: 32, Equity: 50, Cash: 9, Crypto: 5 })
+  })
+
+  it('stops at the room the other groups leave, and at 0', () => {
+    seed()
+    renderPage()
+    for (let i = 0; i < 8; i++) fireEvent.keyDown(spin('Bonds'), { key: 'ArrowUp' })
+    for (let i = 0; i < 8; i++) fireEvent.keyDown(spin('Crypto'), { key: 'ArrowDown' })
+    expect(savedTargets()).toEqual({ Bonds: 35, Equity: 50, Cash: 10, Crypto: 0 })
+  })
+
+  it('Enter opens the typing field with the number selected; Enter saves and returns focus', () => {
+    seed()
+    renderPage()
+    const select = vi.spyOn(HTMLInputElement.prototype, 'select')
+    spin('Bonds').focus()
+    fireEvent.keyDown(spin('Bonds'), { key: 'Enter' })
+
+    const input = typingField()!
+    expect(document.activeElement).toBe(input)
+    expect(select).toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '25' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(savedTargets().Bonds).toBe(25)
+    expect(typingField()).toBeNull()
+    expect(document.activeElement).toBe(spin('Bonds'))
+  })
+
+  it("doesn't take focus back when the field is left another way", () => {
+    seed()
+    renderPage()
+    spin('Bonds').focus()
+    fireEvent.keyDown(spin('Bonds'), { key: 'Enter' })
+    act(() => spin('Cash').focus())
+    expect(typingField()).toBeNull()
+    expect(document.activeElement).toBe(spin('Cash'))
+  })
+
+  it('leaves other keys alone', () => {
+    seed()
+    renderPage()
+    expect(fireEvent.keyDown(spin('Bonds'), { key: 'Tab' })).toBe(true)
+    expect(savedTargets().Bonds).toBe(30)
+    expect(typingField()).toBeNull()
   })
 })
 

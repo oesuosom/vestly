@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '@/context/SettingsContext'
 import { AllocationIcon } from '@/components/ui/AllocationIcon'
 import type { AllocationType } from '@/components/ui/AllocationIcon'
@@ -26,17 +26,45 @@ const THRESHOLD_OPTIONS: { value: number; label: string }[] = [
 // Pixels dragged per 1% change. Lower = more sensitive.
 const DRAG_SENSITIVITY = 4
 
+// The box around the number and its %, reaching past them so the digits stay put.
+const TARGET_BOX = '-mr-2 h-7 px-2 flex items-center gap-0.5 rounded-md text-sm font-medium text-foreground tracking-[-0.35px]'
+
 type ScrubInputProps = {
   value: number
   max: number
-  /** Names the typing field for screen readers, e.g. "Bonds target (%)". */
+  /** Names the target for screen readers, e.g. "Bonds target (%)". */
   label: string
   onChange: (value: number) => void
   onCommit: (value: number) => void
 }
 
+/** A target: drag it, click it to type, or focus it and use the arrow keys or Enter. */
 function ScrubInput({ value, max, label, onChange, onCommit }: ScrubInputProps) {
   const [editDraft, setEditDraft] = useState<string | null>(null)
+  const numberRef = useRef<HTMLDivElement>(null)
+  // Enter opened the typing field: select the number, so typing replaces it.
+  const openedByKeyRef = useRef(false)
+  // Enter closed it: the number gets focus back once it's on the page again.
+  const refocusRef = useRef(false)
+
+  useEffect(() => {
+    if (editDraft === null && refocusRef.current) {
+      refocusRef.current = false
+      numberRef.current?.focus()
+    }
+  }, [editDraft])
+
+  function handleNumberKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (e.key === 'ArrowUp' && value < max) onCommit(value + 1)
+      if (e.key === 'ArrowDown' && value > 0) onCommit(value - 1)
+    } else if (e.key === 'Enter' && !e.repeat) {
+      e.preventDefault()
+      openedByKeyRef.current = true
+      setEditDraft(String(value))
+    }
+  }
 
   function handleMouseDown(e: React.MouseEvent) {
     // Prevent text selection and default focus during drag detection
@@ -62,6 +90,7 @@ function ScrubInput({ value, max, label, onChange, onCommit }: ScrubInputProps) 
       document.removeEventListener('mouseup', handleMouseUp)
       if (!hasDragged) {
         // Plain click — enter text editing mode
+        openedByKeyRef.current = false
         setEditDraft(String(startValue))
       } else {
         onCommit(latest)
@@ -87,28 +116,47 @@ function ScrubInput({ value, max, label, onChange, onCommit }: ScrubInputProps) 
 
   if (editDraft !== null) {
     return (
-      <input
-        type="number"
-        value={editDraft}
-        min={0}
-        max={max}
-        aria-label={label}
-        onChange={handleInputChange}
-        onBlur={handleInputBlur}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        autoFocus
-        className="w-8 bg-transparent outline-none text-sm font-medium text-foreground tracking-[-0.35px] text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-      />
+      <div className={`${TARGET_BOX} bg-surface shadow-[inset_0_0_0_1px_var(--color-foreground)]`}>
+        <input
+          type="number"
+          value={editDraft}
+          min={0}
+          max={max}
+          aria-label={label}
+          onChange={handleInputChange}
+          onBlur={handleInputBlur}
+          onFocus={(e) => { if (openedByKeyRef.current) e.currentTarget.select() }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.repeat) return
+            e.preventDefault()
+            refocusRef.current = true
+            e.currentTarget.blur()
+          }}
+          autoFocus
+          style={{ width: `${Math.max(editDraft.length, 1)}ch` }}
+          className="min-w-0 bg-transparent outline-none text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <span>%</span>
+      </div>
     )
   }
 
   return (
-    <span
+    <div
+      ref={numberRef}
+      role="spinbutton"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={max}
       onMouseDown={handleMouseDown}
-      className="w-8 inline-block text-right text-sm font-medium text-foreground tracking-[-0.35px] cursor-ew-resize select-none"
+      onKeyDown={handleNumberKeyDown}
+      className={`${TARGET_BOX} cursor-ew-resize select-none outline-none focus-visible:bg-surface focus-visible:shadow-[inset_0_0_0_1px_var(--color-foreground)]`}
     >
-      {value}
-    </span>
+      <span>{value}</span>
+      <span>%</span>
+    </div>
   )
 }
 
@@ -185,7 +233,7 @@ export function PortfolioSettingsPage() {
                       </div>
                     )
                   })}
-                  <div className="flex items-center gap-0.5 justify-end">
+                  <div className="w-12 flex justify-end">
                     <ScrubInput
                       value={draft?.id === group.id ? draft.value : group.target}
                       max={maxForGroup(group.id)}
@@ -193,7 +241,6 @@ export function PortfolioSettingsPage() {
                       onChange={(v) => handleTargetChange(group.id, v)}
                       onCommit={(v) => handleTargetCommit(group.id, v)}
                     />
-                    <span className="text-sm font-medium text-foreground tracking-[-0.35px]">%</span>
                   </div>
                 </div>
               </div>
