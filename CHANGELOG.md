@@ -55,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writing, the insight about the old total stayed on the page. Vestly now asks again for the new
   numbers and keeps the card loading until that answer arrives. A move of less than 1% of the total
   no longer asks Claude again; before, 1 PLN was enough (#222).
+- **Allocation targets can be changed with the keyboard** — in Settings → Portfolio the targets
+  could only be dragged or clicked. Tab now reaches each one and shows an outline around it, the up
+  and down arrows change it by 1%, and Enter lets you type a number. Screen readers hear the
+  group's name, its target and how high it can go (#219).
 
 ## [0.0.8] — 2026-12-18
 
