@@ -98,6 +98,49 @@ describe('AccountDetail — row actions', () => {
   })
 })
 
+describe('AccountDetail — holding rows with the keyboard (#218)', () => {
+  const openRow = (name: string) => screen.getByRole('row', { name: `${name}, open details` })
+
+  it.each([
+    ['Example Corp', 'Enter'],
+    ['Example Corp', ' '],
+    ['Cash', 'Enter'],
+    ['Cash', ' '],
+  ])('opens the panel for %s with "%s", and closing returns focus to the row', async (name, key) => {
+    renderPage()
+    const target = openRow(name)
+    expect(target.tabIndex).toBe(0)
+    target.focus()
+    // false: the default was prevented, so Space doesn't scroll the page.
+    expect(fireEvent.keyDown(target, { key })).toBe(false)
+
+    const panel = await screen.findByRole('dialog', { name })
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(target))
+  })
+
+  it('ignores other keys', () => {
+    renderPage()
+    fireEvent.keyDown(openRow('Example Corp'), { key: 'a' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("doesn't open the panel for keys pressed on the ⋯ button or in its menu", () => {
+    renderPage()
+    const button = screen.getByRole('button', { name: 'Actions for Example Corp' })
+    // true: the default is left alone, so the browser still presses the button.
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true)
+
+    fireEvent.click(button)
+    const menu = document.querySelector<HTMLElement>('[data-dropdown-popover]')!
+    expect(fireEvent.keyDown(within(menu).getByText('Edit'), { key: 'Enter' })).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
 describe('AccountDetail — icon-only buttons are named', () => {
   it('names the account menu, the price refresh and each row menu by its holding', () => {
     renderPage()

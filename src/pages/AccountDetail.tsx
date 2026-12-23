@@ -693,8 +693,18 @@ export function AccountDetail() {
                 return (
                   <tr
                     key={row.id}
-                    className="hover:bg-muted transition-colors cursor-pointer"
+                    className="hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors cursor-pointer"
+                    tabIndex={0}
+                    aria-label={`${row.original.name}, open details`}
                     onClick={() => setSelectedHoldingId(row.original.id)}
+                    onKeyDown={(e) => {
+                      // Keys from the ⋯ button and its portalled menu bubble here too: only the row's own count.
+                      if (e.target !== e.currentTarget) return
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setSelectedHoldingId(row.original.id)
+                      }
+                    }}
                   >
                     {row.getAllCells().map((cell) => {
                       const meta = cell.column.columnDef.meta
