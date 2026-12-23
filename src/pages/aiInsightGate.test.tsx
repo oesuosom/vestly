@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding, type Settings } from '@/types'
+import { INSIGHT_SETTLE_MS } from '@/hooks/insightNumbers'
 import { AccountDetail } from '@/pages/AccountDetail'
 import { Overview } from '@/pages/Overview'
 
@@ -28,16 +29,19 @@ vi.mock('@/components/charts/PortfolioAreaChart', () => ({ PortfolioAreaChart: (
 const fetchMock = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 401 }))
 beforeEach(() => {
   localStorage.clear()
+  vi.useFakeTimers()
   vi.stubGlobal('fetch', fetchMock)
   settings = { ...DEFAULT_SETTINGS, claudeApiKey: 'sk-fake', anthropicEnabled: false }
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
 })
 const anthropicCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('/api/anthropic'))
-const flush = () => act(() => new Promise((r) => setTimeout(r, 20)))
+// Past the wait before Claude is asked: sooner, "sends nothing" would pass even if a request were on its way.
+const flush = () => act(() => vi.advanceTimersByTimeAsync(INSIGHT_SETTLE_MS * 2))
 
 function accountPage() {
   return (

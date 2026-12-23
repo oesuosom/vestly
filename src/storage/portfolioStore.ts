@@ -307,10 +307,18 @@ export function saveNewsCache(cache: NewsCache): void {
   writeCacheKey(KEYS.NEWS_CACHE, cache)
 }
 
+/** An account's last insight, with the numbers it was written for. */
 export type AccountInsightCache = {
   summary: string
   cachedAt: string
-  inputHash: string
+  accountId: string
+  /** ISO week it was written in, e.g. "2026-W52"; it's shown until the week ends. */
+  week: string
+  totalValue: number
+  totalReturn: number
+  /** This year's IKE/IKZE limit and how much is used; null for other accounts. */
+  limit: number | null
+  contributed: number | null
 }
 
 export function getAccountInsightCache(accountId: string): AccountInsightCache | null {

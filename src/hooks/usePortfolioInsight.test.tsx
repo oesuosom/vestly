@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/types'
 import type { InsightInput } from '@/services/claude'
 import type { UpcomingDividends } from '@/services/market-data/eodhdDividends'
+import { INSIGHT_SETTLE_MS } from '@/hooks/insightNumbers'
 import {
-  INSIGHT_SETTLE_MS,
   fitsSameNumbers,
   usePortfolioInsight,
   type BaseInsightInput,

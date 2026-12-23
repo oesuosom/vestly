@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Holdings on an account's page open with the keyboard** — a holding's row, or the Cash row,
   could only be opened with a mouse. Tab now reaches each row, Enter and Space open its panel, and
   closing the panel returns focus to the row (#218).
+- **The AI insight on an account's page matches the page** — when prices changed while Claude was
+  writing, the insight about the old total stayed on the page. Vestly now asks again for the new
+  numbers and keeps the card loading until that answer arrives. A move of less than 1% of the total
+  no longer asks Claude again; before, 1 PLN was enough (#222).
 
 ## [0.0.8] — 2026-12-18
 
