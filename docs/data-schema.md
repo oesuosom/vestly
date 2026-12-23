@@ -39,15 +39,15 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 | `ft_price_cache_v3` | live prices, PLN, and which couldn't be fetched | **23 h** per holding; a failed one is tried again after 1 h | `services/market-data/priceFetcher.ts` |
 | `ft_historical_prices_v7` | per-holding daily price series, stored compactly (see [Storage footprint](#storage-footprint)), and when each was last asked for, and which stock and purchase date it's for (#188) | **7 d**; extended once a day, a failed one after 1 h | `storage/historicalPriceStorage.ts` |
 | `ft_stock_splits` | splits looked up for stocks no price history covers, by ticker | none (one lookup per stock) | `storage/splitStorage.ts` |
-| `ft_insight_cache` | portfolio-level AI summary | **4 h** | `hooks/usePortfolioInsight.ts` |
-| `ft_account_insight_<accountId>` | per-account AI summary | **7 d** | `hooks/useAccountInsight.ts` |
+| `ft_insight_cache` | portfolio-level AI summary, one per chart range | until the end of the **day** | `hooks/usePortfolioInsight.ts` |
+| `ft_account_insight_<accountId>` | per-account AI summary | until the end of the **week** | `hooks/useAccountInsight.ts` |
 | `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h**, or 1 h when some couldn't be fetched | `hooks/usePortfolioInsight.ts` |
 | `ft_news_cache` | headlines for held tickers | **1 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_no_div_cache` | negative cache: tickers known to pay no dividend | **7 d** | `services/market-data/eodhdDividends.ts` |
 
 > **A cache's key carries a version** (`_v3`, `_v7`) when a stored copy can't be read the new way: changing the version makes every browser download it again instead of misreading it. Keys of earlier versions are removed on start (see below).
 
-AI-insight caches are additionally keyed by an `inputHash`: a cache entry is discarded early if the portfolio it was generated from has changed, even while still inside its TTL.
+AI-insight caches also keep the numbers each answer was written for: an answer is no longer used once the total or the change next to it has moved by more than 1% of the total, even while still inside its TTL.
 
 ---
 

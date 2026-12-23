@@ -13,21 +13,12 @@ import {
   saveNewsCache,
   type InsightCacheEntry,
 } from '@/storage/portfolioStore'
+import { INSIGHT_SETTLE_MS, isSmallMove } from '@/hooks/insightNumbers'
 import { todayISO } from '@/utils/today'
 
 const DIVIDEND_TTL_MS = 24 * 60 * 60 * 1000   // 24 hours
 const DIVIDEND_RETRY_MS = 60 * 60 * 1000      // 1 hour, when some couldn't be fetched
 const NEWS_TTL_MS = 60 * 60 * 1000            // 1 hour
-
-/**
- * How long the numbers must stay put before Claude is asked. Covers changes
- * that land a render or two after the first numbers (today's snapshot, a
- * history build that is about to start), so only the last ones are sent.
- */
-export const INSIGHT_SETTLE_MS = 600
-
-/** A move smaller than this share of the total doesn't ask Claude again. */
-const SMALL_MOVE = 0.01
 
 function isFresh(cachedAt: string, ttlMs: number): boolean {
   return Date.now() - new Date(cachedAt).getTime() < ttlMs
@@ -42,8 +33,7 @@ type InsightNumbers = Pick<InsightCacheEntry, 'range' | 'day' | 'totalValue' | '
  */
 export function fitsSameNumbers(a: InsightNumbers, b: InsightNumbers): boolean {
   if (a.day !== b.day || a.range !== b.range || a.topHolding !== b.topHolding) return false
-  const slack = Math.max(Math.abs(a.totalValue), Math.abs(b.totalValue)) * SMALL_MOVE
-  return Math.abs(a.totalValue - b.totalValue) <= slack && Math.abs(a.delta - b.delta) <= slack
+  return isSmallMove({ totalValue: a.totalValue, change: a.delta }, { totalValue: b.totalValue, change: b.delta })
 }
 
 /** Keep today's answers, one per range, with this one for its range. */
@@ -166,6 +156,8 @@ export function usePortfolioInsight(
     setIsLoading(true)
 
     if (!ready) return
+    // The wait covers changes that land a render or two after the first numbers
+    // (today's snapshot, a history build that is about to start).
     const timer = setTimeout(() => {
       isFetchingRef.current = true
       askedRef.current = asked
