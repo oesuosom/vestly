@@ -29,7 +29,7 @@ const renderPage = () => render(<SettingsProvider><PortfolioSettingsPage /></Set
 
 /** A group's row, found by its place in the list. */
 function row(name: string): HTMLElement {
-  const rows = Array.from(screen.getByText('Allocation Groups').nextElementSibling!.children) as HTMLElement[]
+  const rows = Array.from(screen.getByText('Allocation Groups').parentElement!.nextElementSibling!.children) as HTMLElement[]
   const found = rows.find((r) => r.textContent!.startsWith(name))
   if (!found) throw new Error(`No row for ${name}`)
   return found
@@ -277,6 +277,63 @@ describe('PortfolioSettingsPage — targets with the keyboard (#219)', () => {
     expect(fireEvent.keyDown(spin('Bonds'), { key: 'Tab' })).toBe(true)
     expect(savedTargets().Bonds).toBe(30)
     expect(typingField()).toBeNull()
+  })
+})
+
+describe('PortfolioSettingsPage — targets under 100% (#224)', () => {
+  const note = () => screen.queryByText(/not assigned/)?.textContent ?? null
+
+  it('says how much is left to assign, and nothing at 100%', () => {
+    seed()
+    renderPage()
+    expect(note()).toBe('5% not assigned')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset defaults' }))
+    expect(note()).toBeNull()
+  })
+
+  it('shows nothing when saved targets add up to more than 100%', () => {
+    seed(GROUPS.map((g) => (g.id === 'bonds' ? { ...g, target: 60 } : g)))
+    renderPage()
+    expect(note()).toBeNull()
+  })
+
+  it('follows a drag before it is saved', () => {
+    seed()
+    renderPage()
+    fireEvent.mouseDown(target('Bonds'), { clientX: 100 })
+    fireEvent.mouseMove(document, { clientX: 88 })
+    expect(note()).toBe('8% not assigned')
+    expect(savedTargets().Bonds).toBe(30)
+    fireEvent.mouseMove(document, { clientX: 120 })
+    expect(note()).toBeNull()
+    fireEvent.mouseUp(document, { clientX: 120 })
+    expect(note()).toBeNull()
+  })
+
+  it('follows typing, counting an empty field as the 0 it would save', () => {
+    seed()
+    renderPage()
+    const input = clickToType('Cash')
+    fireEvent.change(input, { target: { value: '8' } })
+    expect(note()).toBe('7% not assigned')
+    fireEvent.change(input, { target: { value: '' } })
+    expect(note()).toBe('15% not assigned')
+    fireEvent.blur(input)
+    expect(savedTargets().Cash).toBe(0)
+    expect(note()).toBe('15% not assigned')
+  })
+
+  it('follows the arrow keys', () => {
+    seed()
+    renderPage()
+    fireEvent.keyDown(spin('Crypto'), { key: 'ArrowDown' })
+    expect(note()).toBe('6% not assigned')
+  })
+
+  it("is plain text, so it isn't read out on every step", () => {
+    seed()
+    renderPage()
+    expect(screen.getByText(/not assigned/).closest('[aria-live], [role="status"], [role="alert"]')).toBeNull()
   })
 })
 
