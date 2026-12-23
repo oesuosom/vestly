@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **See how much is left to assign** — allocation targets can add up to less than 100%, and nothing
+  said so. Settings → Portfolio now shows, for example, "10% not assigned" next to Allocation Groups
+  while something is missing, and keeps it up to date as you change a target (#224).
+
 ### Changed
 
 - **Yahoo Finance is now the main source for stock prices** — EODHD's free plan allows 20

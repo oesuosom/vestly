@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '@/context/SettingsContext'
 import { AllocationIcon } from '@/components/ui/AllocationIcon'
 import type { AllocationType } from '@/components/ui/AllocationIcon'
-import type { AssetCategory } from '@/types'
+import type { AllocationGroup, AssetCategory } from '@/types'
 import { DEFAULT_ALLOCATION_GROUPS } from '@/types'
 import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
 import { Button } from '@/components/ui/Button'
@@ -104,7 +104,8 @@ function ScrubInput({ value, max, label, onChange, onCommit }: ScrubInputProps) 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     setEditDraft(e.target.value)
     const n = parseInt(e.target.value, 10)
-    if (!isNaN(n)) onChange(Math.max(0, Math.min(max, n)))
+    // An empty field counts as 0, which is what leaving it saves.
+    onChange(Math.max(0, Math.min(max, isNaN(n) ? 0 : n)))
   }
 
   function handleInputBlur() {
@@ -169,6 +170,13 @@ export function PortfolioSettingsPage() {
   // shows at once.
   const [draft, setDraft] = useState<{ id: string; value: number } | null>(null)
 
+  /** The target on screen: the one being dragged or typed, else the saved one. */
+  function shownTarget(group: AllocationGroup): number {
+    return draft?.id === group.id ? draft.value : group.target
+  }
+
+  const unassigned = 100 - allocationGroups.reduce((sum, g) => sum + shownTarget(g), 0)
+
   // Max a group can be set to without pushing the total above 100%
   function maxForGroup(id: string): number {
     const othersTotal = allocationGroups
@@ -208,7 +216,13 @@ export function PortfolioSettingsPage() {
 
       {/* Allocation Groups */}
       <div className="flex flex-col gap-4">
-        <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Allocation Groups</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Allocation Groups</p>
+          {/* Not a live region: it would be read out on every step of a drag. */}
+          {unassigned > 0 && (
+            <p className="text-sm text-foregroundMuted tracking-[-0.35px]">{unassigned}% not assigned</p>
+          )}
+        </div>
         <div className="rounded-lg overflow-hidden">
           {allocationGroups.map((group, i) => {
             const iconType = (group.id.charAt(0).toUpperCase() + group.id.slice(1)) as AllocationType
@@ -235,7 +249,7 @@ export function PortfolioSettingsPage() {
                   })}
                   <div className="w-12 flex justify-end">
                     <ScrubInput
-                      value={draft?.id === group.id ? draft.value : group.target}
+                      value={shownTarget(group)}
                       max={maxForGroup(group.id)}
                       label={`${group.name} target (%)`}
                       onChange={(v) => handleTargetChange(group.id, v)}
