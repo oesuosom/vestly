@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   edit and remove actions, Enter and Space use them, and screen readers name them, for example
   "Remove Account filter". After a chip is removed, focus moves to the Filter button. They look
   and work the same with a mouse (#57).
+- **Holdings on an account's page open with the keyboard** — a holding's row, or the Cash row,
+  could only be opened with a mouse. Tab now reaches each row, Enter and Space open its panel, and
+  closing the panel returns focus to the row (#218).
 
 ## [0.0.8] — 2026-12-18
 
