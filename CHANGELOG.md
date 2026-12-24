@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9] — 2026-12-24
+
+Free prices from Yahoo, a readable dark mode, and more you can do from the keyboard. Yahoo Finance
+answers again and is now the main source for stock prices, charts and splits, so most stocks get
+their prices without an EODHD key. Dark mode has readable text and clear layers. Dialogs, filter
+chips, holding rows and allocation targets work with the keyboard and screen readers, and Vestly
+loads less when it starts.
+
 ### Added
 
 - **See how much is left to assign** — allocation targets can add up to less than 100%, and nothing
@@ -829,7 +837,8 @@ First tagged release. Everything runs client-side; no backend, no sign-up, no te
   proxy, so price refresh and AI insights need an equivalent host to work.
 - All portfolio data lives in `localStorage` (~47 KB in typical use).
 
-[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.8...HEAD
+[Unreleased]: https://github.com/oesuosom/vestly/compare/v0.0.9...HEAD
+[0.0.9]: https://github.com/oesuosom/vestly/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/oesuosom/vestly/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/oesuosom/vestly/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/oesuosom/vestly/compare/v0.0.5...v0.0.6
