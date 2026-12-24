@@ -122,7 +122,8 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
                 className="t-modal-accent pointer-events-none absolute inset-x-0 top-0 h-48"
                 style={{
                   '--modal-accent': accentColor,
-                  background: 'linear-gradient(to bottom, var(--modal-accent), rgba(255,255,255,0.1))',
+                  // Fades out completely, so it leaves no edge on a dark dialog.
+                  background: 'linear-gradient(to bottom, var(--modal-accent), transparent)',
                 } as CSSProperties}
               />
             )}

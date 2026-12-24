@@ -70,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them. The greys are now light enough to read, each layer is a step lighter than the one below, and
   outlined buttons and the selected Settings page stand out. Losses are a slightly lighter red, and
   the purple notes in Settings are dark like the rest. The page now also dims behind Settings,
-  dialogs and the holding panel. Light mode looks the same (#198).
+  dialogs and the holding panel, borders are quieter, and the colour at the top of the account
+  dialog fades out smoothly. Light mode looks the same (#198).
 
 ## [0.0.8] — 2026-12-18
 

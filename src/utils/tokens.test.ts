@@ -28,11 +28,16 @@ const dark = themeColors('.dark')
 describe('dark theme colours', () => {
   // surface and muted were the same grey, so rows and hovers on cards didn't show (#198).
   it('keeps the page, cards and rows apart, each lighter than the one below', () => {
-    const steps = [dark['--color-background'], dark['--color-surface'], dark['--color-muted'], dark['--color-border-light']]
+    const steps = [dark['--color-background'], dark['--color-surface'], dark['--color-muted']]
     const levels = steps.map(luminance)
     expect(levels).toEqual([...levels].sort((a, b) => a - b))
     expect(new Set(steps).size).toBe(steps.length)
     expect(contrast(dark['--color-muted'], dark['--color-surface'])).toBeGreaterThan(1.15)
+  })
+
+  it('keeps borders visible on cards, with dividers the quieter of the two', () => {
+    expect(luminance(dark['--color-border-light'])).toBeGreaterThan(luminance(dark['--color-surface']))
+    expect(luminance(dark['--color-border'])).toBeGreaterThan(luminance(dark['--color-border-light']))
   })
 
   it.each(['--color-background', '--color-surface', '--color-muted'])('keeps both text greys and red readable on %s', (surface) => {
