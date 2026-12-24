@@ -7,6 +7,7 @@ export const colors = {
   foregroundMuted: 'var(--color-foreground-muted)',
   accent:          'var(--color-accent)',
   border:          'var(--color-border)',
+  borderControl:   'var(--color-border-control)',
   borderLight:     'var(--color-border-light)',
   input:           'var(--color-input)',
 

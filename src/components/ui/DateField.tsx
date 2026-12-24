@@ -33,7 +33,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(
         {/* Visual layer — custom placeholder + app calendar icon */}
         <div
           className={`w-full px-3 py-2 text-sm border rounded-md bg-surface flex items-center justify-between gap-1.5 tracking-[-0.35px] ${
-            error ? 'border-negative' : 'border-border'
+            error ? 'border-negative' : 'border-borderControl'
           }`}
         >
           <span className={value ? 'text-foreground' : 'text-accent'}>

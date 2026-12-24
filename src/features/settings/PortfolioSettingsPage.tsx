@@ -282,7 +282,7 @@ export function PortfolioSettingsPage() {
                     onClick={() => updateRebalancingThreshold(value)}
                     className={`h-7 px-2 rounded-md min-w-[40px] text-sm font-semibold text-center tracking-[-0.35px] transition-colors${
                       isActive
-                        ? ' bg-surface text-foreground shadow-[0px_0px_0px_1px_var(--color-border)]'
+                        ? ' bg-surface text-foreground shadow-[0px_0px_0px_1px_var(--color-border-control)]'
                         : ' text-foregroundMuted'
                     }`}
                   >

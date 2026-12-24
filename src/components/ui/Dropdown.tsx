@@ -367,7 +367,7 @@ export function Dropdown({
     ? 'border-foreground'
     : active
       ? 'border-accent'
-      : 'border-border'
+      : 'border-borderControl'
 
   const triggerCls = cell
     ? [

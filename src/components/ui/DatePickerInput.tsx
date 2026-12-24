@@ -103,7 +103,7 @@ export function DatePickerInput({
     'flex items-center gap-1.5 border rounded-md bg-surface px-3 py-2 text-sm cursor-pointer',
     'focus:outline-none focus:ring-1 focus:ring-accent transition-colors',
     'disabled:opacity-50 disabled:pointer-events-none',
-    isActive ? 'border-accent text-accent' : 'border-border text-foreground',
+    isActive ? 'border-accent text-accent' : 'border-borderControl text-foreground',
     className,
   ].join(' ')
 

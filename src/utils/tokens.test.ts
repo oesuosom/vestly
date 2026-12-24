@@ -40,6 +40,10 @@ describe('dark theme colours', () => {
     expect(luminance(dark['--color-border'])).toBeGreaterThan(luminance(dark['--color-border-light']))
   })
 
+  it('draws buttons and fields a step clearer than cards and tables', () => {
+    expect(luminance(dark['--color-border-control'])).toBeGreaterThan(luminance(dark['--color-border']))
+  })
+
   it.each(['--color-background', '--color-surface', '--color-muted'])('keeps both text greys and red readable on %s', (surface) => {
     expect(contrast(dark['--color-foreground-muted'], dark[surface])).toBeGreaterThanOrEqual(4.5)
     expect(contrast(dark['--color-accent-text'], dark[surface])).toBeGreaterThanOrEqual(4.5)
@@ -51,13 +55,14 @@ describe('dark theme colours', () => {
   })
 })
 
-describe('accent', () => {
-  it('has its own colour for text, apart from borders and rings', () => {
+describe('accent and control borders', () => {
+  it('give accent text its own colour, apart from borders and rings', () => {
     expect(textColors.accent).toBe('var(--color-accent-text)')
     expect(colors.accent).toBe('var(--color-accent)')
   })
 
-  it('is one grey in light mode', () => {
+  it('match their base colours in light mode', () => {
     expect(light['--color-accent-text']).toBe(light['--color-accent'])
+    expect(light['--color-border-control']).toBe(light['--color-border'])
   })
 })

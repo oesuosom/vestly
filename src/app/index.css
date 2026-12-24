@@ -16,6 +16,7 @@
   --color-accent:           #A1A1AA;
   --color-accent-text:      #A1A1AA; /* text-accent; --color-accent is for borders, rings and chart lines */
   --color-border:           #E4E4E7;
+  --color-border-control:   #E4E4E7; /* buttons and input fields */
   --color-border-light:     #F4F4F5;
   --color-input:            #D4D4D8;
 
@@ -63,6 +64,7 @@
   --color-accent:           #3F3F46;
   --color-accent-text:      #93939C;
   --color-border:           #2B2B30;
+  --color-border-control:   #33333A; /* a step clearer, so fields stay easy to find */
   --color-border-light:     #252529;
   --color-input:            #52525B;
 
