@@ -294,7 +294,7 @@ export function Overview() {
           {/* Chart Controls */}
           <div className="mx-auto max-w-[896px] w-full flex items-center justify-between">
             <SegmentedControl options={DATE_RANGES} value={dateRange} onChange={setDateRange} />
-            <p className="text-sm leading-none text-[#626262] tracking-[-0.14px]">
+            <p className="text-sm leading-none text-[#626262] dark:text-accent tracking-[-0.14px]">
               {getDateRangeLabel(dateRange, earliestDate ?? undefined)}
             </p>
           </div>

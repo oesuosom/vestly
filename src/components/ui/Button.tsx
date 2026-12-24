@@ -56,7 +56,8 @@ const variantConfig: Record<ButtonVariant, VariantConfig> = {
     disabledContentClass: '',
   },
   secondary: {
-    containerClass: 'bg-background gradient-border hover:bg-muted',
+    // Dark mode: the page colour would look like a hole in a card, so use the row colour.
+    containerClass: 'bg-background gradient-border hover:bg-muted dark:bg-muted dark:hover:bg-borderLight',
     textClass: 'text-foreground',
     shadow: '0 0 0 1px var(--color-border), 0 8px 16px -4px rgba(10,10,10,0.05)',
     gradient: PRIMARY_GRADIENT,

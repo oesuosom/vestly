@@ -24,7 +24,7 @@ export function SettingsSidebarItem({
       className={`
         group w-full flex flex-row items-center gap-2 px-[10px] h-9 rounded-lg transition-colors duration-100 text-left
         ${disabled ? 'opacity-50 pointer-events-none' : ''}
-        ${isActive ? 'bg-black/[0.08]' : 'hover:bg-black/[0.08]'}
+        ${isActive ? 'bg-black/[0.08] dark:bg-muted' : 'hover:bg-black/[0.08] dark:hover:bg-muted'}
       `}
     >
       <Icon

@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could only be dragged or clicked. Tab now reaches each one and shows an outline around it, the up
   and down arrows change it by 1%, and Enter lets you type a number. Screen readers hear the
   group's name, its target and how high it can go (#219).
+- **Dark mode is easier to read** — grey text such as labels, dates and table headers was close to
+  invisible on cards, and rows, panels and hover highlights had the same colour as the card under
+  them. The greys are now light enough to read, each layer is a step lighter than the one below, and
+  outlined buttons and the selected Settings page stand out. Losses are a slightly lighter red, and
+  the purple notes in Settings are dark like the rest. Light mode looks the same (#198).
 
 ## [0.0.8] — 2026-12-18
 

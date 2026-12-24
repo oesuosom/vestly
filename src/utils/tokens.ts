@@ -46,6 +46,15 @@ export const colors = {
 } as const
 
 /**
+ * Text colours that differ from the colour of the same name above.
+ * `text-accent` has to stay readable, while `border-accent`, `ring-accent` and
+ * `bg-accent` stay quiet, so in dark mode they are two different greys.
+ */
+export const textColors = {
+  accent: 'var(--color-accent-text)',
+} as const
+
+/**
  * Global overlay/portal stacking order, bottom → top.
  *
  * This is the single source of truth for app-wide layering. Anything that

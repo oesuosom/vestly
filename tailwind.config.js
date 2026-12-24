@@ -1,4 +1,4 @@
-import { colors, z } from './src/utils/tokens.ts'
+import { colors, textColors, z } from './src/utils/tokens.ts'
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -13,6 +13,7 @@ export default {
         mono: ['monospace'],
       },
       colors,
+      textColor: textColors,
       zIndex: Object.fromEntries(Object.entries(z).map(([k, v]) => [k, String(v)])),
       boxShadow: {
         xs: '0 8px 16px -4px rgba(10,10,10,0.05)',

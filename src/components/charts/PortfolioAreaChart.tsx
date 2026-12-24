@@ -14,7 +14,7 @@ import type { DateRange } from '@/types'
 import { ChartTooltip } from './ChartTooltip'
 import { buildChartData, emptyChartMessage, isShortRange, splitEstimated, type ChartPoint } from './chartData'
 import { formatChartDate } from '@/utils/formatters'
-import { colors } from '@/utils/tokens'
+import { colors, textColors } from '@/utils/tokens'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 type PortfolioAreaChartProps = {
@@ -228,14 +228,14 @@ export function PortfolioAreaChart({
           <CartesianGrid strokeDasharray="3 3" stroke={colors.border} vertical={false} />
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 11, fill: colors.accent }}
+            tick={{ fontSize: 11, fill: textColors.accent }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(value: string) => formatChartDate(value, short)}
           />
           <YAxis
             domain={yDomain}
-            tick={{ fontSize: 11, fill: colors.accent, fontFamily: 'Geist Mono, monospace' }}
+            tick={{ fontSize: 11, fill: textColors.accent, fontFamily: 'Geist Mono, monospace' }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(value: number) => {
