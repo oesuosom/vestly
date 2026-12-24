@@ -105,7 +105,7 @@ export function ClosedPositions({ holdings, transactions, splits = NO_SPLITS, on
                           </p>
                         </div>
                       ) : (
-                        <p className="text-sm text-accent opacity-50">—</p>
+                        <p className="text-sm text-accent opacity-50 dark:opacity-100">—</p>
                       )}
                     </td>
                   </tr>

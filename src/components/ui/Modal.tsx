@@ -95,7 +95,7 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
 
   return (
     <div
-      className={`fixed inset-0 bg-black/20 z-modal flex items-center justify-center transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 bg-black/20 dark:bg-black/60 z-modal flex items-center justify-center transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       // While it plays its exit animation, keep its controls out of the tab
       // order and the accessibility tree.
       inert={!isOpen}
@@ -122,7 +122,8 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
                 className="t-modal-accent pointer-events-none absolute inset-x-0 top-0 h-48"
                 style={{
                   '--modal-accent': accentColor,
-                  background: 'linear-gradient(to bottom, var(--modal-accent), rgba(255,255,255,0.1))',
+                  // Fades out completely, so it leaves no edge on a dark dialog.
+                  background: 'linear-gradient(to bottom, var(--modal-accent), transparent)',
                 } as CSSProperties}
               />
             )}

@@ -7,6 +7,7 @@ export const colors = {
   foregroundMuted: 'var(--color-foreground-muted)',
   accent:          'var(--color-accent)',
   border:          'var(--color-border)',
+  borderControl:   'var(--color-border-control)',
   borderLight:     'var(--color-border-light)',
   input:           'var(--color-input)',
 
@@ -43,6 +44,15 @@ export const colors = {
   chartGroupEquity: 'var(--color-purple)',
   chartGroupCash:   'var(--color-neutral)',
   chartGroupCrypto: 'var(--color-orange)',
+} as const
+
+/**
+ * Text colours that differ from the colour of the same name above.
+ * `text-accent` has to stay readable, while `border-accent`, `ring-accent` and
+ * `bg-accent` stay quiet, so in dark mode they are two different greys.
+ */
+export const textColors = {
+  accent: 'var(--color-accent-text)',
 } as const
 
 /**

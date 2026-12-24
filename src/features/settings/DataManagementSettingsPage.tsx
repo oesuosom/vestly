@@ -187,12 +187,12 @@ export function DataManagementSettingsPage() {
 
         {/* Backup notes */}
         <div className="flex flex-col rounded-lg overflow-hidden">
-          <div className="bg-[#e1e4fe] border-b border-surface px-3 py-3 flex items-center justify-between">
-            <span className="text-sm text-[#5d42c7] tracking-[-0.35px]">Backup notes</span>
-            <CircleInfo className="size-5 text-[#5d42c7] shrink-0" />
+          <div className="bg-purpleForeground border-b border-surface px-3 py-3 flex items-center justify-between">
+            <span className="text-sm text-purple dark:text-foreground tracking-[-0.35px]">Backup notes</span>
+            <CircleInfo className="size-5 text-purple dark:text-foreground shrink-0" />
           </div>
-          <div className="bg-[#e1e4fe] px-3 py-3">
-            <p className="text-sm text-[#5d42c7] leading-[1.5] tracking-[-0.35px]">
+          <div className="bg-purpleForeground px-3 py-3">
+            <p className="text-sm text-purple dark:text-foreground leading-[1.5] tracking-[-0.35px]">
               Backups are plain JSON files — human-readable and portable.<br />
               Backup includes accounts, transactions, snapshots and settings.<br />
               API keys are never included — they stay on this device.<br />

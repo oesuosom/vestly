@@ -59,7 +59,7 @@ function SettingsContent({ isOpen, page, onClose }: SettingsDialogProps) {
   // controls would stay in the tab order and the accessibility tree.
   return (
     <div
-      className={`fixed inset-0 bg-black/5 z-dialog flex items-center justify-center transition-opacity duration-200 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 bg-black/5 dark:bg-black/60 z-dialog flex items-center justify-center transition-opacity duration-200 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       inert={!isOpen}
       onClick={onClose}
     >

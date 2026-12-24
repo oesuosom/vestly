@@ -138,6 +138,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Vitest empties stylesheets by default; tokens.test.ts reads this one to check the theme colours.
+    css: { include: /index\.css\?raw/ },
     environment: 'node',
     alias: [
       // pdf.js's default build targets browsers and touches DOMMatrix at import

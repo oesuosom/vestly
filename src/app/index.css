@@ -14,7 +14,9 @@
   --color-muted:            #F4F4F5;
   --color-foreground-muted: #52525B;
   --color-accent:           #A1A1AA;
+  --color-accent-text:      #A1A1AA; /* text-accent; --color-accent is for borders, rings and chart lines */
   --color-border:           #E4E4E7;
+  --color-border-control:   #E4E4E7; /* buttons and input fields */
   --color-border-light:     #F4F4F5;
   --color-input:            #D4D4D8;
 
@@ -49,6 +51,7 @@
   /* Components */
   /* Glossy edge on the primary button. White on the dark light-theme button. */
   --button-primary-sheen: linear-gradient(to bottom, rgba(255,255,255,.5) 0%, rgba(255,255,255,.1) 35%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.25) 100%);
+  --button-secondary-sheen: var(--button-primary-sheen);
 }
 
 .dark {
@@ -56,17 +59,19 @@
   --color-background:       #09090B;
   --color-surface:          #18181B;
   --color-foreground:       #FAFAFA;
-  --color-muted:            #18181B;
-  --color-foreground-muted: #71717A;
+  --color-muted:            #27272A; /* one step above surface, so rows and hovers show on cards */
+  --color-foreground-muted: #A8A8B1;
   --color-accent:           #3F3F46;
-  --color-border:           #3F3F46;
-  --color-border-light:     #27272A;
+  --color-accent-text:      #93939C;
+  --color-border:           #2B2B30;
+  --color-border-control:   #33333A; /* a step clearer, so fields stay easy to find */
+  --color-border-light:     #252529;
   --color-input:            #52525B;
 
   /* Semantic */
   --color-positive:            #41A644;
   --color-positive-foreground: #0D260F;
-  --color-negative:            #F43F5E;
+  --color-negative:            #F65A74;
   --color-negative-foreground: #4C0519;
   --color-warning:             #F39F0B;
   --color-warning-foreground:  #451B03;
@@ -85,7 +90,7 @@
   --color-teal:              #00BBA7;
   --color-teal-foreground:   #022F2E;
   --color-neutral:           #A1A1A1;
-  --color-neutral-foreground:#262626;
+  --color-neutral-foreground:#34343A;
   --color-orange:            #FF8904;
   --color-orange-foreground: #441306;
   --color-rose:              #F43F5E;
@@ -95,6 +100,8 @@
   /* Glossy edge on the near-white dark-theme button, where a white edge would vanish.
      Mirrors the light-mode edge: same 4-stop profile in the dark tint, half strength, flipped top/bottom. */
   --button-primary-sheen: linear-gradient(to bottom, rgba(9,9,11,.125) 0%, rgba(9,9,11,.05) 50%, rgba(9,9,11,.05) 65%, rgba(9,9,11,.25) 100%);
+  /* Under half the light-mode strength: a white edge stands out on a dark button. */
+  --button-secondary-sheen: linear-gradient(to bottom, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 35%, rgba(255,255,255,.05) 50%, rgba(255,255,255,.1) 100%);
 }
 
 body {
