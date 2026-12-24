@@ -439,7 +439,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
     <>
       {/* Backdrop — sits above account panel (z-panel) */}
       <div
-        className={`fixed inset-0 bg-black/10 z-panel-nested-backdrop transition-opacity duration-200 ${
+        className={`fixed inset-0 bg-black/10 dark:bg-black/60 z-panel-nested-backdrop transition-opacity duration-200 ${
           isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         inert={!isOpen}

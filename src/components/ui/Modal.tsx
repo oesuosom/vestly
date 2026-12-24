@@ -95,7 +95,7 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
 
   return (
     <div
-      className={`fixed inset-0 bg-black/20 z-modal flex items-center justify-center transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 bg-black/20 dark:bg-black/60 z-modal flex items-center justify-center transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       // While it plays its exit animation, keep its controls out of the tab
       // order and the accessibility tree.
       inert={!isOpen}
