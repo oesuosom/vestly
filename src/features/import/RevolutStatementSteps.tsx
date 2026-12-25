@@ -9,38 +9,18 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { ChevronDownSmall, CircleCheck, CircleCross, Skip } from '@/generated/icons'
 import type { RevolutStatement } from '@/importers/revolutStatement'
 import { countByCoin, type PlannedRow, type StatementHoldingsCheck } from '@/importers/revolutStatementImport'
-import { adjustLabel, parseCost, plural } from './revolutStatementText'
+import { adjustLabel, parseCost } from './revolutStatementText'
 import { transactionDay } from '@/domain/transactionDay'
-import { formatDate, formatQuantity } from '@/utils/formatters'
+import { formatDate, formatQuantity, plural } from '@/utils/formatters'
+import { CollapsibleWarnings, InfoRow, StatusLine } from './ImportCards'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
 const HEAD = 'h-11 px-3 align-middle bg-muted border-b border-borderLight'
 const LABEL = 'block truncate text-xs font-medium text-accent'
 const CELL = 'h-11 px-3 align-middle border-b border-borderLight'
-
-function StatusLine({ icon, children, strong = false }: { icon: 'check' | 'skip' | 'warning'; children: string; strong?: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      {icon === 'check' && <CircleCheck size={16} className="text-positive shrink-0" />}
-      {icon === 'skip' && <Skip size={16} className="text-accent shrink-0" />}
-      {icon === 'warning' && <CircleCross size={16} className="text-warning shrink-0" />}
-      <span className={`text-sm font-medium tracking-[-0.35px] tabular-nums ${strong ? 'text-foreground' : 'text-foregroundMuted'}`}>{children}</span>
-    </div>
-  )
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 text-sm">
-      <span className="text-accent tracking-[-0.35px]">{label}</span>
-      <span className="text-foreground font-medium tracking-[-0.35px] text-right">{value}</span>
-    </div>
-  )
-}
 
 function Count({ n }: { n: number }) {
   return n > 0
@@ -74,7 +54,6 @@ export function RevolutStatementPreview({
   onBack: () => void
   onContinue: () => void
 }) {
-  const [warningsOpen, setWarningsOpen] = useState(false)
   const fresh = rows.filter((r) => !r.duplicate)
   const duplicates = rows.length - fresh.length
   const staking = Object.values(statement.staking).reduce((a, b) => a + b, 0)
@@ -88,7 +67,7 @@ export function RevolutStatementPreview({
     <div className={IMPORT_CARD}>
       <ImportScrollBody className="p-5 flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <StatusLine icon="check" strong>{`${plural(fresh.length, 'transaction')} to import`}</StatusLine>
+          <StatusLine icon="check">{`${plural(fresh.length, 'transaction')} to import`}</StatusLine>
           {duplicates > 0 && <StatusLine icon="skip">{`${duplicates} already imported`}</StatusLine>}
           {staking > 0 && <StatusLine icon="skip">{`${plural(staking, 'staking reward')} left out`}</StatusLine>}
           {warnings.length > 0 && (
@@ -213,30 +192,9 @@ export function RevolutStatementPreview({
           </>
         )}
 
-        {warnings.length > 0 && (
-          <div className="border border-borderLight rounded-md overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setWarningsOpen((v) => !v)}
-              aria-expanded={warningsOpen}
-              className="w-full flex items-center justify-between px-4 py-3 text-sm text-foregroundMuted tracking-[-0.35px] hover:bg-muted transition-colors cursor-pointer"
-            >
-              <span>View warnings</span>
-              <ChevronDownSmall size={16} className={`transition-transform text-accent ${warningsOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {warningsOpen && (
-              <div className="border-t border-borderLight divide-y divide-borderLight">
-                {warnings.map((w, i) => (
-                  <div key={i} className="px-4 py-4 flex flex-col gap-1">
-                    <p className="text-xs font-medium text-accent tabular-nums">{w.row > 0 ? `Page ${w.page}, row ${w.row}` : `Page ${w.page}`}</p>
-                    <p className="text-sm text-negative tracking-[-0.35px]">{w.message}</p>
-                    <p className="text-xs font-medium text-accent truncate" title={w.raw}>{w.summary ?? w.raw}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        <CollapsibleWarnings
+          warnings={warnings.map((w) => ({ ...w, where: w.row > 0 ? `Page ${w.page}, row ${w.row}` : `Page ${w.page}` }))}
+        />
 
         {rows.length === 0 && (
           <p className="text-sm text-accent text-center py-2">The statement lists no transactions this import can read.</p>

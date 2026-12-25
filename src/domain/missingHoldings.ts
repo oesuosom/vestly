@@ -43,33 +43,23 @@ export type MissingHoldings = {
  * @param existing   The account's open, non-synthetic holdings.
  * @param matchedIds Ids of the holdings the file lists (its update rows).
  * @param fileHasRows Whether the file lists any holding at all.
- * @param statementDate The day the file was produced, `yyyy-MM-dd`, when it
- *   says. Holdings bought after it can't be in it, so they aren't listed.
  */
 export function findMissingHoldings(
   existing: Holding[],
   matchedIds: ReadonlySet<string>,
   fileHasRows: boolean,
-  statementDate?: string,
 ): MissingHoldings {
   const open = existing.filter((h) => !h.isSynthetic)
   if (fileHasRows && open.length > 0 && !open.some((h) => matchedIds.has(h.id))) {
     return { missing: [], noOverlap: true }
   }
-  const missing = open.filter(
-    (h) => !matchedIds.has(h.id) && (statementDate === undefined || h.purchaseDate.slice(0, 10) <= statementDate),
-  )
-  return { missing, noOverlap: false }
+  return { missing: open.filter((h) => !matchedIds.has(h.id)), noOverlap: false }
 }
 
-/** What "Mark as sold" fills in: the last known value of what is left, on the statement date or today. */
-export function markAsSoldDefaults(
-  missing: MissingHolding,
-  today: string,
-  statementDate?: string,
-): { date: string; amount: string } {
+/** What "Mark as sold" fills in: the last known value of what is left, today. */
+export function markAsSoldDefaults(missing: MissingHolding, today: string): { date: string; amount: string } {
   const value = Math.round(missing.quantity * missing.holding.currentPrice * 100) / 100
-  return { date: statementDate ?? today, amount: String(value) }
+  return { date: today, amount: String(value) }
 }
 
 /** Parse an amount typed with a comma or a dot. NaN when it isn't a number. */

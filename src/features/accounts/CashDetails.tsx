@@ -39,7 +39,7 @@ const CHANGE_LABELS: Partial<Record<TransactionType, string>> = {
   sell: 'Sell',
   dividend: 'Dividend',
   interest: 'Interest',
-  withholding_tax: 'Withholding tax',
+  withholding_tax: 'Dividend tax',
   interest_tax: 'Interest tax',
   fee: 'Fee',
 }

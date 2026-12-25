@@ -21,18 +21,16 @@ type NotInFileProps = {
   onChange: (next: SoldChoices) => void
   errors: Record<string, MarkAsSoldErrors>
   today: string
-  /** The file's statement date, `yyyy-MM-dd`, when it has one. */
-  statementDate?: string
 }
 
-export function NotInFile({ missing, choices, onChange, errors, today, statementDate }: NotInFileProps) {
+export function NotInFile({ missing, choices, onChange, errors, today }: NotInFileProps) {
   const headingId = useId()
   if (missing.length === 0) return null
 
   function setSold(row: MissingHolding, sold: boolean) {
     const { holding } = row
     const next = { ...choices }
-    if (sold) next[holding.id] = markAsSoldDefaults(row, today, statementDate)
+    if (sold) next[holding.id] = markAsSoldDefaults(row, today)
     else delete next[holding.id]
     onChange(next)
   }

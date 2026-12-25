@@ -276,7 +276,7 @@ describe('HoldingSlidePanel — the Cash row', () => {
       'Fee25/01/2026−5,00 PLN',
       'Interest21/01/2026+1,60 PLN',
       'DividendAcme Corp · 20/01/2026+12,40 PLN',
-      'Withholding taxAcme Corp · 20/01/2026−2,36 PLN',
+      'Dividend taxAcme Corp · 20/01/2026−2,36 PLN',
       'BuyGlobex Industries · 1 unit · 11/01/2026−120,00 PLN',
       'BuyAcme Corp · 3 units · 10/01/2026−500,00 PLN',
       'Deposit05/01/2026+2 000,00 PLN',

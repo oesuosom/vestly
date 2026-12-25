@@ -30,6 +30,7 @@ import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Badge } from '@/components/ui/Badge'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
+import { StatCard } from '@/components/ui/StatCard'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { DATE_RANGES } from '@/types'
 import type { DateRange } from '@/types'
@@ -61,24 +62,6 @@ import {
 // TanStack's ColumnMeta is augmented with { width?, align? } in Portfolio.tsx.
 // That `declare module` is global, so this file's columns get the same typing
 // without re-declaring it — re-declaring would be a duplicate-identifier error.
-
-/** One figure in the strip under the AI insight. */
-function StatStrip({ label, valuePLN }: { label: string; valuePLN: number }) {
-  const parts = formatPLN(valuePLN).split(' ')
-  const amount = parts.slice(0, -1).join(' ')
-  const unit = parts[parts.length - 1]
-  return (
-    <div className="flex flex-col gap-2 p-6 flex-1 min-w-0">
-      <p className="text-sm leading-none text-accent tracking-[-0.35px]">{label}</p>
-      <div className="flex items-baseline gap-1.5 leading-none">
-        <span className="text-[20px] font-bold text-foreground tabular-nums" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-          {amount}
-        </span>
-        <span className="text-sm text-accent tracking-[-0.35px]">{unit}</span>
-      </div>
-    </div>
-  )
-}
 
 function HoldingMenuCell({
   holdingName,
@@ -630,9 +613,9 @@ export function AccountDetail() {
           </div>
 
           <div className="border-t border-borderLight flex shrink-0">
-            <StatStrip label="Total return" valuePLN={totalReturnPLN} />
+            <div className="flex-1 min-w-0"><StatCard label="Total return" value={totalReturnPLN} /></div>
             <div className="self-stretch border-l border-borderLight" />
-            <StatStrip label="Net invested" valuePLN={costBasisPLN} />
+            <div className="flex-1 min-w-0"><StatCard label="Net invested" value={costBasisPLN} /></div>
           </div>
         </div>
       </div>
