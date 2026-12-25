@@ -100,10 +100,7 @@ export function Overview() {
 
   const totalCostBasis = useMemo(() => getTotalCostBasis(accounts), [accounts])
 
-  const totalReturn = useMemo(
-    () => unrealizedPnL + realizedPnL + allTimeSummary.dividendsNet + allTimeSummary.interestNet,
-    [unrealizedPnL, realizedPnL, allTimeSummary]
-  )
+  const totalReturn = unrealizedPnL + realizedPnL + allTimeSummary.dividendsNet + allTimeSummary.interestNet
 
   // The chart's points, built once here: the chart draws them and the change
   // under the value is read from them, so the label's date is where the line starts.
@@ -224,8 +221,8 @@ export function Overview() {
 
   return (
     <div className="flex flex-col gap-8">
-      <ProgressiveBlur fixed position="left"  size="96px" className="left-24 top-0 bottom-0 z-[9]" />
-      <ProgressiveBlur fixed position="right" size="96px" className="right-0 top-0 bottom-0 z-[9]" />
+      <ProgressiveBlur side="left"  className="left-24 top-0 bottom-0 z-[9]" />
+      <ProgressiveBlur side="right" className="right-0 top-0 bottom-0 z-[9]" />
       <div className="mx-auto max-w-[896px] w-full -mb-8">
         <PageHeader
           title={getGreeting(settings.userName)}
@@ -271,12 +268,6 @@ export function Overview() {
           {/* Chart — true full viewport width: escapes ml-24 (left) and pr-24 (right) of <main> */}
           <div className="relative -mx-24 w-[calc(100%+12rem)]">
             <PortfolioAreaChart
-              snapshots={snapshots}
-              accounts={accounts}
-              transactions={transactions}
-              dateRange={dateRange}
-              historicalPrices={historicalPrices ?? undefined}
-              coverage={coverage}
               chartData={chartData}
             />
             {missingMessage && (

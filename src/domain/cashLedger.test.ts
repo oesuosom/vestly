@@ -70,11 +70,6 @@ describe('latestCashChanges', () => {
     ])
   })
 
-  it('takes another limit', () => {
-    const log = [makeDeposit({ date: '2026-01-01' }), makeDeposit({ date: '2026-02-01T10:00:00.000Z' }), makeDeposit({ date: '2026-03-01' })]
-    expect(latestCashChanges(log, 'acc1', 2).map((t) => t.date.slice(0, 10))).toEqual(['2026-03-01', '2026-02-01'])
-  })
-
   it('does not reorder the log it is given', () => {
     const log = [makeDeposit({ date: '2026-01-01' }), makeDeposit({ date: '2026-02-01' })]
     latestCashChanges(log, 'acc1')

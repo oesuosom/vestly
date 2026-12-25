@@ -33,7 +33,7 @@ import { todayISO } from '@/utils/today'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-export type CSVImportFlowProps = {
+type CSVImportFlowProps = {
   accountId: string
   accountName: string
   accountType: AccountType
@@ -104,14 +104,12 @@ const EXCHANGE_OPTIONS: DropdownOption[] = exchangeOptions({
 })
 
 type RowAction = 'update' | 'new'
-type PreviewRow = {
+/** Exported for dev fixtures. */
+export type CSVPreviewRow = {
   action: RowAction
   holding: Holding
   existing?: Holding
 }
-
-/** Exported for dev fixtures. */
-export type CSVPreviewRow = PreviewRow
 
 function formatPriceDelta(oldVal: number, newVal: number): string {
   const delta = newVal - oldVal
@@ -148,7 +146,7 @@ export function CSVImportFlow({
   const [mappingPurchaseDate, setMappingPurchaseDate] = useState(() => detectedFormat?.mapping.purchaseDate ?? '')
 
   // Preview state
-  const [previewRows, setPreviewRows] = useState<PreviewRow[]>(devSeed?.state?.previewRows ?? [])
+  const [previewRows, setPreviewRows] = useState<CSVPreviewRow[]>(devSeed?.state?.previewRows ?? [])
   const [parseErrors, setParseErrors] = useState<{ row: number; reason: string }[]>(devSeed?.state?.parseErrors ?? [])
   const [selected, setSelected] = useState<Set<number>>(() => new Set((devSeed?.state?.previewRows ?? []).map((_, i) => i)))
   const [exchangeOverrides, setExchangeOverrides] = useState<Record<number, string>>({})
@@ -203,7 +201,7 @@ export function CSVImportFlow({
       holdings.length > 0,
     )
 
-    const rows: PreviewRow[] = [
+    const rows: CSVPreviewRow[] = [
       ...result.toUpdate.map(({ existing, parsed }) => ({ action: 'update' as const, holding: parsed, existing })),
       ...result.toAdd.map((h) => ({ action: 'new' as const, holding: h })),
     ]
@@ -291,10 +289,7 @@ export function CSVImportFlow({
 
   // ─── Done ─────────────────────────────
 
-  const doneMessage = useMemo(
-    () => buildSyncSummary(doneStats, accountName),
-    [doneStats, accountName],
-  )
+  const doneMessage = buildSyncSummary(doneStats, accountName)
 
   // ─── Render ───────────────────────────
 
@@ -540,7 +535,7 @@ function StatusBadge({ action }: { action: RowAction }) {
   }
 }
 
-function RowDetails({ row }: { row: PreviewRow }) {
+function RowDetails({ row }: { row: CSVPreviewRow }) {
   const { action, holding, existing } = row
 
   if (action === 'new') {

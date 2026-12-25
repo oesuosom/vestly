@@ -33,9 +33,7 @@ const points: ChartPoint[] = [
 
 function lines(variant: { minimal?: boolean }, data: ChartPoint[]) {
   const { container } = render(
-    <PortfolioAreaChart
-      snapshots={[]} accounts={[]} transactions={[]} dateRange="1M" chartData={data} {...variant}
-    />,
+    <PortfolioAreaChart chartData={data} {...variant} />,
   )
   return [...container.querySelectorAll('path.recharts-area-curve')].map((p) => p.getAttribute('stroke'))
 }

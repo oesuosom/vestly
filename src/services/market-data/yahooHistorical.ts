@@ -2,7 +2,7 @@ import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint, StockSplit } from '@/types'
 import { stockKey, toEODHDTicker, toYahooTicker } from './tickerUtils'
 import { hasListing } from '@/domain/exchanges'
-import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
+import { currencyCode, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
 import { eodhdHasNone, eodhdUrl } from './eodhd'
 import { fetchCoinGeckoHistory, getCoinGeckoId } from './coinGecko'
@@ -176,7 +176,7 @@ async function fetchYahooSeries(holding: Holding, settings: ProviderSettings, fr
     .sort((a, b) => a.date.localeCompare(b.date))
   const split = full ? { splits } : splits.length > 0 ? { newSplit: true as const } : {}
 
-  const reportedCurrency = currencyFromYahoo(result.meta?.currency)
+  const reportedCurrency = currencyCode(result.meta?.currency)
   return { points, ...(reportedCurrency && { reportedCurrency }), source: 'yahoo', ...split }
 }
 
@@ -321,16 +321,6 @@ function mergeHistories(
 }
 
 /**
- * The currency a cached ticker series was converted from. Caches built before
- * it was recorded converted with the market's currency as it was then: PLN for
- * Warsaw, EUR for XETRA, USD for everything else.
- */
-function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, holding: Holding): string {
-  if (entry?.currency) return entry.currency
-  return holding.exchange === 'PL' ? 'PLN' : holding.exchange === 'XETRA' ? 'EUR' : 'USD'
-}
-
-/**
  * The currency a ticker holding's series should be converted from: the
  * holding's own (chosen, else learned), else what the price data reported
  * for the cached series (it counts until it's saved on the holding), else
@@ -349,9 +339,9 @@ function expectedSeriesCurrency(holding: Holding, entry: HoldingPriceHistory | u
  */
 function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | undefined): HoldingPriceHistory | undefined {
   if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return undefined
-  const from = cachedSeriesCurrency(entry, holding)
+  const from = entry.currency
   const to = expectedSeriesCurrency(holding, entry)
-  if (from === to) return undefined
+  if (!from || from === to) return undefined
   const factor = rescaleFactor(from, to)
   if (factor === undefined) return undefined
   return { ...entry, prices: entry.prices.map((p) => ({ ...p, pricePLN: p.pricePLN * factor })), currency: to }
@@ -365,7 +355,7 @@ function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | undefined
 export function seriesCurrencyIsStale(holding: Holding, entry: HoldingPriceHistory | undefined): boolean {
   if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return false
   if (!hasListing(holding)) return false
-  return cachedSeriesCurrency(entry, holding) !== expectedSeriesCurrency(holding, entry)
+  return entry.currency !== expectedSeriesCurrency(holding, entry)
 }
 
 /** How long to leave a history alone after a refused or failed request, as current prices do (#184). */
@@ -453,17 +443,15 @@ export async function buildHistoricalPricesCache(
   const fetchTasks: FetchTask[] = []
 
   // A stock or ETF history is fetched again in full, never joined from two
-  // providers (#119), when it doesn't say where it came from (caches from
-  // before #119, which may hold EODHD's dividend-adjusted prices), when its
-  // provider is off now, or when Yahoo was switched on since the cache was
-  // built and the history came from EODHD. Also when it has no splits stored
-  // (caches from before #123): its earlier buys and sales can't be put in
-  // today's share count without them. A history from EODHD while Yahoo was on
-  // already moves to Yahoo at its next catch-up Yahoo answers (fetchStockHistory).
+  // providers (#119), when it has no source (the straight line of a holding that
+  // had no ticker until now), when its provider is off now, or when Yahoo was
+  // switched on since the cache was built and the history came from EODHD. A
+  // history from EODHD while Yahoo was on already moves to Yahoo at its next
+  // catch-up Yahoo answers (fetchStockHistory).
   const yahooSwitchedOn = isProviderOn(settings, 'yahoo') &&
     !(existingCache?.providers ?? '').split(',').includes('yahoo')
   const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
-    !entry?.source || !entry.splits || !isProviderOn(settings, entry.source) || (entry.source === 'eodhd' && yahooSwitchedOn)
+    !entry?.source || !isProviderOn(settings, entry.source) || (entry.source === 'eodhd' && yahooSwitchedOn)
   for (const holding of allHoldings) {
     const hasTicker = hasListing(holding)
     const isCrypto = holding.category === 'crypto'
@@ -495,9 +483,8 @@ export async function buildHistoricalPricesCache(
     // whole (e.g. a GBP listing converted at the USD rate): fetch it again in full.
     // The price data's own report counts until it's saved on the holding.
     const cachedEntry = reuseMap.get(holding.id)
-    const cachedCurrency = cachedSeriesCurrency(cachedEntry, holding)
     const expectedCurrency = expectedSeriesCurrency(holding, cachedEntry)
-    if (cachedPrices.length === 0 || (!isCrypto && (cachedCurrency !== expectedCurrency || sourceIsStale(cachedEntry)))) {
+    if (cachedPrices.length === 0 || (!isCrypto && (cachedEntry?.currency !== expectedCurrency || sourceIsStale(cachedEntry)))) {
       // New holding, a previous fetch that failed / was rate-limited, or a
       // history that has to come from one provider again — fetch full history.
       fetchTasks.push({ holding })
@@ -518,7 +505,7 @@ export async function buildHistoricalPricesCache(
       histories.push(kept(holding.id))
     } else {
       // Series is behind (cache built on an earlier day) — extend it with the missing days.
-      fetchTasks.push({ holding, cached: cachedEntry && { ...cachedEntry, currency: cachedCurrency } })
+      fetchTasks.push({ holding, cached: cachedEntry })
     }
   }
 

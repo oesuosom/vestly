@@ -11,11 +11,10 @@ const holding = (id: string, fields: Partial<Holding> = {}): Holding => makeHold
 const alpha = holding('alpha')
 const beta = holding('beta')
 const gamma = holding('gamma', { purchaseDate: '2026-02-10' })
-const cash = holding('cash', { name: 'Cash', category: 'cash', isSynthetic: true })
 
 describe('findMissingHoldings', () => {
-  it('lists the open holdings the file does not, never the synthetic Cash row', () => {
-    const result = findMissingHoldings([alpha, beta, gamma, cash], new Set(['alpha']), true)
+  it('lists the open holdings the file does not', () => {
+    const result = findMissingHoldings([alpha, beta, gamma], new Set(['alpha']), true)
     expect(result).toEqual({ missing: [beta, gamma], noOverlap: false })
   })
 
@@ -24,11 +23,11 @@ describe('findMissingHoldings', () => {
   })
 
   it('warns instead of listing anything when the file shares no holding with the account', () => {
-    expect(findMissingHoldings([alpha, beta, cash], new Set(), true)).toEqual({ missing: [], noOverlap: true })
+    expect(findMissingHoldings([alpha, beta], new Set(), true)).toEqual({ missing: [], noOverlap: true })
   })
 
   it('does not warn about an empty account or an empty file', () => {
-    expect(findMissingHoldings([cash], new Set(), true)).toEqual({ missing: [], noOverlap: false })
+    expect(findMissingHoldings([], new Set(), true)).toEqual({ missing: [], noOverlap: false })
     expect(findMissingHoldings([alpha], new Set(), false)).toEqual({ missing: [alpha], noOverlap: false })
   })
 })

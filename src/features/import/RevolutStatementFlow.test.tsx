@@ -38,7 +38,7 @@ function renderFlow() {
     <PortfolioProvider>
       <SettingsProvider>
         <Spy />
-        <RevolutStatementFlow accountId="rev" file={new File([], 'statement.pdf')} timeZone="Europe/Warsaw" onComplete={onComplete} onBack={vi.fn()} />
+        <RevolutStatementFlow accountId="rev" file={new File([], 'statement.pdf')} onComplete={onComplete} onBack={vi.fn()} />
       </SettingsProvider>
     </PortfolioProvider>,
   )
@@ -72,7 +72,7 @@ describe('preview', () => {
     expect(screen.getByText('1 row couldn’t be read')).toBeTruthy()
     expect(screen.getByText('1 Jan 2025 – 31 Dec 2025')).toBeTruthy()
     expect(screen.getByText('Revolut Crypto')).toBeTruthy()
-    expect(screen.getByText('Converted from your time zone (Europe/Warsaw)')).toBeTruthy()
+    expect(screen.getByText(/^Converted from your time zone \(.+\)$/)).toBeTruthy()
 
     const coins = screen.getByRole('columnheader', { name: 'Buys' }).closest('table')!
     expect(within(coinRow(coins, 'BTC')).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '—', '1', '1'])

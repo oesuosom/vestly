@@ -292,11 +292,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // Adjusting state during render is React's sanctioned "store previous value"
   // pattern — re-renders synchronously before paint, so there's no flicker.
   const [holding, setHolding] = useState(holdingProp)
-  const [prevProp, setPrevProp] = useState(holdingProp)
-  if (holdingProp && holdingProp !== prevProp) {
-    setPrevProp(holdingProp)
-    setHolding(holdingProp)
-  }
+  if (holdingProp && holdingProp !== holding) setHolding(holdingProp)
   // Move focus into the panel on open, so a screen reader announces it by the
   // holding's name, and keep it there: the panel is portalled to the end of
   // <body>, so without a trap Tab walks the page behind it. A dialog opened

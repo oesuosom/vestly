@@ -578,12 +578,6 @@ export function AccountDetail() {
             <>
               <div className="relative h-[180px] shrink-0">
                 <PortfolioAreaChart
-                  snapshots={accountSnapshots}
-                  accounts={[account]}
-                  transactions={accountTransactions}
-                  dateRange={dateRange}
-                  historicalPrices={historicalPrices ?? undefined}
-                  coverage={coverage}
                   chartData={chartData}
                   minimal
                 />

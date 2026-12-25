@@ -60,11 +60,11 @@ export function buildCashLedger(transactions: Transaction[], accountId: string):
   }
 }
 
-/** The account's most recent cash-moving transactions, newest first. */
-export function latestCashChanges(transactions: Transaction[], accountId: string, limit = 10): Transaction[] {
+/** The account's ten most recent cash-moving transactions, newest first. */
+export function latestCashChanges(transactions: Transaction[], accountId: string): Transaction[] {
   return cashTransactions(transactions, accountId)
     .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, limit)
+    .slice(0, 10)
 }
 
 /** Where an account's uncounted transactions came from. */

@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were bought and jumped when they were sold. They now count from what they cost to what they sold for.
 - **Long lists stay on screen** — a list opened near the bottom of the window ran off it. It now opens
   upwards when that fits better, scrolls when it's too long, and follows its field when you scroll.
+- **A holding that gets a ticker later gets its price history at once** — the chart could keep the
+  straight line from before it had one until the next day.
 - **Activity's cards show the minus sign** — when you sold for more than you bought, "Invested" showed
   the amount as if you had put it in. The same went for "Dividends earned" with only tax in view.
 

@@ -99,7 +99,6 @@ export function DatePickerInput({
       }
     >
       <Calendar
-        mode="range"
         selected={value}
         onSelect={handleSelect}
         showPanel={showPanel}

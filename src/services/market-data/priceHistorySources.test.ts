@@ -170,7 +170,7 @@ describe('price history sources (#119)', () => {
     expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
   })
 
-  it('fetches a history cached before #119 again in full, since it may hold adjusted prices', async () => {
+  it('fetches the history in full when the cached one has no source: a straight line from before the holding had a ticker', async () => {
     const cache = await buildHistoricalPricesCache([account(holding())], bothOn, cacheOf(undefined, 'eodhd,yahoo', '2099-12-31'))
     expect(cache.histories[0]).toMatchObject({ prices: ACTUAL, source: 'yahoo' })
   })

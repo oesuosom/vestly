@@ -32,25 +32,20 @@ export function RevolutStatementPreview({
   statement,
   rows,
   accountName,
-  timeZone,
   costs,
   onCostChange,
   noPriceSource,
-  isImporting,
   onBack,
   onContinue,
 }: {
   statement: RevolutStatement
   rows: PlannedRow[]
   accountName: string
-  /** The browser's time zone, which the statement's local times were converted from. */
-  timeZone: string
   /** The cost cell's text per received row id. */
   costs: Record<string, string>
   onCostChange: (rowId: string, text: string) => void
   /** Coins with no price source (CoinGecko doesn't know them). */
   noPriceSource: string[]
-  isImporting: boolean
   onBack: () => void
   onContinue: () => void
 }) {
@@ -78,7 +73,7 @@ export function RevolutStatementPreview({
         <div className="border border-borderLight rounded-lg p-4 bg-background flex flex-col gap-2">
           <InfoRow label="Period" value={period ? `${formatDate(period.from)} – ${formatDate(period.to)}` : '—'} />
           <InfoRow label="Account" value={accountName} />
-          <InfoRow label="Times" value={`Converted from your time zone (${timeZone})`} />
+          <InfoRow label="Times" value={`Converted from your time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone})`} />
         </div>
 
         {!period && (
@@ -206,9 +201,9 @@ export function RevolutStatementPreview({
       </ImportScrollBody>
 
       <div className="border-t border-borderLight p-5 flex items-center justify-between">
-        <Button variant="secondary" onClick={onBack} disabled={isImporting} className="w-20">Back</Button>
-        <Button variant="primary" onClick={onContinue} disabled={isImporting || invalidCost || (rows.length === 0 && !period)}>
-          {isImporting ? 'Importing…' : 'Continue'}
+        <Button variant="secondary" onClick={onBack} className="w-20">Back</Button>
+        <Button variant="primary" onClick={onContinue} disabled={invalidCost || (rows.length === 0 && !period)}>
+          Continue
         </Button>
       </div>
     </div>

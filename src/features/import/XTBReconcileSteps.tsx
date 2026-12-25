@@ -43,16 +43,11 @@ const CATEGORY_OPTIONS: DropdownOption[] = assetCategoryOptions()
 // Bare codes: the Exchange column is 96px wide.
 const EXCHANGE_OPTIONS: DropdownOption[] = exchangeOptions({ US: 'US', PL: 'PL', UK: 'UK', XETRA: 'XETRA', NL: 'NL' })
 
-function formatQty(qty: number): string {
-  return formatQuantity(qty)
-}
-
 /** Unmatched-instruments table column widths (px). Sum = 588 (the modal content
  *  width), so the table fits without scrolling. From Figma, except Exchange took
  *  32px from Instrument so "XETRA" fits its cell and dropdown. */
 const UNMATCHED_COLS = [44, 80, 112, 96, 112, 64, 80]
 const UNMATCHED_HEADERS: { label: string; align?: 'right' }[] = [
-  { label: '' },
   { label: 'Ticker' },
   { label: 'Instrument' },
   { label: 'Exchange' },
@@ -86,19 +81,6 @@ export function UnmatchedStep({
   const [unresolvedCategories, setUnresolvedCategories] = useState<Map<string, AssetCategory>>(
     () => new Map(),
   )
-
-  // New rows → start the selections over, adjusted during render so the stale
-  // selections are never rendered against the new rows.
-  const [prevInputs, setPrevInputs] = useState({ rows, unresolvedRows })
-  if (rows !== prevInputs.rows || unresolvedRows !== prevInputs.unresolvedRows) {
-    setPrevInputs({ rows, unresolvedRows })
-    setCheckedTickers(new Set(rows.map((r) => r.ticker)))
-    setCheckedInstruments(new Set(unresolvedRows.map((r) => r.instrument)))
-    setTickerOverrides(new Map())
-    setExchangeOverrides(new Map())
-    setMatchedCategories(new Map(rows.filter((r) => r.suggestedCategory).map((r) => [r.ticker, r.suggestedCategory!])))
-    setUnresolvedCategories(new Map())
-  }
 
   function toggleTicker(ticker: string) {
     setCheckedTickers((prev) => {
@@ -185,7 +167,7 @@ export function UnmatchedStep({
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
-                        <span className="block truncate text-xs text-foreground text-right">{formatQty(row.totalQuantity)}</span>
+                        <span className="block truncate text-xs text-foreground text-right">{formatQuantity(row.totalQuantity)}</span>
                       </td>
                       <td className="h-11 px-3 align-middle">
                         <span className="block truncate text-xs font-medium text-foreground text-right">{formatPLN(row.avgCostPLN)}</span>
@@ -273,7 +255,7 @@ export function UnmatchedStep({
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
-                        <span className="block truncate text-xs text-foreground text-right">{formatQty(row.totalQuantity)}</span>
+                        <span className="block truncate text-xs text-foreground text-right">{formatQuantity(row.totalQuantity)}</span>
                       </td>
                       <td className="h-11 px-3 align-middle">
                         <span className="block truncate text-xs font-medium text-foreground text-right">{formatPLN(row.avgCostPLN)}</span>
@@ -326,8 +308,8 @@ function UnmatchedHead({ allChecked, onToggleAll, ariaLabel }: { allChecked: boo
             <Checkbox checked={allChecked} onChange={onToggleAll} ariaLabel={ariaLabel} />
           </div>
         </th>
-        {UNMATCHED_HEADERS.slice(1).map((h, idx) => {
-          const isLast = idx === UNMATCHED_HEADERS.length - 2
+        {UNMATCHED_HEADERS.map((h, idx) => {
+          const isLast = idx === UNMATCHED_HEADERS.length - 1
           return (
             <th
               key={idx}

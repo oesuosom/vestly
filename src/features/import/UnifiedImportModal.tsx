@@ -10,7 +10,7 @@
  * The dialog is capped at 576 px (less on short screens): each step's middle
  * scrolls (`ImportScrollBody`) while the header and footer stay put.
  */
-import { useCallback, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -18,8 +18,7 @@ import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { canResolveExchangeRates } from '@/importers/eMaklerImport'
-import { IMPORT_FILE_ACCEPT } from '@/importers/xlsReader'
-import { fileToCSVText } from '@/importers/xlsReader'
+import { fileToCSVText, IMPORT_FILE_ACCEPT } from '@/importers/xlsReader'
 import { parseCSVRaw, detectFormat } from '@/importers/csvParser'
 import {
   detectFileFormats,
@@ -176,7 +175,7 @@ export function UnifiedImportModal({
 
   // ─── File detection ────────────────────
 
-  const detectFiles = useCallback(async (files: File[]) => {
+  async function detectFiles(files: File[]) {
     setDetecting(true)
     // Files are independent, and PDF detection decodes the document — detect in
     // parallel rather than one at a time.
@@ -184,7 +183,7 @@ export function UnifiedImportModal({
     const results: UploadedFile[] = files.map((file, i) => ({ file, format: formats[i] }))
     setUploadedFiles((prev) => [...prev, ...results])
     setDetecting(false)
-  }, [])
+  }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
@@ -245,10 +244,7 @@ export function UnifiedImportModal({
   const isCardStep = step === 'upload' || step === 'account'
   const holdingMeta = primaryFormatType ? FORMAT_SPECS[primaryFormatType].badge : null
 
-  const canContinueUpload =
-    uploadedFiles.length > 0 &&
-    uploadedFiles.some((uf) => uf.format.type !== 'unsupported') &&
-    !detecting
+  const canContinueUpload = primaryFormat !== null && !detecting
 
   return (
     <Modal
@@ -272,18 +268,16 @@ export function UnifiedImportModal({
       {step === 'upload' && (
         <div
           className={`rounded-lg overflow-hidden flex flex-col min-h-0 ${
-            uploadedFiles.length > 0 || isEMakler ? 'bg-surface shadow-xs' : ''
+            uploadedFiles.length > 0 ? 'bg-surface shadow-xs' : ''
           }`}
         >
-          {(uploadedFiles.length > 0 || isEMakler) && (
+          {uploadedFiles.length > 0 && (
             <ImportScrollBody className="p-5 flex flex-col gap-5">
-              {uploadedFiles.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {uploadedFiles.map((uf, i) => (
-                    <FileRow key={i} file={uf} onRemove={() => removeFile(i)} />
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-col gap-2">
+                {uploadedFiles.map((uf, i) => (
+                  <FileRow key={i} file={uf} onRemove={() => removeFile(i)} />
+                ))}
+              </div>
 
               {hasUnsupported && (
                 <InlineAlert variant="negative">
@@ -486,7 +480,6 @@ export function UnifiedImportModal({
       const confirmationFiles = uploadedFiles
         .filter((uf) => uf.format.type === 'xtb_confirmation')
         .map((uf) => uf.file)
-      if (confirmationFiles.length === 0) return null
       return (
         <XTBConfirmationFlow
           accountId={selectedAccount.id}

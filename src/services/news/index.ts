@@ -6,8 +6,6 @@ import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import type { InsightNewsEntry } from '@/services/claude'
 import { daysBefore } from './headlines'
 
-export type { NewsCacheEntry }
-
 // What the AI insight gets, as before #134: the latest 3 titles per holding
 // from the last 7 days. The rest is kept for a news view later.
 const INSIGHT_HEADLINES = 3

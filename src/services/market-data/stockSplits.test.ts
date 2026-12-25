@@ -189,15 +189,4 @@ describe('stock splits and the rest of the chart', () => {
     const cache = await buildHistoricalPricesCache([account()], eodhdOn, null)
     expect(cache.histories[0]).toMatchObject({ prices: [], failed: true })
   })
-
-  it('fetches a history cached before #123 again in full, since it has no splits', async () => {
-    const old: HistoricalPricesCache = {
-      histories: [{ holdingId: 'h', currency: 'PLN', source: 'yahoo', prices: [{ date: '2099-12-31', pricePLN: 1 }] }],
-      fetchedAt: '2026-01-06T12:00:00.000Z',
-      expiresAt: '2099-01-01T00:00:00.000Z',
-      providers: 'yahoo',
-    }
-    const cache = await buildHistoricalPricesCache([account()], yahooOnly, old)
-    expect(cache.histories[0]).toMatchObject({ prices: ADJUSTED, splits: SPLITS })
-  })
 })

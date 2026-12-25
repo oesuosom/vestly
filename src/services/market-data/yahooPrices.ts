@@ -1,5 +1,5 @@
 import { stockKey, toYahooTicker } from './tickerUtils'
-import { currencyFromYahoo, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
+import { currencyCode, holdingPriceCurrency, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import type { NormalizedTicker, PriceProvider, PriceResult } from './types'
 import { assertProviderOn, type ProviderSettings } from '@/services/providers'
 
@@ -42,7 +42,7 @@ async function fetchQuote(symbol: string): Promise<Quote> {
     const meta = ((await res.json()) as YahooChartResponse).chart?.result?.[0]?.meta
     const price = meta?.regularMarketPrice ?? meta?.chartPreviousClose
     if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return { error: 'Yahoo returned no price', noPrice: true }
-    const reportedCurrency = currencyFromYahoo(meta?.currency)
+    const reportedCurrency = currencyCode(meta?.currency)
     return { price, ...(reportedCurrency && { reportedCurrency }) }
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'Yahoo request failed' }

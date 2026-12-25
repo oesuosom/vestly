@@ -16,7 +16,7 @@ import type { Account, Holding, Transaction } from '@/types'
  */
 export type RowAction = 'update' | 'add' | 'sold' | 'kept'
 
-export type PreviewRow = {
+export type EMaklerPreviewRow = {
   action: RowAction
   importHolding?: EMaklerHoldingResult
   existingHolding?: Holding
@@ -24,15 +24,12 @@ export type PreviewRow = {
 
 /** What the preview compares the files against, worked out once per upload. */
 export type PreviewPlan = {
-  rows: PreviewRow[]
+  rows: EMaklerPreviewRow[]
   /** Holdings the portfolio file doesn't list and upload sales don't close, with what is left of each. */
   missing: MissingHolding[]
   /** The portfolio file shares no holding with the account. */
   noOverlap: boolean
 }
-
-/** Exported for dev fixtures. */
-export type EMaklerPreviewRow = PreviewRow
 
 export const holdingKey = (name: string, exchange: string | undefined) => `${name.toLowerCase()}|${exchange ?? ''}`
 
@@ -85,7 +82,7 @@ export function planEMaklerPreview(
   const existing = (account?.holdings ?? []).filter((h) => !h.isSynthetic)
   const byKey = new Map(existing.map((h) => [holdingKey(h.name, h.exchange), h]))
 
-  const rows: PreviewRow[] = result.holdings.map((h) => {
+  const rows: EMaklerPreviewRow[] = result.holdings.map((h) => {
     const existingHolding = byKey.get(holdingKey(h.name, h.exchange))
     const action = existingHolding ? (ordersOnlyMode ? 'kept' : 'update') : 'add'
     return { action, importHolding: h, existingHolding }

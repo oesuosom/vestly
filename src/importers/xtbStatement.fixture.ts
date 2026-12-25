@@ -120,8 +120,8 @@ export function closedPositionsSheet(): Sheet {
 
 const sumOf = (rows: CashOpRow[]) => Math.round(rows.reduce((s, r) => s + r[5], 0) * 100) / 100
 
-export function cashOperationsSheet(rows: CashOpRow[] = CASH_OPERATIONS, total?: number): Sheet {
-  const sum = total ?? sumOf(rows)
+export function cashOperationsSheet(rows: CashOpRow[] = CASH_OPERATIONS): Sheet {
+  const sum = sumOf(rows)
   return {
     name: 'Cash Operations',
     rows: [
@@ -299,8 +299,6 @@ export function differencesStatementSheets(): Sheet[] {
 export type StatementOptions = {
   /** Sheets in file order. Default: XTB's order. */
   sheets?: Sheet[]
-  /** Write the zip with data descriptors, as XTB's export is. Default true. */
-  dataDescriptors?: boolean
 }
 
 /** The statement as .xlsx bytes. */
@@ -318,7 +316,7 @@ export function xtbStatementXLSX(opts: StatementOptions = {}): Uint8Array<ArrayB
     XLSX.utils.book_append_sheet(wb, ws, s.name)
   }
   const bytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true }) as ArrayBuffer)
-  return opts.dataDescriptors === false ? bytes : withDataDescriptors(bytes)
+  return withDataDescriptors(bytes)
 }
 
 export function xtbStatementFile(name = 'PLN_statement.xlsx', opts: StatementOptions = {}): File {

@@ -36,7 +36,7 @@ import { formatCost, parseCost, statementDoneText, type StatementOutcome } from 
 import { syncClause, useApplyHoldingSync } from './useApplyHoldingSync'
 import type { DevSeed } from './devSeed'
 
-export type RevolutStatementFlowProps = {
+type RevolutStatementFlowProps = {
   accountId: string
   file: File
   onComplete: (message: string) => void
@@ -45,11 +45,9 @@ export type RevolutStatementFlowProps = {
   onDoneChange?: (done: boolean) => void
   /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
   devSeed?: DevSeed<Step, RevolutStatementFlowDevState>
-  /** The time zone the statement's local times are read in. Defaults to the browser's. */
-  timeZone?: string
 }
 
-type Step = 'parsing' | 'preview' | 'importing' | 'holdings_check' | 'sync' | 'done'
+type Step = 'parsing' | 'preview' | 'holdings_check' | 'sync' | 'done'
 
 /** Dev-only seedable state for the `/dev` showcase. */
 export type RevolutStatementFlowDevState = {
@@ -64,8 +62,6 @@ async function readStatement(file: File): Promise<RevolutStatement> {
   return parseRevolutStatement(pages.map((page) => page.lines.map((line) => line.cells.map((c) => c.text).join(' '))))
 }
 
-const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'your time zone'
-
 export function RevolutStatementFlow({
   accountId,
   file,
@@ -73,7 +69,6 @@ export function RevolutStatementFlow({
   onBack,
   onDoneChange,
   devSeed,
-  timeZone = browserTimeZone(),
 }: RevolutStatementFlowProps) {
   const { transactions, accounts, importTransactions, replaceAccounts } = usePortfolio()
   const applyHoldingSync = useApplyHoldingSync()
@@ -186,7 +181,6 @@ export function RevolutStatementFlow({
 
   function handleContinue() {
     if (!statement) return
-    setStep('importing')
     const receiveCosts = new Map(rows.flatMap((r) => (r.type === 'receive' ? [[r.id, parseCost(costTexts[r.id] ?? '') ?? r.value] as const] : [])))
     const txs = buildStatementTransactions({ rows, statement, accountId, receiveCosts })
     const { mergedTransactions, nextAccounts } = importTransactions(txs, accountId)
@@ -227,17 +221,15 @@ export function RevolutStatementFlow({
 
   if (step === 'parsing') return <ImportSpinnerCard message="Reading the statement…" />
 
-  if ((step === 'preview' || step === 'importing') && statement) {
+  if (step === 'preview' && statement) {
     return (
       <RevolutStatementPreview
         statement={statement}
         rows={rows}
         accountName={accountName}
-        timeZone={timeZone}
         costs={costTexts}
         onCostChange={(id, text) => setCosts((prev) => ({ ...prev, [id]: text }))}
         noPriceSource={noPriceSource}
-        isImporting={step === 'importing'}
         onBack={onBack}
         onContinue={handleContinue}
       />

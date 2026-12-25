@@ -55,9 +55,8 @@ import { todayISO } from '@/utils/today'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-export type { EMaklerPreviewRow } from './eMaklerPreview'
 
-export type EMaklerImportFlowProps = {
+type EMaklerImportFlowProps = {
   accountId: string
   accountName: string
   /** Already-classified files. At least one must be portfolio or order_history. */

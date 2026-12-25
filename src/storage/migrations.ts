@@ -1,4 +1,4 @@
-import { type Holding, type InstrumentAlias, type PortfolioStore, type Transaction } from '@/types'
+import { type Holding, type InstrumentAlias, type PortfolioStore } from '@/types'
 import { LEGACY_EXCHANGE_CODES } from '@/domain/exchanges'
 
 /**
@@ -82,5 +82,3 @@ export function migrateLegacyExchangeCodes(store: PortfolioStore): { store: Port
     changedHoldingIds,
   }
 }
-
-export type { Transaction }
