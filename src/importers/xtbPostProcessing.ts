@@ -1,6 +1,6 @@
-import { calculateAverageCostBasis } from '@/domain/calculations'
-import type { Account, AssetCategory, InstrumentAlias, Transaction, TransactionType } from '@/types'
-import { staticLookupInstrument } from '@/domain/instrumentLookup'
+import { calculateAverageCostBasis, TRADE_TYPES } from '@/domain/calculations'
+import type { Account, AssetCategory, InstrumentAlias, Transaction } from '@/types'
+import { resolveInstrumentName } from '@/domain/instrumentLookup'
 import { openPosition } from '@/domain/position'
 import { NO_SPLITS, splitsOf, type SplitBook } from '@/domain/splits'
 import { pairTradeFees } from '@/domain/tradeFees'
@@ -73,21 +73,6 @@ export type UnresolvedRow = {
 type UnmatchedResult = {
   matched: UnmatchedRow[]     // still-held instruments with a resolved ticker, no existing holding
   unresolved: UnresolvedRow[] // still-held instruments whose ticker is unknown entirely
-}
-
-/** Rows that move units, and so make up a position. */
-const TRADE_TYPES: ReadonlySet<TransactionType> = new Set(['buy', 'sell', 'send', 'receive'])
-
-/** Resolve an instrument name via user aliases then static lookup. */
-function resolveInstrumentName(
-  name: string,
-  aliases?: Record<string, InstrumentAlias>
-): { ticker: string; exchange?: string; category?: AssetCategory; canonicalName?: string } | undefined {
-  if (aliases) {
-    const hit = aliases[name] ?? aliases[name.toLowerCase()]
-    if (hit) return hit
-  }
-  return staticLookupInstrument(name)
 }
 
 /**

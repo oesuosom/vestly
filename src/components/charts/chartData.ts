@@ -5,7 +5,9 @@ import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
 import { accountPositionLots, isLotActive, lotQuantities, rowQuantityDelta, type PositionLots } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { withSoldPositions } from '@/domain/soldPositions'
+import { QUANTITY_EPSILON } from '@/domain/position'
 import { pairTradeFees } from '@/domain/tradeFees'
+import { transactionDay } from '@/domain/transactionDay'
 import { splitAdjustedTransactions } from '@/domain/splits'
 import { todayISO } from '@/utils/today'
 
@@ -321,17 +323,9 @@ export type RangeChange = {
 
 /**
  * Money that moved into (positive) or out of (negative) what the chart values,
- * in PLN, on the day of `date` (see `flowDay`).
+ * in PLN, on the day of `date` (see `transactionDay`).
  */
 export type MoneyFlow = { date: string; amountPLN: number }
-
-/**
- * The calendar day the chart files a flow under. Matches
- * `computeAccountCashBalance` and `accountQuantitiesAtDate`, which the chart uses for
- * cash and coins on past days: the first 10 characters of `date` (date-only
- * XTB rows are the date itself).
- */
-const flowDay = (t: MoneyFlow) => t.date.slice(0, 10)
 
 const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.category === 'cash')
 
@@ -427,7 +421,7 @@ function splitLeftOut(position: PositionLots, skip: ReadonlySet<string>): { valu
   const overlap = inOrder.some((h, i) => i > 0 && !(inOrder[i - 1].closedAt && inOrder[i - 1].closedAt! <= h.purchaseDate))
   if (overlap) return { valued: position, leftOutRows: [] }
   const isLeftOut = (t: Transaction) => {
-    const lot = inOrder.find((h) => !h.closedAt || flowDay(t) <= h.closedAt) ?? inOrder[inOrder.length - 1]
+    const lot = inOrder.find((h) => !h.closedAt || transactionDay(t) <= h.closedAt) ?? inOrder[inOrder.length - 1]
     return skip.has(lot.id)
   }
   return {
@@ -497,9 +491,6 @@ function positionFlowsFromRows(holdings: Holding[], sortedRows: Transaction[], s
   return flows
 }
 
-/** Below this many units a change in quantity is floating-point residue, as in `position.ts`. */
-const QUANTITY_EPSILON = 1e-9
-
 const round2 = (n: number) => Math.round(n * 100) / 100 || 0
 
 /**
@@ -535,7 +526,7 @@ export function rangeChange(points: ChartPoint[], flows: readonly MoneyFlow[]): 
   // Net flows a value on `day` holds: everything up to that day, or every
   // flow on today's (the last point's) live value.
   const heldOn = (day: string) =>
-    flows.reduce((sum, t) => (day >= end.date || flowDay(t) <= day ? sum + t.amountPLN : sum), 0)
+    flows.reduce((sum, t) => (day >= end.date || transactionDay(t) <= day ? sum + t.amountPLN : sum), 0)
   const held = (p: ChartPoint) =>
     p.between ? heldOn(p.between.from) + (heldOn(p.between.to) - heldOn(p.between.from)) * p.between.t : heldOn(p.date)
 

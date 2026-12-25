@@ -9,10 +9,10 @@ import {
   parseCSVNumber,
   readOpenPositions,
   sheetCells,
-  splitCSVLine,
   type Cell,
 } from './xtbStatement'
-import { staticLookupInstrument } from '@/domain/instrumentLookup'
+import { splitCSVLine } from './csvParser'
+import { resolveInstrumentName } from '@/domain/instrumentLookup'
 import { EXCHANGE_CODES, exchangeFromXTBSuffix } from '@/domain/exchanges'
 import type { HoldingsStatement } from '@/domain/holdingsCheck'
 import { feesChargedWith, findClosedByHandSales, findDuplicateTradeGroups, type TradeDuplicate } from './tradeDedup'
@@ -314,9 +314,6 @@ function cashOperationsFromSheet(sheet: WorkbookSheet, date1904: boolean): CashO
   })
 }
 
-/** XTB types that move money between XTB accounts, keyed lowercase. */
-const TRANSFER_TYPES = new Set(['transfer', 'subaccount transfer'])
-
 /**
  * Transfer rows that cancel out inside the file: the two legs of moving money
  * between two parts of one XTB account (say, from trading to an investment
@@ -329,7 +326,7 @@ const TRANSFER_TYPES = new Set(['transfer', 'subaccount transfer'])
 function pairInternalTransfers(rows: RawRow[], amountOf: (row: RawRow) => number): Set<RawRow> {
   const paired = new Set<RawRow>()
   const text = (row: RawRow, name: string) => String(row.cells[name] ?? '')
-  const transfers = rows.filter((r) => TRANSFER_TYPES.has(text(r, 'type').trim().toLowerCase()))
+  const transfers = rows.filter((r) => XTB_TYPE_MAP[text(r, 'type').trim().toLowerCase()] === 'transfer')
   for (const a of transfers) {
     if (paired.has(a)) continue
     const amountA = toCents(amountOf(a))
@@ -539,17 +536,8 @@ function parseCashOperationsTable(
       const fromFile = tickerCell(row)
         ?? (parsed.ticker ? { ticker: parsed.ticker, exchange: parsed.exchange } : undefined)
         ?? (instrumentKey ? instrumentTickerMap.get(instrumentKey) : undefined)
-      const tickerFromAlias = (!fromFile && instrumentKey && instrumentAliases)
-        ? (instrumentAliases[instrumentKey] ?? instrumentAliases[instrumentKey.toLowerCase()])
-        : undefined
-      const tickerFromStatic = (!fromFile && !tickerFromAlias && instrumentKey)
-        ? staticLookupInstrument(instrumentKey)
-        : undefined
-      const tickerFromHolding = (!fromFile && !tickerFromAlias && !tickerFromStatic && instrumentKey)
-        ? holdingNameMap.get(instrumentKey.toLowerCase())
-        : undefined
-      const tickerInfo = fromFile ?? tickerFromAlias ?? tickerFromStatic
-      const ticker = tickerInfo?.ticker ?? tickerFromHolding
+      const tickerInfo = fromFile ?? (instrumentKey ? resolveInstrumentName(instrumentKey, instrumentAliases) : undefined)
+      const ticker = tickerInfo?.ticker ?? holdingNameMap.get(instrumentKey.toLowerCase())
       const exchange = tickerInfo?.exchange  // not available from holding name match
       const originalCurrency = exchange === 'PL' ? 'PLN' : exchange === 'US' ? 'USD' : undefined
 

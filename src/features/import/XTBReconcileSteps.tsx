@@ -28,6 +28,7 @@ import type {
   UnresolvedRow,
 } from '@/importers/xtbPostProcessing'
 import type { AssetCategory } from '@/types'
+import { toggled } from '@/utils/toggled'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
@@ -82,24 +83,6 @@ export function UnmatchedStep({
     () => new Map(),
   )
 
-  function toggleTicker(ticker: string) {
-    setCheckedTickers((prev) => {
-      const next = new Set(prev)
-      if (next.has(ticker)) next.delete(ticker)
-      else next.add(ticker)
-      return next
-    })
-  }
-
-  function toggleInstrument(instrument: string) {
-    setCheckedInstruments((prev) => {
-      const next = new Set(prev)
-      if (next.has(instrument)) next.delete(instrument)
-      else next.add(instrument)
-      return next
-    })
-  }
-
   function toggleAllTickers() {
     setCheckedTickers((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.ticker))))
   }
@@ -138,7 +121,7 @@ export function UnmatchedStep({
                     <tr key={row.ticker} className="border-b border-borderLight last:border-b-0">
                       <td className="h-11 p-0 align-middle border-r border-borderLight">
                         <div className="h-11 flex items-center justify-center">
-                          <Checkbox checked={checkedTickers.has(row.ticker)} onChange={() => toggleTicker(row.ticker)} ariaLabel={`Create holding: ${row.ticker}`} />
+                          <Checkbox checked={checkedTickers.has(row.ticker)} onChange={() => setCheckedTickers((prev) => toggled(prev, row.ticker))} ariaLabel={`Create holding: ${row.ticker}`} />
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
@@ -155,13 +138,7 @@ export function UnmatchedStep({
                           <Dropdown
                             variant="cell"
                             value={matchedCategories.get(row.ticker) ?? 'stock'}
-                            onChange={(v) =>
-                              setMatchedCategories((prev) => {
-                                const next = new Map(prev)
-                                next.set(row.ticker, v as AssetCategory)
-                                return next
-                              })
-                            }
+                            onChange={(v) => setMatchedCategories((prev) => new Map(prev).set(row.ticker, v as AssetCategory))}
                             options={CATEGORY_OPTIONS}
                           />
                         </div>
@@ -198,7 +175,7 @@ export function UnmatchedStep({
                     <tr key={row.instrument} className="border-b border-borderLight last:border-b-0">
                       <td className="h-11 p-0 align-middle border-r border-borderLight">
                         <div className="h-11 flex items-center justify-center">
-                          <Checkbox checked={checkedInstruments.has(row.instrument)} onChange={() => toggleInstrument(row.instrument)} ariaLabel={`Create holding: ${row.instrument}`} />
+                          <Checkbox checked={checkedInstruments.has(row.instrument)} onChange={() => setCheckedInstruments((prev) => toggled(prev, row.instrument))} ariaLabel={`Create holding: ${row.instrument}`} />
                         </div>
                       </td>
                       <td className="h-11 px-3 align-middle border-r border-borderLight">
@@ -207,13 +184,7 @@ export function UnmatchedStep({
                           placeholder="e.g. AAA"
                           aria-label={`Ticker for ${row.instrument}`}
                           value={tickerOverrides.get(row.instrument) ?? ''}
-                          onChange={(e) =>
-                            setTickerOverrides((prev) => {
-                              const next = new Map(prev)
-                              next.set(row.instrument, e.target.value)
-                              return next
-                            })
-                          }
+                          onChange={(e) => setTickerOverrides((prev) => new Map(prev).set(row.instrument, e.target.value))}
                           maxLength={12}
                           className="w-full bg-transparent text-xs uppercase text-foreground placeholder:normal-case placeholder:text-accent focus:outline-none"
                         />
@@ -227,13 +198,7 @@ export function UnmatchedStep({
                             variant="cell"
                             placeholder="—"
                             value={exchangeOverrides.get(row.instrument) ?? ''}
-                            onChange={(v) =>
-                              setExchangeOverrides((prev) => {
-                                const next = new Map(prev)
-                                next.set(row.instrument, v)
-                                return next
-                              })
-                            }
+                            onChange={(v) => setExchangeOverrides((prev) => new Map(prev).set(row.instrument, v))}
                             options={EXCHANGE_OPTIONS}
                           />
                         </div>
@@ -243,13 +208,7 @@ export function UnmatchedStep({
                           <Dropdown
                             variant="cell"
                             value={unresolvedCategories.get(row.instrument) ?? 'stock'}
-                            onChange={(v) =>
-                              setUnresolvedCategories((prev) => {
-                                const next = new Map(prev)
-                                next.set(row.instrument, v as AssetCategory)
-                                return next
-                              })
-                            }
+                            onChange={(v) => setUnresolvedCategories((prev) => new Map(prev).set(row.instrument, v as AssetCategory))}
                             options={CATEGORY_OPTIONS}
                           />
                         </div>

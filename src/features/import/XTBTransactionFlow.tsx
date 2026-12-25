@@ -18,27 +18,19 @@ import { formatDate, formatMonth, formatQuantity, plural } from '@/utils/formatt
 import { transactionDay } from '@/domain/transactionDay'
 import { useSettings } from '@/context/SettingsContext'
 import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
-import { doneMessage } from './doneSummary'
+import { doneMessage, joinDoneParts } from './doneSummary'
 import { useXTBReconcile, type HoldingsCheckSummary, type ReconcileStage } from './useXTBReconcile'
 import type { HoldingsCheck } from '@/domain/holdingsCheck'
 import { CollapsibleWarnings, ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
 import { canConvertOpenPrice, nbpRates, withStatementCurrencies } from './holdingsCheckApply'
-import type { DevSeed } from './devSeed'
+import type { ImportFlowProps } from './devSeed'
 import type { HoldingSyncRow } from '@/domain/holdingSync'
 import type { Transaction } from '@/types'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-export type XTBTransactionFlowProps = {
-  accountId: string
+export type XTBTransactionFlowProps = ImportFlowProps<Step, XTBTransactionFlowDevState> & {
   file: File
-  onComplete: (message: string) => void
-  onBack: () => void
-  /** Notifies the parent when the flow enters/leaves the success (done) step, so
-   *  the modal can drop its header for the full-bleed success card. */
-  onDoneChange?: (done: boolean) => void
-  /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
-  devSeed?: DevSeed<Step, XTBTransactionFlowDevState>
 }
 
 type Step =
@@ -173,8 +165,7 @@ export function XTBTransactionFlow({
   }
 
   function handleDone() {
-    const msg = doneParts.length > 0 ? doneParts.join('. ') + '.' : 'No changes were made.'
-    onComplete(msg)
+    onComplete(joinDoneParts(doneParts))
   }
 
   // ─── Render ────────────────────────────

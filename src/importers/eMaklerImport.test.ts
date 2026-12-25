@@ -1,17 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Transaction } from '@/types'
 import { buildEMaklerImport, importedEMaklerOrderKeys, withSplits } from './eMaklerImport'
-import { parseEMaklerNumber, type EMaklerOrderRow, type EMaklerPortfolioRow } from './eMaklerParser'
+import { parsePolishNumber } from './csvParser'
+import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
 
 // Made-up USD/PLN rates by day. Days missing here have no rate at all.
 const USD_RATES: Record<string, number> = { '2026-01-05': 4.0, '2026-01-20': 3.9, '2026-02-02': 3.8 }
 vi.mock('@/services/nbp', () => ({
-  getNBPRate: async (_currency: string, date: string) => {
-    const rate = USD_RATES[date.slice(0, 10)]
-    if (!rate) throw new Error('no rate')
-    return rate
-  },
-  getNBPRateRange: async () => { throw new Error('no rate') },
+  latestNBPRate: async (_currency: string, date: string) => USD_RATES[date.slice(0, 10)],
 }))
 
 // PLN-only fixtures: resolveRate short-circuits to 1 without touching the NBP API,
@@ -250,17 +246,17 @@ describe('withSplits — the cost again with the stock’s splits (#128)', () =>
   })
 })
 
-describe('parseEMaklerNumber (#101)', () => {
+describe('parsePolishNumber (#101)', () => {
   it('reads thousands written with a space or a non-breaking space', () => {
-    expect(parseEMaklerNumber('1 234,50')).toBe(1234.5)
-    expect(parseEMaklerNumber('1\u00a0234,50')).toBe(1234.5)
-    expect(parseEMaklerNumber('12\u202f345 678,9')).toBe(12345678.9)
+    expect(parsePolishNumber('1 234,50')).toBe(1234.5)
+    expect(parsePolishNumber('1\u00a0234,50')).toBe(1234.5)
+    expect(parsePolishNumber('12\u202f345 678,9')).toBe(12345678.9)
   })
 
   it('reads plain numbers as before', () => {
-    expect(parseEMaklerNumber('12,5')).toBe(12.5)
-    expect(parseEMaklerNumber(' 400 ')).toBe(400)
-    expect(parseEMaklerNumber('0,0001')).toBe(0.0001)
+    expect(parsePolishNumber('12,5')).toBe(12.5)
+    expect(parsePolishNumber(' 400 ')).toBe(400)
+    expect(parsePolishNumber('0,0001')).toBe(0.0001)
   })
 })
 

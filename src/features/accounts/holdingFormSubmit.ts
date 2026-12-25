@@ -58,3 +58,21 @@ export function holdingEditFromForm(before: Holding, data: HoldingFormValues): H
   if (factor === undefined) return { patch, needsPriceRefresh: true }
   return { patch: { ...patch, currentPrice: before.currentPrice * factor }, needsPriceRefresh: false }
 }
+
+/** What the holding form starts from when editing `holding`. */
+export function holdingFormDefaults(holding: Holding) {
+  return {
+    defaultValues: {
+      name: holding.name,
+      ticker: holding.ticker ?? '',
+      exchange: holding.exchange ?? '',
+      category: holding.category,
+      quantity: holding.quantity,
+      purchasePrice: holding.purchasePrice,
+      currentPrice: holding.currentPrice,
+      purchaseDate: holding.purchaseDate,
+      chosenCurrency: holding.chosenCurrency ?? '',
+    },
+    learnedCurrency: holding.currency ? { currency: holding.currency, source: holding.currencySource } : undefined,
+  }
+}

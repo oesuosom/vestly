@@ -99,7 +99,7 @@ allocationPct(c) = categoryValue(c) / totalValue × 100
 // Rebalancing — evaluated per allocation GROUP, not per category
 groupValue(g)  = Σ categoryValue(c) for c in g.categories
 drift(g)       = groupPct(g) − g.target
-needsRebalancing = any |drift(g)| > settings.rebalancingThreshold
+// Portfolio suggests rebalancing for every group where |drift(g)| > settings.rebalancingThreshold
 
 // XTB synthetic cash holding (computeAccountCashBalance — also the chart's cash on a past day)
 cashBalance  = Σ amountPLN over the account's transactions where affectsCash(t)

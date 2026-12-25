@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────
 
 import type { ExchangeCode } from '@/domain/exchanges'
+import { parsePolishNumber } from './csvParser'
 
 const EXCHANGE_MAP: Record<string, ExchangeCode> = {
   'WWA-GPW':   'PL',
@@ -33,14 +34,6 @@ async function readCP1250(file: File): Promise<string> {
 
 function splitSemi(line: string): string[] {
   return line.split(';').map((s) => s.trim())
-}
-
-/**
- * Read a number as eMakler writes it: a comma for decimals and a space
- * (often a non-breaking one) between thousands, e.g. "1 234,50" → 1234.5.
- */
-export function parseEMaklerNumber(raw: string): number {
-  return parseFloat(raw.replace(/\s/g, '').replace(',', '.'))
 }
 
 /** Parse 'DD.MM.YYYY HH:mm:ss' → ISO 8601, or null if invalid. */
@@ -100,14 +93,7 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
   const lines = text.split('\n')
 
   // Find the header row: starts with "Papier" and contains "Kurs"
-  let headerIdx = -1
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i].trim()
-    if (t.startsWith('Papier') && t.includes('Kurs')) {
-      headerIdx = i
-      break
-    }
-  }
+  const headerIdx = lines.findIndex((l) => l.trim().startsWith('Papier') && l.includes('Kurs'))
   if (headerIdx === -1) {
     throw new Error('Portfolio file: cannot find column header row (expected "Papier;Giełda;…")')
   }
@@ -120,12 +106,8 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
   const iPrice = headers.findIndex((h) => h === 'Kurs')
   const iVal   = headers.findIndex((h) => h.startsWith('Warto'))  // Wartość
 
-  // There are TWO "Waluta" columns: index[0] = price currency, index[1] = value currency (PLN)
-  const walutaIdxs = headers.reduce<number[]>((acc, h, i) => {
-    if (h === 'Waluta') acc.push(i)
-    return acc
-  }, [])
-  const iWaluta = walutaIdxs[0] ?? -1
+  // There are two "Waluta" columns: the first is the price's currency, the second the value's (PLN).
+  const iWaluta = headers.indexOf('Waluta')
 
   const rows: EMaklerPortfolioRow[] = []
 
@@ -152,9 +134,9 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
 
     if (!name) continue
 
-    const quantity     = parseEMaklerNumber(rawQty)
-    const currentPrice = parseEMaklerNumber(rawPrice)
-    const totalValuePLN = parseEMaklerNumber(rawVal)
+    const quantity     = parsePolishNumber(rawQty)
+    const currentPrice = parsePolishNumber(rawPrice)
+    const totalValuePLN = parsePolishNumber(rawVal)
 
     if (isNaN(quantity) || isNaN(currentPrice)) continue
 
@@ -187,14 +169,7 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
   const lines = text.split('\n')
 
   // Find header row: starts with "Stan" and contains "Papier"
-  let headerIdx = -1
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i].trim()
-    if (t.startsWith('Stan') && t.includes('Papier')) {
-      headerIdx = i
-      break
-    }
-  }
+  const headerIdx = lines.findIndex((l) => l.trim().startsWith('Stan') && l.includes('Papier'))
   if (headerIdx === -1) {
     throw new Error('Order history file: cannot find column header row (expected "Stan;Papier;…")')
   }
@@ -239,8 +214,8 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
     if (!name) continue
 
     const side: 'buy' | 'sell' = ks === 'K' ? 'buy' : 'sell'
-    const quantityExecuted  = parseEMaklerNumber(rawQtyExec)
-    const price             = parseEMaklerNumber(rawPrice)
+    const quantityExecuted  = parsePolishNumber(rawQtyExec)
+    const price             = parsePolishNumber(rawPrice)
     const date              = parseDDMMYYYY(rawDate)
 
     if (isNaN(quantityExecuted) || isNaN(price) || !date) continue

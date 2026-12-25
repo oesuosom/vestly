@@ -32,7 +32,7 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import type { Settings, Transaction } from '@/types'
 import { CircleInfo } from '@/generated/icons'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import type { MissingHolding } from '@/domain/missingHoldings'
+import { hasErrors, type MissingHolding } from '@/domain/missingHoldings'
 import { planHoldingSync, type HoldingSyncRow } from '@/domain/holdingSync'
 import { loadSplitBook } from '@/storage/splitStorage'
 import { buildSyncSummary, type SyncStats } from './doneSummary'
@@ -50,24 +50,16 @@ import {
   type PreviewPlan,
   type RowAction,
 } from './eMaklerPreview'
-import type { DevSeed } from './devSeed'
+import type { ImportFlowProps } from './devSeed'
 import { todayISO } from '@/utils/today'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
 
-type EMaklerImportFlowProps = {
-  accountId: string
+type EMaklerImportFlowProps = ImportFlowProps<Step, EMaklerImportFlowDevState> & {
   accountName: string
   /** Already-classified files. At least one must be portfolio or order_history. */
   files: { file: File; type: 'portfolio' | 'order_history' }[]
-  onComplete: (message: string) => void
-  onBack: () => void
-  /** Notifies the parent when the flow enters/leaves the success (done) step, so
-   *  the modal can drop its header for the full-bleed success card. */
-  onDoneChange?: (done: boolean) => void
-  /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
-  devSeed?: DevSeed<Step, EMaklerImportFlowDevState>
 }
 
 type Step = 'processing' | 'preview' | 'sync' | 'done'
@@ -294,7 +286,7 @@ export function EMaklerImportFlow({
     () => soldChoiceErrors(soldChoices, missingHoldings, account, transactions, today),
     [soldChoices, missingHoldings, account, transactions, today],
   )
-  const soldInvalid = Object.values(soldErrors).some((e) => e.date || e.amount || e.sharedWith)
+  const soldInvalid = Object.values(soldErrors).some(hasErrors)
 
   const counts = useMemo(() => {
     let updates = 0; let adds = 0; let sold = 0; let kept = 0; let missingCostBasis = 0

@@ -9,7 +9,6 @@ import {
   getCurrentAllocation,
   getCategoryAllocation,
   getGroupDrift,
-  needsRebalancing,
   calculateAverageCostBasis,
   recalculateCostBases,
   getDividendIncomeForHolding,
@@ -187,28 +186,6 @@ describe('getGroupDrift', () => {
     const bonds = result.find((d) => d.group.id === 'bonds')!
     expect(bonds.current).toBe(60)
     expect(bonds.drift).toBe(10)     // 60 - 50
-  })
-})
-
-describe('needsRebalancing', () => {
-  it('triggers when any group exceeds the threshold', () => {
-    const driftItems = [{ drift: 6 }, { drift: -6 }, { drift: 0 }]
-    expect(needsRebalancing(driftItems, 5)).toBe(true)
-  })
-
-  it('does not trigger when all drift is within the threshold', () => {
-    const driftItems = [{ drift: 2 }, { drift: -1 }, { drift: 0.5 }]
-    expect(needsRebalancing(driftItems, 5)).toBe(false)
-  })
-
-  it('handles negative drift — uses Math.abs', () => {
-    const driftItems = [{ drift: -6 }]
-    expect(needsRebalancing(driftItems, 5)).toBe(true)
-  })
-
-  it('does not trigger when drift exactly equals threshold (strictly greater-than)', () => {
-    const driftItems = [{ drift: 5 }]
-    expect(needsRebalancing(driftItems, 5)).toBe(false)
   })
 })
 

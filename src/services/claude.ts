@@ -284,17 +284,21 @@ const CLAUDE_MODEL = 'claude-haiku-5-5'
 type ClaudeMessage = { role: 'user' | 'assistant'; content: string }
 
 /**
- * A Messages API request body. Haiku 5.5 thinks before it answers and that
+ * Send a Messages API request. Haiku 5.5 thinks before it answers and that
  * thinking counts toward max_tokens, so the caps leave room for it; low effort
  * keeps it short. It refuses temperature, so none is sent.
  */
-function claudeRequestBody(system: string, messages: ClaudeMessage[], maxTokens: number): string {
-  return JSON.stringify({
-    model: CLAUDE_MODEL,
-    max_tokens: maxTokens,
-    output_config: { effort: 'low' },
-    system,
-    messages,
+function askClaude(apiKey: string, system: string, messages: ClaudeMessage[], maxTokens: number): Promise<Response> {
+  return fetch('/api/anthropic/v1/messages', {
+    method: 'POST',
+    headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
+    body: JSON.stringify({
+      model: CLAUDE_MODEL,
+      max_tokens: maxTokens,
+      output_config: { effort: 'low' },
+      system,
+      messages,
+    }),
   })
 }
 
@@ -333,11 +337,7 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
   const apiKey = settings.claudeApiKey
   const userMessage = buildAccountInsightPrompt(input)
 
-  const res = await fetch('/api/anthropic/v1/messages', {
-    method: 'POST',
-    headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-    body: claudeRequestBody(ACCOUNT_INSIGHT_SYSTEM, [{ role: 'user', content: userMessage }], ACCOUNT_INSIGHT_MAX_TOKENS),
-  })
+  const res = await askClaude(apiKey, ACCOUNT_INSIGHT_SYSTEM, [{ role: 'user', content: userMessage }], ACCOUNT_INSIGHT_MAX_TOKENS)
 
   if (!res.ok) throw await AnthropicApiError.from(res)
 
@@ -347,22 +347,19 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
   // If too short (< 30 words), retry once with an explicit nudge
   const wordCount = text.split(/\s+/).length
   if (wordCount < 30) {
-    const retryRes = await fetch('/api/anthropic/v1/messages', {
-      method: 'POST',
-      headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-      body: claudeRequestBody(
-        ACCOUNT_INSIGHT_SYSTEM,
-        [
-          { role: 'user', content: userMessage },
-          { role: 'assistant', content: text },
-          {
-            role: 'user',
-            content: `That summary is only ${wordCount} words — too short. Expand it to 35–45 words by adding one more specific fact from the data (e.g. the largest holding's allocation, a maturity date, or the remaining annual limit). Output only the revised summary.`,
-          },
-        ],
-        ACCOUNT_INSIGHT_MAX_TOKENS,
-      ),
-    })
+    const retryRes = await askClaude(
+      apiKey,
+      ACCOUNT_INSIGHT_SYSTEM,
+      [
+        { role: 'user', content: userMessage },
+        { role: 'assistant', content: text },
+        {
+          role: 'user',
+          content: `That summary is only ${wordCount} words — too short. Expand it to 35–45 words by adding one more specific fact from the data (e.g. the largest holding's allocation, a maturity date, or the remaining annual limit). Output only the revised summary.`,
+        },
+      ],
+      ACCOUNT_INSIGHT_MAX_TOKENS,
+    )
     if (retryRes.ok) {
       const data = (await retryRes.json()) as ClaudeResponse
       // A declined retry keeps the first summary, as an empty one does.
@@ -413,15 +410,7 @@ export async function generateInsight(input: InsightInput, settings: ProviderSet
   const apiKey = settings.claudeApiKey
   const userMessage = buildInsightPrompt(input)
 
-  const res = await fetch('/api/anthropic/v1/messages', {
-    method: 'POST',
-    headers: { ...CLAUDE_HEADERS, 'x-api-key': apiKey },
-    body: claudeRequestBody(
-      PORTFOLIO_INSIGHT_INSTRUCTIONS,
-      [{ role: 'user', content: userMessage }],
-      PORTFOLIO_INSIGHT_MAX_TOKENS,
-    ),
-  })
+  const res = await askClaude(apiKey, PORTFOLIO_INSIGHT_INSTRUCTIONS, [{ role: 'user', content: userMessage }], PORTFOLIO_INSIGHT_MAX_TOKENS)
 
   if (!res.ok) throw await AnthropicApiError.from(res)
 

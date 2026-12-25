@@ -19,9 +19,10 @@ import { useFilterShortcut } from '@/hooks/useFilterShortcut'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
-import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue, needsRebalancing } from '@/domain/calculations'
+import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue } from '@/domain/calculations'
 import { colors } from '@/utils/tokens'
 import { formatPLN, formatPercent, formatQuantity } from '@/utils/formatters'
+import { toggled } from '@/utils/toggled'
 import { AllocationDonut } from '@/components/charts/AllocationDonut'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -241,17 +242,11 @@ function PortfolioFilterPanel({
   const allAccountOptions = [{ value: 'all', label: 'All Accounts' }, ...accountOptions]
 
   function toggleCategory(value: AssetCategory) {
-    const next = new Set(categoryFilter)
-    if (next.has(value)) next.delete(value)
-    else next.add(value)
-    onCategoryChange(next)
+    onCategoryChange(toggled(categoryFilter, value))
   }
 
   function toggleInstrument(name: string) {
-    const next = new Set(instrumentFilter)
-    if (next.has(name)) next.delete(name)
-    else next.add(name)
-    onInstrumentChange(next)
+    onInstrumentChange(toggled(instrumentFilter, name))
   }
 
   return createPortal(
@@ -359,11 +354,6 @@ export function Portfolio() {
   const groupDrift = useMemo(
     () => getGroupDrift(settings.allocationGroups, categoryAllocation),
     [settings.allocationGroups, categoryAllocation]
-  )
-
-  const showRebalancing = useMemo(
-    () => needsRebalancing(groupDrift, settings.rebalancingThreshold),
-    [groupDrift, settings.rebalancingThreshold]
   )
 
   const driftItems = useMemo(
@@ -652,7 +642,7 @@ export function Portfolio() {
             </div>
           )}
 
-          {showRebalancing && driftItems.length > 0 && (
+          {driftItems.length > 0 && (
             <div className="mb-4">
               <InlineAlert variant="warning">
                 {driftItems

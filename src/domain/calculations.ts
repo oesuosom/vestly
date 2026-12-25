@@ -86,14 +86,6 @@ export function getGroupDrift(
   })
 }
 
-/** Check if any allocation category has drifted beyond the given threshold. */
-export function needsRebalancing(
-  driftItems: Array<{ drift: number }>,
-  threshold: number
-): boolean {
-  return driftItems.some((d) => Math.abs(d.drift) > threshold)
-}
-
 /**
  * Whether a transaction moves its account's Cash row.
  *
@@ -233,7 +225,7 @@ export function getTotalReturn(
 }
 
 /** Transaction types that move units in or out of a position. */
-const TRADE_TYPES: ReadonlySet<TransactionType> = new Set(['buy', 'sell', 'send', 'receive'])
+export const TRADE_TYPES: ReadonlySet<TransactionType> = new Set(['buy', 'sell', 'send', 'receive'])
 
 /**
  * Which position a transaction belongs to within its account.

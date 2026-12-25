@@ -13,7 +13,8 @@ import { useOpenSettings } from '@/features/settings/openSettings'
 import { MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed, YahooRefusedHistory } from '@/components/charts/HistoryNotices'
 import {
   getAllTimeSummary,
-  getCategoryAllocation,
+  getCurrentAllocation,
+  getHoldingPnL,
   getTotalCostBasis,
   getRealizedPnL,
   getTotalValue,
@@ -87,11 +88,6 @@ export function Overview() {
 
   const totalValue = useMemo(() => getTotalValue(accounts), [accounts])
 
-  const categoryAllocation = useMemo(
-    () => getCategoryAllocation(accounts),
-    [accounts]
-  )
-
   const unrealizedPnL = useMemo(() => getUnrealizedPnL(accounts), [accounts])
 
   const realizedPnL = useMemo(() => getRealizedPnL(transactions, splits), [transactions, splits])
@@ -147,35 +143,24 @@ export function Overview() {
             ticker: h.ticker,
             category: h.category,
             valuePercent: totalValue > 0 ? ((h.quantity * h.currentPrice) / totalValue) * 100 : 0,
-            pnlPercent:
-              h.purchasePrice > 0
-                ? ((h.currentPrice - h.purchasePrice) / h.purchasePrice) * 100
-                : 0,
+            pnlPercent: getHoldingPnL(h).pnlPercent,
           }))
       )
       .sort((a, b) => b.valuePercent - a.valuePercent)
       .slice(0, 5)
-
-    // usePortfolioInsight expects the legacy 4-key shape (etf merged into stocks)
-    const insightAllocation = {
-      bonds:  categoryAllocation.bond,
-      stocks: categoryAllocation.stock + categoryAllocation.etf,
-      cash:   categoryAllocation.cash,
-      crypto: categoryAllocation.crypto,
-    }
 
     return {
       totalValue,
       delta,
       deltaPercent: deltaPercent ?? 0,
       period,
-      currentAllocation: insightAllocation,
+      currentAllocation: getCurrentAllocation(accounts),
       unrealizedPnL,
       realizedPnL,
       topHoldings,
       allHoldings: allHoldingsFlat,
     }
-  }, [accounts, totalValue, delta, deltaPercent, period, categoryAllocation, unrealizedPnL, realizedPnL])
+  }, [accounts, totalValue, delta, deltaPercent, period, unrealizedPnL, realizedPnL])
 
   // Claude is asked once the chart and prices have settled, so the insight
   // quotes the change shown above it (#136).
@@ -184,16 +169,20 @@ export function Overview() {
     ready: !historyBuilding && !pricesRefreshing,
   })
 
-  const earliestDate = useMemo(() => {
-    const allHoldings = accounts.flatMap((a) => a.holdings)
-    const firstPurchase = allHoldings.length > 0 ? allHoldings.map((h) => h.purchaseDate).sort()[0] : null
-    const firstSnapshot = [...snapshots].sort((a, b) => a.date.localeCompare(b.date))[0]?.date ?? null
-    return [firstPurchase, firstSnapshot].filter(Boolean).sort()[0] ?? null
-  }, [accounts, snapshots])
-
   const showTrend = period !== ''
   const isNeutral = delta === 0
   const deltaColor = delta > 0 ? 'text-positive' : 'text-negative'
+
+  const addAccountModal = (
+    <AccountFormModal
+      isOpen={addModalOpen}
+      onClose={() => setAddModalOpen(false)}
+      title="Add Account"
+      submitLabel="Add"
+      nameTaken={(name) => accountNameTaken(name, accounts)}
+      onSubmit={handleAddAccount}
+    />
+  )
 
   if (accounts.length === 0) {
     return (
@@ -207,14 +196,7 @@ export function Overview() {
             onClick: () => setAddModalOpen(true),
           }}
         />
-        <AccountFormModal
-          isOpen={addModalOpen}
-          onClose={() => setAddModalOpen(false)}
-          title="Add Account"
-          submitLabel="Add"
-          nameTaken={(name) => accountNameTaken(name, accounts)}
-          onSubmit={handleAddAccount}
-        />
+        {addAccountModal}
       </div>
     )
   }
@@ -278,7 +260,7 @@ export function Overview() {
           <div className="mx-auto max-w-[896px] w-full flex items-center justify-between">
             <SegmentedControl options={DATE_RANGES} value={dateRange} onChange={setDateRange} />
             <p className="text-sm leading-none text-[#626262] dark:text-accent tracking-[-0.14px]">
-              {getDateRangeLabel(dateRange, earliestDate ?? undefined)}
+              {getDateRangeLabel(dateRange, chartData[0]?.date)}
             </p>
           </div>
         </>
@@ -330,14 +312,7 @@ export function Overview() {
         </div>
       )}
 
-      <AccountFormModal
-        isOpen={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
-        title="Add Account"
-        submitLabel="Add"
-        nameTaken={(name) => accountNameTaken(name, accounts)}
-        onSubmit={handleAddAccount}
-      />
+      {addAccountModal}
     </div>
   )
 }

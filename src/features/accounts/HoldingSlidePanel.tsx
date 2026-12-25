@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Holding, Transaction, TransactionType } from '@/types'
+import type { Holding, Transaction } from '@/types'
 import {
   getHoldingValue,
   getHoldingPnL,
@@ -10,7 +10,8 @@ import {
 } from '@/domain/calculations'
 import { closedPositionResult, findSharedPositionHolding } from '@/domain/closePosition'
 import { findHoldingTransactions } from '@/domain/holdingDeletion'
-import { formatDate, formatPLNDetail, formatQuantity } from '@/utils/formatters'
+import { TRANSACTION_TYPE_LABELS } from '@/domain/transactionTypes'
+import { formatDate, formatPercent, formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
@@ -20,7 +21,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { readCloseDuration } from '@/components/ui/panelTiming'
 import { HoldingForm, type HoldingFormValues } from './HoldingForm'
-import { holdingEditFromForm } from './holdingFormSubmit'
+import { holdingEditFromForm, holdingFormDefaults } from './holdingFormSubmit'
 import { hasListing } from '@/domain/exchanges'
 import { DeleteHoldingDialog } from './DeleteHoldingDialog'
 import { ClosePositionDialog } from './ClosePositionDialog'
@@ -105,18 +106,14 @@ function StatCell({ label, children, wide = false }: { label: string; children: 
   )
 }
 
-const TYPE_LABELS: Record<TransactionType, string> = {
-  buy: 'Buy',
-  sell: 'Sell',
-  deposit: 'Deposit',
-  withdrawal: 'Withdrawal',
-  dividend: 'Dividend',
-  withholding_tax: 'Dividend tax',
-  interest: 'Interest',
-  interest_tax: 'Interest tax',
-  fee: 'Fee',
-  send: 'Transfer out',
-  receive: 'Transfer in',
+/** "+120,00 PLN (+12,00%)" */
+function ProfitValue({ amount, percent, colour }: { amount: number; percent: number; colour: string }) {
+  return (
+    <div className={`flex items-center gap-1 ${colour}`}>
+      <span className="text-sm font-semibold">{amount > 0 ? '+' : ''}{formatPLNDetail(amount)}</span>
+      <span className="text-sm font-normal">({formatPercent(percent, true, 2)})</span>
+    </div>
+  )
 }
 
 /**
@@ -130,7 +127,6 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date))
   const profit = closed?.result.profitPLN ?? 0
-  const sign = profit > 0 ? '+' : ''
   const profitColour = profit > 0 ? 'text-positive' : profit < 0 ? 'text-negative' : 'text-foreground'
 
   return (
@@ -159,12 +155,7 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
         </StatCell>
         <StatCell label="Realized profit" wide>
           {closed ? (
-            <div className={`flex items-center gap-1 ${profitColour}`}>
-              <span className="text-sm font-semibold">{sign}{formatPLNDetail(profit)}</span>
-              <span className="text-sm font-normal">
-                ({sign}{closed.profitPercent.toFixed(2).replace('.', ',')}%)
-              </span>
-            </div>
+            <ProfitValue amount={profit} percent={closed.profitPercent} colour={profitColour} />
           ) : (
             <p className="text-sm text-accent leading-normal">
               The sale is no longer in Activity. Reopen to put the holding back.
@@ -190,7 +181,7 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
                 {own.map((t) => (
                   <tr key={t.id} className="border-t border-borderLight align-top">
                     <td className="px-3 py-2 text-foregroundMuted">{t.date.slice(0, 10).split('-').reverse().join('/')}</td>
-                    <td className="px-3 py-2 text-foreground">{TYPE_LABELS[t.type]}</td>
+                    <td className="px-3 py-2 text-foreground">{TRANSACTION_TYPE_LABELS[t.type]}</td>
                     <td className="px-3 py-2 text-right text-foreground">
                       {t.quantity != null ? formatQuantity(t.quantity) : '—'}
                     </td>
@@ -527,14 +518,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
               {priceIsPlaceholder ? (
                 <span className="text-sm text-accent">—</span>
               ) : (
-                <div className={`flex items-center gap-1 ${pnl >= 0 ? 'text-positive' : 'text-negative'}`}>
-                  <span className="text-sm font-semibold">
-                    {pnl > 0 ? '+' : ''}{formatPLNDetail(pnl)}
-                  </span>
-                  <span className="text-sm font-normal">
-                    ({pnl > 0 ? '+' : ''}{pnlPercent.toFixed(2).replace('.', ',')}%)
-                  </span>
-                </div>
+                <ProfitValue amount={pnl} percent={pnlPercent} colour={pnl >= 0 ? 'text-positive' : 'text-negative'} />
               )}
             </StatCell>
 
@@ -542,14 +526,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
               {priceIsPlaceholder ? (
                 <span className="text-sm text-accent">—</span>
               ) : (
-                <div className={`flex items-center gap-1 ${returnColour(totalPLN)}`}>
-                  <span className="text-sm font-semibold">
-                    {totalPLN > 0 ? '+' : ''}{formatPLNDetail(totalPLN)}
-                  </span>
-                  <span className="text-sm font-normal">
-                    ({totalPLN > 0 ? '+' : ''}{totalPercent.toFixed(2).replace('.', ',')}%)
-                  </span>
-                </div>
+                <ProfitValue amount={totalPLN} percent={totalPercent} colour={returnColour(totalPLN)} />
               )}
             </StatCell>
           </div>
@@ -733,18 +710,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         variant="card"
       >
         <HoldingForm
-          defaultValues={{
-            name:          holding.name,
-            ticker:        holding.ticker ?? '',
-            exchange:      holding.exchange ?? '',
-            category:      holding.category,
-            quantity:      holding.quantity,
-            purchasePrice: holding.purchasePrice,
-            currentPrice:  holding.currentPrice,
-            purchaseDate:  holding.purchaseDate,
-            chosenCurrency: holding.chosenCurrency ?? '',
-          }}
-          learnedCurrency={holding.currency ? { currency: holding.currency, source: holding.currencySource } : undefined}
+          {...holdingFormDefaults(holding)}
           transactionBacked={buyLots.length > 0}
           onSubmit={handleEdit}
           onCancel={() => setEditOpen(false)}

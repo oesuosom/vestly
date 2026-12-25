@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isTyping } from '@/utils/isTyping'
 
 /**
  * Registers the "F" keyboard shortcut to toggle a page's filter panel.
@@ -12,19 +13,7 @@ export function useFilterShortcut(onToggle: () => void) {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== 'f' && e.key !== 'F') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-
-      const target = e.target as HTMLElement | null
-      if (target) {
-        const tag = target.tagName
-        if (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          target.isContentEditable
-        ) {
-          return
-        }
-      }
+      if (isTyping(e)) return
 
       e.preventDefault()
       onToggle()

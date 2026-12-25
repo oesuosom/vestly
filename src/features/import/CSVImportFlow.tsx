@@ -21,32 +21,25 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { findMissingHoldings, wholeHolding, type MissingHolding } from '@/domain/missingHoldings'
+import { findMissingHoldings, hasErrors, wholeHolding, type MissingHolding } from '@/domain/missingHoldings'
 import type { AccountType, AssetCategory, Holding } from '@/types'
 import { AlertTriangle, CircleInfo } from '@/generated/icons'
 import { buildSyncSummary, type SyncStats } from './doneSummary'
 import { ImportDoneCard } from './ImportCards'
 import { NotInFile, WrongAccountNote } from './NotInFile'
 import { soldChoiceCloses, soldChoiceErrors, type SoldChoices } from './soldChoices'
-import type { DevSeed } from './devSeed'
+import type { ImportFlowProps } from './devSeed'
 import { todayISO } from '@/utils/today'
+import { toggled } from '@/utils/toggled'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-type CSVImportFlowProps = {
-  accountId: string
+type CSVImportFlowProps = ImportFlowProps<Step, CSVImportFlowDevState> & {
   accountName: string
   accountType: AccountType
   headers: string[]
   rawRows: Record<string, string>[]
   detectedFormat: KnownFormat | null
-  onComplete: (message: string) => void
-  onBack: () => void
-  /** Notifies the parent when the flow enters/leaves the success (done) step, so
-   *  the modal can drop its header for the full-bleed success card. */
-  onDoneChange?: (done: boolean) => void
-  /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
-  devSeed?: DevSeed<Step, CSVImportFlowDevState>
 }
 
 /** Dev-only seedable state for the `/dev` showcase. */
@@ -95,6 +88,8 @@ const MAPPING_FIELDS: { key: keyof ColumnMapping; label: string; required: boole
   { key: 'purchaseDate', label: 'Purchase Date', required: false },
 ]
 
+const EMPTY_MAPPING: ColumnMapping = { ticker: '', quantity: '', purchasePrice: '', currentPrice: '' }
+
 const EXCHANGE_OPTIONS: DropdownOption[] = exchangeOptions({
   US: 'US',
   PL: 'PL',
@@ -139,11 +134,7 @@ export function CSVImportFlow({
 
   // Mapping state
   const [category, setCategory] = useState<AssetCategory>(() => devSeed?.state?.category ?? defaultCategoryForAccount(accountType))
-  const [mappingTicker, setMappingTicker] = useState(() => detectedFormat?.mapping.ticker ?? '')
-  const [mappingQuantity, setMappingQuantity] = useState(() => detectedFormat?.mapping.quantity ?? '')
-  const [mappingPurchasePrice, setMappingPurchasePrice] = useState(() => detectedFormat?.mapping.purchasePrice ?? '')
-  const [mappingCurrentPrice, setMappingCurrentPrice] = useState(() => detectedFormat?.mapping.currentPrice ?? '')
-  const [mappingPurchaseDate, setMappingPurchaseDate] = useState(() => detectedFormat?.mapping.purchaseDate ?? '')
+  const [mapping, setMapping] = useState<ColumnMapping>(detectedFormat?.mapping ?? EMPTY_MAPPING)
 
   // Preview state
   const [previewRows, setPreviewRows] = useState<CSVPreviewRow[]>(devSeed?.state?.previewRows ?? [])
@@ -165,29 +156,14 @@ export function CSVImportFlow({
 
   // ─── Mapping ──────────────────────────
 
-  const requiredMapped =
-    mappingTicker !== '' &&
-    mappingQuantity !== '' &&
-    mappingPurchasePrice !== '' &&
-    mappingCurrentPrice !== ''
+  const requiredMapped = MAPPING_FIELDS.every((f) => !f.required || mapping[f.key])
 
   function handlePreviewImport() {
-    const userMapping: ColumnMapping = {
-      ticker: mappingTicker,
-      quantity: mappingQuantity,
-      purchasePrice: mappingPurchasePrice,
-      currentPrice: mappingCurrentPrice,
-      purchaseDate: mappingPurchaseDate || undefined,
-    }
-
     const isDetectedMapping = detectedFormat &&
-      mappingTicker === detectedFormat.mapping.ticker &&
-      mappingQuantity === detectedFormat.mapping.quantity &&
-      mappingPurchasePrice === detectedFormat.mapping.purchasePrice &&
-      mappingCurrentPrice === detectedFormat.mapping.currentPrice
+      MAPPING_FIELDS.every((f) => !f.required || mapping[f.key] === detectedFormat.mapping[f.key])
 
     const transforms = isDetectedMapping ? detectedFormat?.transform : undefined
-    const { holdings, errors } = applyMapping(rawRows, userMapping, transforms, category, accountId)
+    const { holdings, errors } = applyMapping(rawRows, mapping, transforms, category, accountId)
     setParseErrors(errors)
 
     // Synthetic holdings (e.g. the derived Cash row) are managed from the
@@ -216,12 +192,7 @@ export function CSVImportFlow({
   // ─── Preview ──────────────────────────
 
   function toggleRow(index: number) {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(index)) next.delete(index)
-      else next.add(index)
-      return next
-    })
+    setSelected((prev) => toggled(prev, index))
   }
 
   const selectedCount = selected.size
@@ -233,7 +204,7 @@ export function CSVImportFlow({
     () => soldChoiceErrors(soldChoices, missingHoldings, account, transactions, today),
     [soldChoices, missingHoldings, account, transactions, today],
   )
-  const soldInvalid = Object.values(soldErrors).some((e) => e.date || e.amount || e.sharedWith)
+  const soldInvalid = Object.values(soldErrors).some(hasErrors)
 
   const selectedCounts = useMemo(() => {
     let updates = 0, adds = 0
@@ -318,44 +289,28 @@ export function CSVImportFlow({
                 <span className="text-xs font-medium text-accent">CSV Column</span>
               </div>
             </div>
-            {MAPPING_FIELDS.map((field) => {
-              const value =
-                field.key === 'ticker' ? mappingTicker :
-                field.key === 'quantity' ? mappingQuantity :
-                field.key === 'purchasePrice' ? mappingPurchasePrice :
-                field.key === 'currentPrice' ? mappingCurrentPrice :
-                mappingPurchaseDate
-
-              const setter =
-                field.key === 'ticker' ? setMappingTicker :
-                field.key === 'quantity' ? setMappingQuantity :
-                field.key === 'purchasePrice' ? setMappingPurchasePrice :
-                field.key === 'currentPrice' ? setMappingCurrentPrice :
-                setMappingPurchaseDate
-
-              return (
-                <div key={field.key} className="flex border-b border-borderLight last:border-b-0">
-                  <div className="w-36 h-11 flex items-center px-3 border-r border-borderLight">
-                    <span className="text-xs font-medium text-foregroundMuted">
-                      {field.label}
-                      {field.required && <span className="text-blue ml-0.5">∗</span>}
-                    </span>
-                  </div>
-                  <div className="flex-1 flex">
-                    <Dropdown
-                      variant="cell"
-                      placeholder="None"
-                      value={value}
-                      onChange={setter}
-                      options={[
-                        { value: '', label: 'None' },
-                        ...headers.map((h): DropdownOption => ({ value: h, label: h })),
-                      ]}
-                    />
-                  </div>
+            {MAPPING_FIELDS.map((field) => (
+              <div key={field.key} className="flex border-b border-borderLight last:border-b-0">
+                <div className="w-36 h-11 flex items-center px-3 border-r border-borderLight">
+                  <span className="text-xs font-medium text-foregroundMuted">
+                    {field.label}
+                    {field.required && <span className="text-blue ml-0.5">∗</span>}
+                  </span>
                 </div>
-              )
-            })}
+                <div className="flex-1 flex">
+                  <Dropdown
+                    variant="cell"
+                    placeholder="None"
+                    value={mapping[field.key] ?? ''}
+                    onChange={(v) => setMapping((prev) => ({ ...prev, [field.key]: v }))}
+                    options={[
+                      { value: '', label: 'None' },
+                      ...headers.map((h): DropdownOption => ({ value: h, label: h })),
+                    ]}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </ImportScrollBody>
 

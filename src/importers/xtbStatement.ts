@@ -14,6 +14,7 @@
  */
 import type { HoldingsStatement, StatementHolding, StatementLot } from '@/domain/holdingsCheck'
 import { exchangeFromXTBSuffix } from '@/domain/exchanges'
+import { splitCSVLine } from './csvParser'
 import { excelSerialToISO, type CellValue, type Workbook, type WorkbookSheet } from './xlsReader'
 
 /** A cell the parser reads: text stays text, numbers stay numbers. */
@@ -37,31 +38,6 @@ export function cashOperationsHeaderIndex(rows: readonly (readonly Cell[])[], st
 }
 
 export type Separator = ',' | ';'
-
-/** Split one CSV line. Fields may be quoted; `""` inside quotes is a quote. */
-export function splitCSVLine(line: string, separator: Separator = ','): string[] {
-  const result: string[] = []
-  let current = ''
-  let inQuotes = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"'
-        i++
-      } else {
-        inQuotes = !inQuotes
-      }
-    } else if (ch === separator && !inQuotes) {
-      result.push(current.trim())
-      current = ''
-    } else {
-      current += ch
-    }
-  }
-  result.push(current.trim())
-  return result
-}
 
 /**
  * The separator a saved CSV uses. Spreadsheet apps set to a language that

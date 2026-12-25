@@ -29,21 +29,9 @@ export function upsertBondBuyTransaction(
   holding: Holding
 ): Transaction[] {
   const externalId = `bond-buy-${holding.id}`
-  const idx = transactions.findIndex(t => t.externalId === externalId)
-  const updated: Transaction = idx >= 0
-    ? {
-        ...transactions[idx],
-        amountPLN: -(holding.purchasePrice * holding.quantity),
-        instrument: holding.name,
-        ticker: holding.ticker,
-        quantity: holding.quantity,
-        pricePerUnitPLN: holding.purchasePrice,
-        date: `${holding.purchaseDate}T00:00:00.000Z`,
-      }
-    : buildBondBuyTransaction(holding)
-  return idx >= 0
-    ? transactions.map((t, i) => (i === idx ? updated : t))
-    : [...transactions, updated]
+  const built = buildBondBuyTransaction(holding)
+  if (!transactions.some((t) => t.externalId === externalId)) return [...transactions, built]
+  return transactions.map((t) => (t.externalId === externalId ? { ...t, ...built, id: t.id, createdAt: t.createdAt } : t))
 }
 
 /**

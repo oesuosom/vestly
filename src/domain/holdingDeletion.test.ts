@@ -62,6 +62,13 @@ describe('findHoldingTransactions', () => {
     expect(ids(findHoldingTransactions(apple1, accounts, txs))).toEqual(['div'])
   })
 
+  it('removes a row that carries only the ticker, saved as its instrument name', () => {
+    const kghm = holding({ id: 'kghm', name: 'KGHM Polska Miedź', ticker: 'KGH', exchange: 'PL' })
+    const accounts = [makeAccount({ id: 'acc1', holdings: [kghm] })]
+    const txs = [makeTransaction({ id: 'by-short-name', instrument: 'KGH' })]
+    expect(ids(findHoldingTransactions(kghm, accounts, txs))).toEqual(['by-short-name'])
+  })
+
   it('treats a shared name as ambiguous too, even with different tickers', () => {
     const a = holding({ id: 'a', ticker: 'AAPL' })
     const b = holding({ id: 'b', ticker: 'AAPL.DE' })

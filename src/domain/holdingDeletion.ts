@@ -1,5 +1,5 @@
 import type { Account, Holding, Transaction, TransactionType } from '@/types'
-import { staticLookupInstrument } from '@/domain/instrumentLookup'
+import { resolveTransactionTicker } from '@/domain/calculations'
 import { resolveDividendLinks } from '@/domain/transactions'
 
 /** Row types whose `relatedHoldingId` `resolveDividendLinks` re-derives from `relatedTicker` on every load. */
@@ -56,8 +56,8 @@ export function findHoldingTransactions(
     if (ambiguous || t.accountId !== holding.accountId) return false
 
     if (ticker) {
-      if (resolveTicker(t.ticker, t.instrument) === ticker) return true
-      if (resolveTicker(t.relatedTicker, t.relatedInstrument) === ticker) return true
+      if (resolveTransactionTicker(t) === ticker) return true
+      if (resolveTransactionTicker({ ticker: t.relatedTicker, instrument: t.relatedInstrument }) === ticker) return true
     }
     return t.instrument?.toLowerCase() === name || t.relatedInstrument?.toLowerCase() === name
   })
@@ -112,10 +112,6 @@ function allHoldings(account: Account): Holding[] {
 /** Deleting an account takes its whole transaction log with it. */
 export function findAccountTransactions(accountId: string, transactions: Transaction[]): Transaction[] {
   return transactions.filter((t) => t.accountId === accountId)
-}
-
-function resolveTicker(ticker: string | undefined, instrument: string | undefined): string | undefined {
-  return (ticker ?? (instrument ? staticLookupInstrument(instrument)?.ticker : undefined))?.toUpperCase()
 }
 
 const TYPE_NOUNS: Record<TransactionType, [singular: string, plural: string]> = {

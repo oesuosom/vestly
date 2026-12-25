@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { animate, motion, useMotionValue } from 'framer-motion'
+import { isTyping } from '@/utils/isTyping'
 
 type IconComponent = ComponentType<{ size?: number; className?: string }>
 
@@ -33,8 +34,7 @@ export function SidebarButton({ to, onClick, icon: Icon, activeIcon: ActiveIcon,
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
+      if (isTyping(e)) return
       if (e.key.toUpperCase() === shortcutKey.toUpperCase() && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (onClick) onClick()
         else if (to) navigate(to)

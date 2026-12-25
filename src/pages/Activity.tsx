@@ -15,7 +15,9 @@ import { StatCard } from '@/components/ui/StatCard'
 import { StatCardGroup } from '@/components/ui/StatCardGroup'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { formatDate, formatPLNDetail, formatQuantity } from '@/utils/formatters'
+import { formatDate, formatPLNDetail, formatQuantity, formatTooltipDate } from '@/utils/formatters'
+import { localDate } from '@/utils/today'
+import { toggled } from '@/utils/toggled'
 import { transactionDay } from '@/domain/transactionDay'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useFilterShortcut } from '@/hooks/useFilterShortcut'
@@ -56,27 +58,6 @@ const TYPE_META: Record<TransactionType, TypeMeta> = {
 
 /** A holdings-check adjustment (a 0 PLN receive or send), whatever its type. */
 const ADJUSTMENT_META: TypeMeta = { label: 'Adjustment', variant: 'neutral' }
-
-/**
- * A transaction's day as dd/MM/yy. The day as stored (`date.slice(0, 10)`),
- * not converted to the viewer's time zone: it is the day cash, positions and
- * tax years count the row on. An XTB row timestamped 23:30 UTC stays on its
- * own day here, instead of showing the next day in Warsaw.
- */
-function formatDateTime(isoDate: string): string {
-  const [year, month, day] = isoDate.slice(0, 10).split('-')
-  return `${day}/${month}/${year.slice(2)}`
-}
-
-/** A picked calendar day (local midnight) as `yyyy-MM-dd`, to compare with stored days. */
-function localDay(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function formatAmountRaw(amount: number): string {
-  const sign = amount > 0 ? '+' : ''
-  return `${sign}${formatPLNDetail(amount).replace(/\s?PLN$/, '')}`
-}
 
 type View = 'root' | 'type' | 'instrument' | 'account'
 
@@ -155,17 +136,11 @@ function ActivityFilterPanel({
   useFocusTrap(panelRef, open, { returnFocusTo })
 
   function toggleType(type: TransactionType) {
-    const next = new Set(typeFilter)
-    if (next.has(type)) next.delete(type)
-    else next.add(type)
-    onTypeChange(next)
+    onTypeChange(toggled(typeFilter, type))
   }
 
   function toggleInstrument(key: string) {
-    const next = new Set(instrumentFilter)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    onInstrumentChange(next)
+    onInstrumentChange(toggled(instrumentFilter, key))
   }
 
   if (!open || !pos) return null
@@ -416,8 +391,8 @@ export function Activity() {
           if (!key || !instrumentFilter.has(key)) return false
         }
         // By the stored day, both forms alike ("2026-02-10" and "2026-02-10T23:30:00.000Z").
-        if (dateRange?.from && transactionDay(t) < localDay(dateRange.from)) return false
-        if (dateRange?.to && transactionDay(t) > localDay(dateRange.to)) return false
+        if (dateRange?.from && transactionDay(t) < localDate(dateRange.from)) return false
+        if (dateRange?.to && transactionDay(t) > localDate(dateRange.to)) return false
         return true
       })
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -608,7 +583,7 @@ export function Activity() {
                     className="border-t border-borderLight hover:bg-muted transition-colors group h-14"
                   >
                     <td className="w-[120px] px-4 py-2 text-sm tracking-tight text-foregroundMuted whitespace-nowrap">
-                      {formatDateTime(t.date)}
+                      {formatTooltipDate(transactionDay(t))}
                     </td>
                     <td className="w-[120px] px-4 py-2">
                       <Badge variant={meta.variant}>{meta.label}</Badge>
@@ -641,7 +616,7 @@ export function Activity() {
                       <span
                         className={`text-sm font-medium tracking-tight tabular-nums lining-nums ${amountColor}`}
                       >
-                        {formatAmountRaw(t.amountPLN)} PLN
+                        {t.amountPLN > 0 ? '+' : ''}{formatPLNDetail(t.amountPLN)}
                       </span>
                       {t.feePLN ? (
                         <span

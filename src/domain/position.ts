@@ -37,7 +37,10 @@ export type Position = {
  * down to 1e-8 (one satoshi), so anything smaller is floating-point residue
  * from adding and subtracting fractional quantities, not a real remainder.
  */
-const QUANTITY_EPSILON = 1e-9
+export const QUANTITY_EPSILON = 1e-9
+
+/** Quantities are stored to 8 decimals, so 0.1 + 0.2 doesn't keep its float noise. */
+export const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 
 const NO_SPLITS: readonly StockSplit[] = []
 

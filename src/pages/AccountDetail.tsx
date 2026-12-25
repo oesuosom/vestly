@@ -39,7 +39,7 @@ import { DropdownMenu, DropdownMenuGroup, DropdownItem, DropdownPopover } from '
 import { PortfolioAreaChart } from '@/components/charts/PortfolioAreaChart'
 import { AccountFormModal } from '@/features/accounts/AccountFormModal'
 import { HoldingForm, type HoldingFormValues } from '@/features/accounts/HoldingForm'
-import { holdingFieldsFromForm, holdingEditFromForm } from '@/features/accounts/holdingFormSubmit'
+import { holdingFieldsFromForm, holdingEditFromForm, holdingFormDefaults } from '@/features/accounts/holdingFormSubmit'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
 import { DeleteHoldingDialog } from '@/features/accounts/DeleteHoldingDialog'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
@@ -716,18 +716,7 @@ export function AccountDetail() {
           <HoldingForm
             onSubmit={handleEditHolding}
             onCancel={() => setEditingHolding(null)}
-            defaultValues={{
-              name: editingHolding.name,
-              ticker: editingHolding.ticker ?? '',
-              exchange: editingHolding.exchange ?? '',
-              category: editingHolding.category,
-              quantity: editingHolding.quantity,
-              purchasePrice: editingHolding.purchasePrice,
-              currentPrice: editingHolding.currentPrice,
-              purchaseDate: editingHolding.purchaseDate,
-              chosenCurrency: editingHolding.chosenCurrency ?? '',
-            }}
-            learnedCurrency={editingHolding.currency ? { currency: editingHolding.currency, source: editingHolding.currencySource } : undefined}
+            {...holdingFormDefaults(editingHolding)}
           />
         </Modal>
       )}

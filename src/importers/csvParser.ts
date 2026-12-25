@@ -60,6 +60,10 @@ function calculateBondPurchaseDate(ticker: string, maturityDate: string): string
   return format(subYears(maturity, duration), 'yyyy-MM-dd')
 }
 
+/** PKO lists the value of all the bonds in a row; Vestly stores the price of one. */
+const perBond = (val: string, row: Record<string, string>) =>
+  parsePolishNumber(val) / parseInt(row['DOSTĘPNA LICZBA OBLIGACJI'].replace(/\s/g, ''), 10)
+
 const KNOWN_FORMATS: KnownFormat[] = [
   {
     id: 'pko_ike',
@@ -75,12 +79,8 @@ const KNOWN_FORMATS: KnownFormat[] = [
     transform: {
       // Strip spaces before parseInt — Polish formatting uses a space as the
       // thousands separator and parseInt("1 000") would stop at the space.
-      purchasePrice: (val: string, row: Record<string, string>) =>
-        parseFloat(val.replace(/\s/g, '').replace(',', '.')) /
-        parseInt(row['DOSTĘPNA LICZBA OBLIGACJI'].replace(/\s/g, ''), 10),
-      currentPrice: (val: string, row: Record<string, string>) =>
-        parseFloat(val.replace(/\s/g, '').replace(',', '.')) /
-        parseInt(row['DOSTĘPNA LICZBA OBLIGACJI'].replace(/\s/g, ''), 10),
+      purchasePrice: perBond,
+      currentPrice: perBond,
       quantity: (val: string) => parseInt(val.replace(/\s/g, ''), 10),
       purchaseDate: (val: string, row: Record<string, string>) =>
         calculateBondPurchaseDate(row['EMISJA'], val),
@@ -97,7 +97,7 @@ const KNOWN_FORMATS: KnownFormat[] = [
  * escaped quote. Naive `split(separator)` would shift every column after
  * a value like `"Obligacje, seria X"`.
  */
-function splitCSVLine(line: string, separator: string): string[] {
+export function splitCSVLine(line: string, separator: string): string[] {
   const values: string[] = []
   let current = ''
   let inQuotes = false
@@ -219,15 +219,15 @@ export function applyMapping(
 
       const quantity = transforms?.quantity
         ? Number(transforms.quantity(rawQuantity, row))
-        : parseNumeric(rawQuantity)
+        : parsePolishNumber(rawQuantity)
 
       const purchasePrice = transforms?.purchasePrice
         ? Number(transforms.purchasePrice(rawPurchasePrice, row))
-        : parseNumeric(rawPurchasePrice)
+        : parsePolishNumber(rawPurchasePrice)
 
       const currentPrice = transforms?.currentPrice
         ? Number(transforms.currentPrice(rawCurrentPrice, row))
-        : parseNumeric(rawCurrentPrice)
+        : parsePolishNumber(rawCurrentPrice)
 
       if (isNaN(quantity) || quantity <= 0) {
         errors.push({ row: rowNum, reason: `Invalid quantity: "${rawQuantity}"` })
@@ -274,10 +274,10 @@ export function applyMapping(
 }
 
 /**
- * Parse a numeric string, stripping Polish number formatting
- * (spaces as thousands, comma as decimal separator).
+ * Read a number as Polish files write it: a comma for decimals and a space
+ * (often a non-breaking one) between thousands, e.g. "1 234,50" → 1234.5.
  */
-function parseNumeric(val: string): number {
+export function parsePolishNumber(val: string): number {
   return parseFloat(val.replace(/\s/g, '').replace(',', '.'))
 }
 

@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { Account, Holding, StockSplit, Transaction } from '@/types'
 import { affectsCash, positionKey, resolveTransactionTicker } from './calculations'
-import { walkClosingSales, walkPosition, walkSales, type SaleResult } from './position'
+import { QUANTITY_EPSILON, walkClosingSales, walkPosition, walkSales, type SaleResult } from './position'
 import { NO_SPLITS, splitFactorAfter, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
@@ -48,9 +48,6 @@ export type ClosePlan = {
   /** What the sale realizes, as the position walk counts it. */
   result: SaleResult
 }
-
-/** Below this many units a shortfall is floating-point residue, as in `position.ts`. */
-const QUANTITY_EPSILON = 1e-9
 
 const saleExternalId = (holdingId: string) => `close-sell-${holdingId}`
 

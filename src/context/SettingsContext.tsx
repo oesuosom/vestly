@@ -1,6 +1,5 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useState,
@@ -116,102 +115,24 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const updateAllocationGroups = useCallback((groups: AllocationGroup[]) => {
-    setSettings((prev) => ({
-      ...prev,
-      allocationGroups: groups,
-    }))
-  }, [])
-
-  const updateRebalancingThreshold = useCallback((value: number) => {
-    setSettings((prev) => ({
-      ...prev,
-      rebalancingThreshold: value,
-    }))
-  }, [])
-
-  const updateCoinGeckoApiKey = useCallback((key: string) => {
-    setSettings((prev) => ({
-      ...prev,
-      coinGeckoApiKey: key,
-    }))
-  }, [])
-
-  const updateClaudeApiKey = useCallback((key: string) => {
-    setSettings((prev) => ({
-      ...prev,
-      claudeApiKey: key,
-    }))
-  }, [])
-
-  const updatePriceProvider = useCallback(
-    (id: PriceProviderId, apiKey: string, enabled: boolean) => {
-      setSettings((prev) => ({
-        ...prev,
-        priceProvider: { id, apiKey, enabled },
-      }))
-    },
-    []
-  )
-
-  const updateExchangeRateProvider = useCallback(
-    (id: ExchangeRateProviderId, apiKey: string | undefined, enabled: boolean) => {
-      setSettings((prev) => ({
-        ...prev,
-        exchangeRateProvider: { id, apiKey, enabled },
-      }))
-    },
-    []
-  )
-
-  const updateInstrumentAliases = useCallback((aliases: Record<string, InstrumentAlias>) => {
-    setSettings((prev) => ({
-      ...prev,
-      instrumentAliases: aliases,
-    }))
-  }, [])
-
-  const updateUserName = useCallback((name: string) => {
-    setSettings((prev) => ({
-      ...prev,
-      userName: name || undefined,
-    }))
-  }, [])
-
-  const updateUserAvatar = useCallback((avatar: string | undefined) => {
-    setSettings((prev) => ({
-      ...prev,
-      userAvatar: avatar,
-    }))
-  }, [])
-
-  const updateTheme = useCallback((theme: ThemeMode) => {
-    setSettings((prev) => ({
-      ...prev,
-      theme,
-    }))
-  }, [])
-
-  const updateNbpEnabled = useCallback((enabled: boolean) => {
-    setSettings((prev) => ({
-      ...prev,
-      nbpEnabled: enabled,
-    }))
-  }, [])
-
-  const updateCoinGeckoEnabled = useCallback((enabled: boolean) => {
-    setSettings((prev) => ({
-      ...prev,
-      coinGeckoEnabled: enabled,
-    }))
-  }, [])
-
-  const updateAnthropicEnabled = useCallback((enabled: boolean) => {
-    setSettings((prev) => ({
-      ...prev,
-      anthropicEnabled: enabled,
-    }))
-  }, [])
+  const [actions] = useState<SettingsActions>(() => {
+    const patch = (change: Partial<Settings>) => setSettings((prev) => ({ ...prev, ...change }))
+    return {
+      updateAllocationGroups: (allocationGroups) => patch({ allocationGroups }),
+      updateRebalancingThreshold: (rebalancingThreshold) => patch({ rebalancingThreshold }),
+      updateCoinGeckoApiKey: (coinGeckoApiKey) => patch({ coinGeckoApiKey }),
+      updateClaudeApiKey: (claudeApiKey) => patch({ claudeApiKey }),
+      updatePriceProvider: (id, apiKey, enabled) => patch({ priceProvider: { id, apiKey, enabled } }),
+      updateExchangeRateProvider: (id, apiKey, enabled) => patch({ exchangeRateProvider: { id, apiKey, enabled } }),
+      updateInstrumentAliases: (instrumentAliases) => patch({ instrumentAliases }),
+      updateUserName: (name) => patch({ userName: name || undefined }),
+      updateUserAvatar: (userAvatar) => patch({ userAvatar }),
+      updateTheme: (theme) => patch({ theme }),
+      updateNbpEnabled: (nbpEnabled) => patch({ nbpEnabled }),
+      updateCoinGeckoEnabled: (coinGeckoEnabled) => patch({ coinGeckoEnabled }),
+      updateAnthropicEnabled: (anthropicEnabled) => patch({ anthropicEnabled }),
+    }
+  })
 
   useEffect(() => {
     const root = document.documentElement
@@ -233,23 +154,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   return (
     <SettingsContext.Provider
-      value={{
-        ...settings,
-        settingsSaveError,
-        updateAllocationGroups,
-        updateRebalancingThreshold,
-        updateCoinGeckoApiKey,
-        updateClaudeApiKey,
-        updatePriceProvider,
-        updateExchangeRateProvider,
-        updateInstrumentAliases,
-        updateUserName,
-        updateUserAvatar,
-        updateTheme,
-        updateNbpEnabled,
-        updateCoinGeckoEnabled,
-        updateAnthropicEnabled,
-      }}
+      value={{ ...settings, ...actions, settingsSaveError }}
     >
       {children}
     </SettingsContext.Provider>

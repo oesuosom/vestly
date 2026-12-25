@@ -25,7 +25,7 @@ import {
 import { usePortfolio } from '@/context/PortfolioContext'
 import { loadSplitBook } from '@/storage/splitStorage'
 import { useSettings } from '@/context/SettingsContext'
-import type { Account, AssetCategory, Transaction } from '@/types'
+import type { Account, Holding, Transaction } from '@/types'
 import { holdingClause } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { syncClause, useApplyHoldingSync } from './useApplyHoldingSync'
@@ -240,44 +240,34 @@ export function useXTBReconcile({
   function handleConfirmUnmatched(payload: UnmatchedConfirmPayload) {
     const now = new Date().toISOString()
 
+    const newHolding = (
+      r: Pick<UnmatchedRow, 'instrument' | 'totalQuantity' | 'avgCostPLN' | 'earliestDate'>,
+      { category = 'stock', ...listing }: Partial<Pick<Holding, 'ticker' | 'exchange' | 'category'>>,
+    ): Holding => ({
+      id: crypto.randomUUID(),
+      accountId,
+      name: r.instrument,
+      ...listing,
+      category,
+      quantity: r.totalQuantity,
+      purchasePrice: r.avgCostPLN,
+      currentPrice: r.avgCostPLN,
+      purchaseDate: r.earliestDate,
+      createdAt: now,
+      updatedAt: now,
+    })
+
     const matchedHoldings = unmatchedRows
       .filter((r) => payload.checkedTickers.has(r.ticker))
-      .map((r) => ({
-        id: crypto.randomUUID(),
-        accountId,
-        name: r.instrument,
-        ticker: r.ticker,
-        exchange: r.exchange,
-        category: payload.matchedCategories.get(r.ticker) ?? ('stock' as AssetCategory),
-        quantity: r.totalQuantity,
-        purchasePrice: r.avgCostPLN,
-        currentPrice: r.avgCostPLN,
-        purchaseDate: r.earliestDate,
-        createdAt: now,
-        updatedAt: now,
-      }))
+      .map((r) => newHolding(r, { ticker: r.ticker, exchange: r.exchange, category: payload.matchedCategories.get(r.ticker) }))
 
     const unresolvedHoldings = unresolvedRows
       .filter((r) => payload.checkedInstruments.has(r.instrument))
-      .map((r) => {
-        const rawTicker = payload.tickerOverrides.get(r.instrument) ?? ''
-        const ticker = rawTicker.trim().toUpperCase() || undefined
-        const exchange = payload.exchangeOverrides.get(r.instrument) || undefined
-        return {
-          id: crypto.randomUUID(),
-          accountId,
-          name: r.instrument,
-          ticker,
-          exchange,
-          category: payload.unresolvedCategories.get(r.instrument) ?? ('stock' as AssetCategory),
-          quantity: r.totalQuantity,
-          purchasePrice: r.avgCostPLN,
-          currentPrice: r.avgCostPLN,
-          purchaseDate: r.earliestDate,
-          createdAt: now,
-          updatedAt: now,
-        }
-      })
+      .map((r) => newHolding(r, {
+        ticker: payload.tickerOverrides.get(r.instrument)?.trim().toUpperCase() || undefined,
+        exchange: payload.exchangeOverrides.get(r.instrument) || undefined,
+        category: payload.unresolvedCategories.get(r.instrument),
+      }))
 
     const newHoldings = [...matchedHoldings, ...unresolvedHoldings]
 

@@ -19,3 +19,15 @@ export type DevSeed<Step, State> = {
   step: Step
   state?: Partial<State>
 }
+
+/** What every import flow takes; each adds its own file(s). */
+export type ImportFlowProps<Step, State> = {
+  accountId: string
+  onComplete: (message: string) => void
+  onBack: () => void
+  /** Notifies the parent when the flow enters/leaves the success (done) step, so
+   *  the modal can drop its header for the full-bleed success card. */
+  onDoneChange?: (done: boolean) => void
+  /** Dev-only: freeze the flow at a given step with seeded state. */
+  devSeed?: DevSeed<Step, State>
+}

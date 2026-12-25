@@ -2,10 +2,10 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Adjust, AdjustBold, Clock, ClockBold, Home, HomeBold, DonutChart, DonutChartBold } from '@/generated/icons'
 import { AnimatedButton } from '@/components/ui/animated-button'
-import { Avatar } from '@/components/ui/Avatar'
-import { useSettings } from '@/context/SettingsContext'
+import { UserAvatar } from './UserAvatar'
 import { SidebarButton } from './SidebarButton'
 import logoSvg from '@/assets/logo.svg'
+import { isTyping } from '@/utils/isTyping'
 
 const NAV_ITEMS = [
   { icon: Home, activeIcon: HomeBold, label: 'Overview', to: '/', shortcutKey: 'O' },
@@ -20,16 +20,11 @@ type SidebarProps = {
 
 export function Sidebar({ onImportClick, onOpenSettings }: SidebarProps) {
   const navigate = useNavigate()
-  const { userName, userAvatar } = useSettings()
-
-  const initials = userName ? userName.slice(0, 2).toUpperCase() : undefined
-  const avatarVariant = userAvatar ? 'image' : initials ? 'initials' : 'icon'
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
     function handleKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
+      if (isTyping(e)) return
       if (e.key.toUpperCase() === 'D' && !e.metaKey && !e.ctrlKey && !e.altKey) navigate('/dev')
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -69,7 +64,7 @@ export function Sidebar({ onImportClick, onOpenSettings }: SidebarProps) {
 
       {/* SidebarFooter */}
       <div className="flex items-center justify-center size-9">
-        <Avatar size="sm" variant={avatarVariant} initials={initials} src={userAvatar} />
+        <UserAvatar size="sm" />
       </div>
     </aside>
   )

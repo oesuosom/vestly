@@ -44,19 +44,12 @@ import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
 import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
 import { useXTBReconcile } from './useXTBReconcile'
 import { buildImportSummary, joinDoneParts } from './doneSummary'
-import type { DevSeed } from './devSeed'
+import type { ImportFlowProps } from './devSeed'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-export type XTBConfirmationFlowProps = {
-  accountId: string
+export type XTBConfirmationFlowProps = ImportFlowProps<Step, XTBConfirmationFlowDevState> & {
   files: File[]
-  onComplete: (message: string) => void
-  onBack: () => void
-  /** Notifies the parent when the flow enters/leaves the success (done) step. */
-  onDoneChange?: (done: boolean) => void
-  /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
-  devSeed?: DevSeed<Step, XTBConfirmationFlowDevState>
 }
 
 export type XTBConfirmationFlowDevState = {
