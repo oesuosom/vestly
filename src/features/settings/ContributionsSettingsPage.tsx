@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
+import { Toggle } from '@/components/ui/Toggle'
 import { getStore, saveContributions } from '@/storage/portfolioStore'
-import { formatPLN } from '@/utils/formatters'
+import { formatMoneyDetail, formatPLN, formatPLNNumber } from '@/utils/formatters'
 import type { Account, ContributionTracking, Transaction } from '@/types'
-import { contributedThisYear, contributionsByAccount } from '@/domain/contributions'
+import { contributedThisYear, contributionsByAccount, type ContributionAccountType } from '@/domain/contributions'
+import { isSameLimit, officialLimit, yearLimit, type YearLimit } from '@/domain/contributionLimits'
+import { useOfficialLimits, type OfficialLimitsState } from '@/hooks/useOfficialLimits'
 
 /** "A", "A and B", "A, B and C". */
 function listNames(names: string[]): string {
@@ -25,52 +28,94 @@ function purchasesNote(accounts: Account[], transactions: Transaction[]): string
   return `${listNames(names)} ${one ? 'has' : 'have'} no deposits recorded, so ${one ? 'it counts' : 'they count'} what was bought this year. Import XTB's Cash Operations to count deposits instead.`
 }
 
-function formatNum(n: number): string {
-  return Math.round(n)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+/** "11 304", or "12 039,60" when it isn't a whole number. */
+function formatLimit(n: number): string {
+  return Number.isInteger(n) ? formatPLNNumber(n) : formatMoneyDetail(n, '').trimEnd()
+}
+
+/** What was typed as an amount: 0 for an empty field, null when it isn't an amount. */
+function parseLimit(text: string): number | null {
+  const plain = text.replace(/\s/g, '').replace(',', '.')
+  if (plain === '') return 0
+  const n = Number(plain)
+  return Number.isFinite(n) && n >= 0 ? n : null
 }
 
 type ContributionRowProps = {
   label: string
+  year: number
   contributed: number
-  limit: number
-  isLast: boolean
+  limit: YearLimit | undefined
+  /** Whether there's an official limit to go back to. */
+  officialKnown: boolean
+  status: OfficialLimitsState['status']
+  /** 0 clears the typed limit, so the official one applies. */
   onLimitChange: (value: number) => void
-  onLimitBlur: () => void
 }
 
-function ContributionRow({
-  label,
-  contributed,
-  limit,
-  isLast,
-  onLimitChange,
-  onLimitBlur,
-}: ContributionRowProps) {
-  const currentYear = new Date().getFullYear()
-  const progress = limit > 0 ? Math.min(100, (contributed / limit) * 100) : 0
-  const remaining = limit - contributed
-  const overLimit = contributed > limit && limit > 0
+function ContributionRow({ label, year, contributed, limit, officialKnown, status, onLimitChange }: ContributionRowProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  // What is being typed; null while nothing has been changed.
+  const [draft, setDraft] = useState<string | null>(null)
+  const limitPLN = limit?.limitPLN ?? 0
+  const progress = limitPLN > 0 ? Math.min(100, (contributed / limitPLN) * 100) : 0
+  const remaining = limitPLN - contributed
+
+  function saveDraft() {
+    if (draft === null) return
+    const value = parseLimit(draft)
+    setDraft(null)
+    if (value !== null && value !== limitPLN) onLimitChange(value)
+  }
+
+  function goBackToOfficial() {
+    setDraft(null)
+    onLimitChange(0)
+    // The button goes away, so keep the keyboard in the row.
+    inputRef.current?.focus()
+  }
 
   return (
     <>
-      {/* Row A: name / contributed / limit */}
+      {/* Row A: name and where the limit comes from / contributed / limit */}
       <div className="h-14 bg-muted px-4 py-3 flex items-center gap-1">
-        <p className="flex-1 min-w-0 text-sm font-medium text-foregroundMuted tracking-[-0.35px]">
-          {label}
-        </p>
-        <p className="flex-1 min-w-0 text-sm font-medium text-accent text-right">
-          {formatNum(contributed)}&nbsp;/
+        <div className="flex-1 min-w-0 flex items-baseline gap-2">
+          <p className="text-sm font-medium text-foregroundMuted tracking-[-0.35px]">{label}</p>
+          <p className="text-xs text-accent tracking-[-0.3px]">
+            {limit?.source === 'official' && 'Official limit'}
+            {limit?.source === 'own' && 'Your limit'}
+            {limit?.source === 'own' && officialKnown && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  onClick={goBackToOfficial}
+                  aria-label={`Use official ${label} limit`}
+                  className="font-medium text-foreground underline underline-offset-2 decoration-input hover:decoration-foreground cursor-pointer"
+                >
+                  Use official
+                </button>
+              </>
+            )}
+            {!limit && (status === 'looking' ? 'Looking up the limit…' : "Couldn't look up the limit, type it in")}
+          </p>
+        </div>
+        <p className="shrink-0 text-sm font-medium text-accent text-right">
+          {formatPLNNumber(contributed)}&nbsp;/
         </p>
         <input
-          type="number"
-          min={0}
-          value={limit || ''}
-          onChange={(e) => onLimitChange(Number(e.target.value) || 0)}
-          onBlur={onLimitBlur}
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          aria-label={`${label} limit (PLN)`}
+          value={draft ?? (limitPLN > 0 ? formatLimit(limitPLN) : '')}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={saveDraft}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
           placeholder="0"
-          className="shrink-0 [field-sizing:content] min-w-[1ch] bg-transparent outline-none text-sm font-medium text-foreground tracking-[-0.35px] text-right placeholder:text-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="shrink-0 [field-sizing:content] min-w-[1ch] bg-transparent outline-none text-sm font-medium text-foreground tracking-[-0.35px] text-right placeholder:text-accent"
         />
       </div>
 
@@ -85,18 +130,17 @@ function ContributionRow({
       </div>
 
       {/* Row C: dates / remaining */}
-      <div
-        className={`h-14 bg-muted px-4 py-3 flex items-center gap-2 text-xs text-foregroundMuted tracking-[-0.3px]${!isLast ? ' border-b border-surface' : ''}`}
-      >
-        <span className="whitespace-nowrap">1/1/{currentYear}</span>
+      <div className="h-14 bg-muted border-b border-surface px-4 py-3 flex items-center gap-2 text-xs text-foregroundMuted tracking-[-0.3px]">
+        <span className="whitespace-nowrap">1/1/{year}</span>
         <span className="whitespace-nowrap">→</span>
-        <span className="whitespace-nowrap">31/12/{currentYear}</span>
+        <span className="whitespace-nowrap">31/12/{year}</span>
         <span className="flex-1 min-w-0 text-right">
-          {limit > 0
-            ? overLimit
-              ? `${formatPLN(Math.abs(remaining))} over limit`
-              : `${formatPLN(Math.max(0, remaining))} remaining`
-            : '—'}
+          {/* Rounded down, so paying in what's shown never goes over the limit. */}
+          {limitPLN <= 0
+            ? '—'
+            : remaining < 0
+              ? `${formatPLN(-remaining)} over limit`
+              : `${formatPLN(Math.floor(remaining))} remaining`}
         </span>
       </div>
     </>
@@ -122,30 +166,49 @@ export function ContributionsSettingsPage() {
     }
   })
 
-  const ikeLimit = contributions.ike.find((y) => y.year === currentYear)?.limit ?? 0
-  const ikzeLimit = contributions.ikze.find((y) => y.year === currentYear)?.limit ?? 0
+  const { limits: official, status } = useOfficialLimits(currentYear)
 
-  const [ikeLimitDraft, setIkeLimitDraft] = useState(ikeLimit)
-  const [ikzeLimitDraft, setIkzeLimitDraft] = useState(ikzeLimit)
-
-  function saveLimit(type: 'ike' | 'ikze', value: number) {
-    setContributions((prev) => {
-      const entries = [...prev[type]]
-      const idx = entries.findIndex((e) => e.year === currentYear)
-      if (idx >= 0) {
-        entries[idx] = { ...entries[idx], limit: value }
-      } else {
-        entries.push({ year: currentYear, limit: value })
-      }
-      const updated: ContributionTracking = {
-        ...prev,
-        [type]: entries,
-        updatedAt: new Date().toISOString(),
-      }
-      saveContributions(updated)
-      return updated
-    })
+  function update(change: (prev: ContributionTracking) => ContributionTracking) {
+    const updated = { ...change(contributions), updatedAt: new Date().toISOString() }
+    saveContributions(updated)
+    setContributions(updated)
   }
+
+  /** Save the typed limit; 0, or the official amount, leaves the official one in place. */
+  function saveLimit(type: ContributionAccountType, value: number) {
+    const known = officialLimit(official, type, contributions.selfEmployed)
+    const isOwn = value > 0 && (known === undefined || !isSameLimit(value, known))
+    update((prev) => ({
+      ...prev,
+      [type]: [
+        ...prev[type].filter((e) => e.year !== currentYear),
+        ...(isOwn ? [{ year: currentYear, limit: value }] : []),
+      ],
+    }))
+  }
+
+  function setSelfEmployed(selfEmployed: boolean) {
+    // An official amount typed in earlier must follow the switch, not turn into "Your limit".
+    const isOfficial = (limit: number) =>
+      official !== undefined && (isSameLimit(limit, official.ikze) || isSameLimit(limit, official.ikzeSelfEmployed))
+    update((prev) => ({
+      ...prev,
+      selfEmployed,
+      ikze: prev.ikze.filter((e) => e.year !== currentYear || !isOfficial(e.limit)),
+    }))
+  }
+
+  const row = (type: ContributionAccountType, label: string, contributed: number) => (
+    <ContributionRow
+      label={label}
+      year={currentYear}
+      contributed={contributed}
+      limit={yearLimit(contributions, type, official, currentYear)}
+      officialKnown={official !== undefined}
+      status={status}
+      onLimitChange={(value) => saveLimit(type, value)}
+    />
+  )
 
   return (
     <div className="w-full h-full bg-surface rounded-lg shadow-[0px_8px_16px_-4px_rgba(10,10,10,0.05)] p-6 flex flex-col gap-6 overflow-y-auto scrollbar-none">
@@ -164,22 +227,19 @@ export function ContributionsSettingsPage() {
       {/* IKE + IKZE stack, with a note when an account counts purchases */}
       <div className="flex flex-col gap-2">
         <div className="rounded-lg overflow-hidden">
-          <ContributionRow
-            label="IKE"
-            contributed={ikeContributed}
-            limit={ikeLimitDraft}
-            isLast={false}
-            onLimitChange={setIkeLimitDraft}
-            onLimitBlur={() => saveLimit('ike', ikeLimitDraft)}
-          />
-          <ContributionRow
-            label="IKZE"
-            contributed={ikzeContributed}
-            limit={ikzeLimitDraft}
-            isLast={true}
-            onLimitChange={setIkzeLimitDraft}
-            onLimitBlur={() => saveLimit('ikze', ikzeLimitDraft)}
-          />
+          {row('ike', 'IKE', ikeContributed)}
+          {row('ikze', 'IKZE', ikzeContributed)}
+          <div className="h-16 bg-muted px-4 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Self-employed</p>
+              <p className="mt-0.5 text-xs text-foregroundMuted tracking-[-0.3px]">
+                {official
+                  ? `Raises the official IKZE limit from ${formatLimit(official.ikze)} to ${formatLimit(official.ikzeSelfEmployed)} PLN`
+                  : 'The official IKZE limit is 1,5 times higher'}
+              </p>
+            </div>
+            <Toggle checked={contributions.selfEmployed ?? false} onChange={setSelfEmployed} label="Self-employed" />
+          </div>
         </div>
         {note && <p className="px-1 text-xs text-foregroundMuted tracking-[-0.3px]">{note}</p>}
       </div>

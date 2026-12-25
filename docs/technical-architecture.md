@@ -139,6 +139,8 @@ A price that couldn't be fetched is saved as missing, with when to ask by itself
 
 The cache key carries its own version because the conversion logic is baked into stored values: v1 → v2 fixed the UK→LSE exchange code and added per-exchange EUR conversion, and bumping the key discards prices computed the old way. Change conversion behaviour and you must bump it again.
 
+The official IKE/IKZE limits for 2026 and 2027 are built in (`domain/contributionLimits.ts`). For another year, `services/contributionLimits.ts` finds the ministry's two notices in Monitor Polski through the Polish parliament's ELI API (free, no key, `/api/sejm`) and reads the amounts from their PDFs, once: when Settings → Contributions or an IKE/IKZE account's page is opened. It takes them only when each is stated for that account type and year and the three fit the ratios set in the law; otherwise the limit has to be typed in, and the lookup waits a day (#232). Requests carry nothing about the user. When adding a year to `BUILT_IN_LIMITS`, add its notices to `limitNotices.fixture.ts` too.
+
 NBP (`services/nbp.ts`, free, no key) supplies historical PLN rates by date and is used by the eMakler importer and by `yahooHistorical.ts`.
 
 ### Historical prices
@@ -232,7 +234,7 @@ Tests run in Node, where pdf.js hands over pictures differently from a browser: 
 | `style-src` | `'self'`, `https://fonts.googleapis.com` | The app stylesheet, and the Google Fonts stylesheet `index.css` imports for TASA Orbiter. Runtime styles must live in a stylesheet: a `<style>` tag added by script is blocked (style props set by React and Motion are fine). |
 | `font-src` | `'self'`, `https://fonts.gstatic.com` | The TASA Orbiter font files. |
 | `img-src` | `'self'`, `data:` | Vestly's images; `data:` for the profile photo, small inlined assets and the dithered logo, which draws itself from an in-memory SVG. |
-| `connect-src` | `'self'`, `https://api.nbp.pl` | Every other API (EODHD, Yahoo Finance, CoinGecko, Anthropic, Bankier) goes through the `/api/*` proxies in `vite.config.ts`, which count as `'self'`. NBP is called directly; it allows cross-origin requests. |
+| `connect-src` | `'self'`, `https://api.nbp.pl` | Every other API (EODHD, Yahoo Finance, CoinGecko, Anthropic, Bankier, the Polish parliament's legal acts) goes through the `/api/*` proxies in `vite.config.ts`, which count as `'self'`. NBP is called directly; it allows cross-origin requests. |
 | `worker-src` | `'self'` | The pdf.js worker. |
 | `object-src` | `'none'` | No plugins. |
 | `base-uri` | `'self'` | A `<base>` tag can't redirect relative URLs. |

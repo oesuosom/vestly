@@ -152,7 +152,7 @@ function buildAccountInsightPrompt(input: AccountInsightInput): string {
     const { limitPLN, contributedPLN } = input.contribution
     accountData[`${prefix}_limit_pln`] = Math.round(limitPLN)
     accountData[`${prefix}_contributed_pln`] = Math.round(contributedPLN)
-    accountData[`${prefix}_remaining_pln`] = Math.max(0, Math.round(limitPLN - contributedPLN))
+    accountData[`${prefix}_remaining_pln`] = Math.max(0, Math.floor(limitPLN - contributedPLN))
   }
 
   accountData.holdings = input.holdings.map((h) => ({
