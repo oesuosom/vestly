@@ -186,7 +186,7 @@ describe('dividend amounts', () => {
 
 describe('eMakler purchase-date rate', () => {
   const order: EMaklerOrderRow = {
-    name: 'SAMPLE CORP', exchange: 'US', side: 'buy', quantityOrdered: 10, quantityExecuted: 10,
+    name: 'SAMPLE CORP', exchange: 'US', side: 'buy', quantityExecuted: 10,
     price: 100, currency: 'USD', date: '2026-03-09T10:00:00.000Z',
     deduplicationKey: 'SAMPLE CORP|US|2026-03-09T10:00:00.000Z|10|100',
   }

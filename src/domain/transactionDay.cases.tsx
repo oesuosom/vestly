@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Activity } from '@/pages/Activity'
@@ -39,24 +39,18 @@ const account = makeAccount({ name: 'Demo Broker' })
 const demoHolding = (): Holding =>
   makeHolding({ id: 'demo', name: 'Demo Equity Fund', ticker: 'DEMO', quantity: 10, purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-05' })
 
-
 /** "2026-11-10" → "10/11/26", as Activity's date column shows it. */
 const columnDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(2, 4)}`
 /** "2026-11-10" → "10 Nov 2026", as `formatDate` shows it. */
 const longDay = (day: string) =>
   `${Number(day.slice(8, 10))} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`
 
-export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPortfolio, originalTZ: string | undefined): void {
+export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPortfolio): void {
   const stored = c.date.slice(0, 10)
 
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
-  })
-  afterAll(() => {
-    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
-    if (originalTZ === undefined) delete env.TZ
-    else env.TZ = originalTZ
   })
 
   describe(`a transaction's day in ${c.zone}, row at ${c.date}`, () => {

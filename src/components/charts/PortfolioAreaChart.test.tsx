@@ -31,7 +31,7 @@ const points: ChartPoint[] = [
   { date: '2026-01-04', totalValue: 1030 },
 ]
 
-function lines(variant: { minimal?: boolean; simplified?: boolean }, data: ChartPoint[]) {
+function lines(variant: { minimal?: boolean }, data: ChartPoint[]) {
   const { container } = render(
     <PortfolioAreaChart
       snapshots={[]} accounts={[]} transactions={[]} dateRange="1M" chartData={data} {...variant}
@@ -42,9 +42,8 @@ function lines(variant: { minimal?: boolean; simplified?: boolean }, data: Chart
 
 describe('PortfolioAreaChart — estimated stretches', () => {
   for (const [name, variant, stroke] of [
-    ['main', {}, 'var(--color-accent)'],
     ['minimal', { minimal: true }, 'var(--color-positive)'],
-    ['simplified', { simplified: true }, 'var(--color-foreground)'],
+    ['full', {}, 'var(--color-foreground)'],
   ] as const) {
     it(`${name}: draws the estimated stretch in the border colour and the priced one in the line's colour`, () => {
       expect(lines(variant, points)).toEqual(['var(--color-border)', stroke])

@@ -2,12 +2,11 @@ import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'd
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
 import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
-import { accountPositionLots, isLotActive, lotQuantities, lotRows, rowQuantityDelta, type PositionLots } from '@/domain/historicalQuantity'
+import { accountPositionLots, isLotActive, lotQuantities, rowQuantityDelta, type PositionLots } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { withSoldPositions } from '@/domain/soldPositions'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { splitAdjustedTransactions } from '@/domain/splits'
-import { isAdjustmentRow } from '@/importers/revolutStatementImport'
 import { todayISO } from '@/utils/today'
 
 export type ChartPoint = {
@@ -77,10 +76,6 @@ export function emptyChartMessage(points: ChartPoint[]): { title: string; body: 
   return null
 }
 
-export function isShortRange(range: DateRange): boolean {
-  return range === '1M' || range === '3M' || range === '6M'
-}
-
 /**
  * Build a sorted, deduplicated list of dates from `startDate` through today,
  * then merge in any snapshot dates.
@@ -129,8 +124,6 @@ function interpolateAnchors(
   date: string,
   anchors: { date: string; value: number }[],
 ): Pick<ChartPoint, 'totalValue' | 'between'> | undefined {
-  if (anchors.length === 0) return undefined
-
   // Binary-search for the last anchor whose date <= date (the "before" anchor)
   let lo = 0
   let hi = anchors.length - 1
@@ -158,7 +151,6 @@ function interpolateAnchors(
   const t0 = parseISO(before.date).getTime()
   const t1 = parseISO(after.date).getTime()
   const t = parseISO(date).getTime()
-  if (t1 === t0) return { totalValue: before.value, between: { from: before.date, to: before.date, t: 0 } }
   const ratio = (t - t0) / (t1 - t0)
   return {
     totalValue: before.value + (after.value - before.value) * ratio,
@@ -195,7 +187,7 @@ export function buildChartData({
 
   // Anchor points: all snapshots + today's live value, sorted by date.
   // Between any two anchors the chart interpolates linearly, which eliminates
-  // the false jumps that computePortfolioAt introduced for non-snapshot dates:
+  // the false jumps that portfolioDayValue introduced for non-snapshot dates:
   //   • synthetic cash always projected the current balance into the past
   //   • crypto was excluded when no historical price existed → total < cost basis
   //   • a holding with a recent purchaseDate caused a hard step on that exact date
@@ -206,7 +198,7 @@ export function buildChartData({
 
   // Timeline starts from the earliest holding purchase date (or first snapshot),
   // closed holdings included. This preserves the full pre-snapshot history via
-  // computePortfolioAt.
+  // portfolioDayValue.
   const allHoldings = accounts.flatMap((a) => [...a.holdings, ...(a.closedHoldings ?? [])])
   const firstPurchaseDate = allHoldings.length > 0
     ? allHoldings.map((h) => h.purchaseDate).sort()[0]
@@ -336,7 +328,7 @@ export type MoneyFlow = { date: string; amountPLN: number }
 
 /**
  * The calendar day the chart files a flow under. Matches
- * `computeAccountCashBalance` and `quantityAtDate`, which the chart uses for
+ * `computeAccountCashBalance` and `accountQuantitiesAtDate`, which the chart uses for
  * cash and coins on past days: the first 10 characters of `date` (date-only
  * XTB rows are the date itself).
  */
@@ -362,12 +354,12 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  *   trade and deposits or withdrawals there don't change the value, so they
  *   aren't flows.
  * - In every account, units the chart values that no row explains (see
- *   `unexplainedHoldingFlows`): a holding added by hand comes in on its
+ *   `positionFlowsFromRows`): a holding added by hand comes in on its
  *   purchase date at its purchase price.
  *
  * Sends and receives of coins aren't flows either: coins received from outside
  * count as a gain, coins sent out as a loss. Nor are Revolut statement
- * adjustments (`isAdjustmentRow`), which only correct the coin amounts.
+ * adjustments (0 PLN sends and receives), which only correct the coin amounts.
  *
  * `skip`: the holdings the chart leaves out (`skippedHoldingIds`), whose units
  * aren't valued. Their arrival changes nothing, and their trades only move
@@ -401,7 +393,7 @@ export function rangeFlows(
     }
   }
   for (const t of transactions) {
-    const trade = (t.type === 'buy' || t.type === 'sell') && !isAdjustmentRow(t)
+    const trade = t.type === 'buy' || t.type === 'sell'
     if (leftOut.has(t.id)) {
       if (trade && withCash.has(t.accountId) && affectsCash(t)) flows.push(t)
       continue
@@ -425,7 +417,7 @@ export function rangeFlows(
  * (in `skip`). Lots held one after another each have their own rows: up to the
  * day a lot was closed. When a left-out lot was held at the same time as a
  * valued one, their rows can't be told apart, so all are kept and the left-out
- * lot's share is priced at its purchase price (see `unexplainedPositionFlows`).
+ * lot's share is priced at its purchase price (see `positionFlowsFromRows`).
  */
 function splitLeftOut(position: PositionLots, skip: ReadonlySet<string>): { valued: PositionLots; leftOutRows: Transaction[] } {
   const holdings = position.holdings.filter((h) => !skip.has(h.id))
@@ -445,21 +437,12 @@ function splitLeftOut(position: PositionLots, skip: ReadonlySet<string>): { valu
   }
 }
 
-/** `unexplainedPositionFlows` for a single holding. */
-export function unexplainedHoldingFlows(
-  holding: Holding,
-  accountId: string,
-  transactions: Transaction[],
-  skipped = false,
-): MoneyFlow[] {
-  return unexplainedPositionFlows([holding], accountId, transactions, skipped ? new Set([holding.id]) : new Set())
-}
-
 /**
  * Money in or out for the units of a position the chart values but no row
  * explains, so they'd otherwise show up as a gain (or vanish as a loss).
  * `holdings` are the position's lots in one account (see `accountPositionLots`):
  * usually one holding, or several of the same ticker that share its rows.
+ * `sortedRows` are the position's rows, oldest first.
  *
  * The chart values each lot (`portfolioDayValue`) from its purchase date up
  * to the day before it was closed, at its quantity from `lotQuantities`: the
@@ -482,16 +465,6 @@ export function unexplainedHoldingFlows(
  * before it was sold), as a sale with no row would. A lot the chart leaves out
  * (in `skip`) values nothing, so its share of the rows' units leaves again.
  */
-export function unexplainedPositionFlows(
-  holdings: Holding[],
-  accountId: string,
-  transactions: Transaction[],
-  skip: ReadonlySet<string> = new Set(),
-): MoneyFlow[] {
-  return positionFlowsFromRows(holdings, lotRows(holdings, accountId, transactions), skip)
-}
-
-/** `unexplainedPositionFlows` with the position's rows already found, oldest first. */
 function positionFlowsFromRows(holdings: Holding[], sortedRows: Transaction[], skip: ReadonlySet<string>): MoneyFlow[] {
   const rows = sortedRows.map((t) => ({ t, day: t.date.slice(0, 10) }))
   const days = [...new Set([
@@ -543,7 +516,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100 || 0
  * are part of the performance, and so are sends and receives of coins.
  *
  * Which flows the start point already holds follows how the chart values a day:
- * - Computed days (`computePortfolioAt`) and snapshots hold the cash and the
+ * - Computed days (`portfolioDayValue`) and snapshots hold the cash and the
  *   coins after every transaction dated that day or earlier, so a flow on the start day is
  *   already in the start value and isn't counted again.
  * - Today's value is the live total, which holds every transaction.

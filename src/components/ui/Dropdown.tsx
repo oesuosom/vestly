@@ -16,7 +16,6 @@ type DropdownItemDefaultProps = {
   icon: ReactNode
   label: string
   showArrow?: boolean
-  disabled?: boolean
   onClick?: () => void
 }
 
@@ -24,7 +23,6 @@ type DropdownItemCheckboxProps = {
   type: 'checkbox'
   label: string
   checked: boolean
-  disabled?: boolean
   onChange: (v: boolean) => void
 }
 
@@ -32,7 +30,6 @@ type DropdownItemRadioProps = {
   type: 'radio'
   label: string
   checked: boolean
-  disabled?: boolean
   onChange: () => void
   name?: string
   value?: string
@@ -72,14 +69,13 @@ export function DropdownItem(props: DropdownItemProps) {
   if (props.type === 'checkbox') {
     return (
       <div
-        className={`flex items-center h-8 px-2 rounded-md hover:bg-muted cursor-pointer ${props.disabled ? 'opacity-50 pointer-events-none' : ''}`}
+        className="flex items-center h-8 px-2 rounded-md hover:bg-muted cursor-pointer"
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); props.onChange(!props.checked) } }}
       >
         <Checkbox
           checked={props.checked}
           onChange={props.onChange}
           label={props.label}
-          disabled={props.disabled}
           className="w-full"
         />
       </div>
@@ -89,14 +85,13 @@ export function DropdownItem(props: DropdownItemProps) {
   if (props.type === 'radio') {
     return (
       <div
-        className={`flex items-center h-8 px-2 rounded-md hover:bg-muted cursor-pointer ${props.disabled ? 'opacity-50 pointer-events-none' : ''}`}
+        className="flex items-center h-8 px-2 rounded-md hover:bg-muted cursor-pointer"
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); props.onChange() } }}
       >
         <RadioButton
           checked={props.checked}
           onChange={props.onChange}
           label={props.label}
-          disabled={props.disabled}
           name={props.name}
           value={props.value}
           className="w-full"
@@ -108,9 +103,8 @@ export function DropdownItem(props: DropdownItemProps) {
   return (
     <button
       type="button"
-      disabled={props.disabled}
       onClick={props.onClick}
-      className={`group flex items-center gap-2 h-8 w-full px-2 rounded-md text-left hover:bg-muted cursor-pointer ${props.disabled ? 'opacity-50 pointer-events-none' : ''}`}
+      className="group flex items-center gap-2 h-8 w-full px-2 rounded-md text-left hover:bg-muted cursor-pointer"
     >
       <span className="shrink-0 size-4 flex items-center justify-center text-foregroundMuted group-hover:text-foreground transition-colors">
         {props.icon}
@@ -144,12 +138,11 @@ export function DropdownMenuGroup({ children, divider }: DropdownMenuGroupProps)
 
 type DropdownMenuProps = {
   children: ReactNode
-  className?: string
 }
 
-export function DropdownMenu({ children, className = '' }: DropdownMenuProps) {
+export function DropdownMenu({ children }: DropdownMenuProps) {
   return (
-    <div className={`bg-surface border border-borderLight rounded-xl shadow-sm flex flex-col w-44 ${className}`}>
+    <div className="bg-surface border border-borderLight rounded-xl shadow-sm flex flex-col w-44">
       {children}
     </div>
   )

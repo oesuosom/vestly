@@ -62,15 +62,4 @@ export default defineConfig([
       ],
     },
   },
-
-  {
-    // TanStack Table's `useReactTable()` returns fresh function identities each
-    // render, which this rule reports as un-memoizable. (The React Compiler
-    // itself is not enabled in vite.config.ts — eslint-plugin-react-hooks v7
-    // ships these rules regardless.) Upstream concern, nothing to fix here.
-    files: ['src/pages/Portfolio.tsx'],
-    rules: {
-      'react-hooks/incompatible-library': 'off',
-    },
-  },
 ])

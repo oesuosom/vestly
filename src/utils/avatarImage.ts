@@ -2,7 +2,7 @@
  * The profile photo as it's stored: a square JPEG small enough for settings
  * (#106). The largest avatar is 96 px, so 192 px stays sharp on 2× screens.
  */
-export const AVATAR_PX = 192
+const AVATAR_PX = 192
 
 /** The picked file couldn't be read as an image. */
 export class NotAnImageError extends Error {

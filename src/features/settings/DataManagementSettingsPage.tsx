@@ -33,10 +33,6 @@ function mergeApiKeys(imported: Settings, current: Settings): Settings {
       ...imported.priceProvider,
       apiKey: imported.priceProvider?.apiKey || current.priceProvider.apiKey,
     },
-    exchangeRateProvider: {
-      ...imported.exchangeRateProvider,
-      apiKey: imported.exchangeRateProvider?.apiKey ?? current.exchangeRateProvider.apiKey,
-    },
   }
 }
 

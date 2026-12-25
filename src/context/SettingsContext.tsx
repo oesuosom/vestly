@@ -72,10 +72,6 @@ export function migrateSettings(raw: string): Settings {
     allocationGroups,
     priceProvider: { ...DEFAULT_SETTINGS.priceProvider, ...parsed.priceProvider },
     exchangeRateProvider: { ...DEFAULT_SETTINGS.exchangeRateProvider, ...parsed.exchangeRateProvider },
-    instrumentAliases: parsed.instrumentAliases ?? DEFAULT_SETTINGS.instrumentAliases,
-    anthropicEnabled: parsed.anthropicEnabled ?? DEFAULT_SETTINGS.anthropicEnabled,
-    nbpEnabled: parsed.nbpEnabled ?? DEFAULT_SETTINGS.nbpEnabled,
-    coinGeckoEnabled: parsed.coinGeckoEnabled ?? DEFAULT_SETTINGS.coinGeckoEnabled,
     userAvatar: isImageDataUrl(parsed.userAvatar) ? parsed.userAvatar : undefined,
   }
 }
@@ -137,7 +133,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       allocationGroups: groups,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -145,7 +140,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       rebalancingThreshold: value,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -153,7 +147,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       coinGeckoApiKey: key,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -161,7 +154,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       claudeApiKey: key,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -170,7 +162,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setSettings((prev) => ({
         ...prev,
         priceProvider: { id, apiKey, enabled },
-        updatedAt: new Date().toISOString(),
       }))
     },
     []
@@ -181,7 +172,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setSettings((prev) => ({
         ...prev,
         exchangeRateProvider: { id, apiKey, enabled },
-        updatedAt: new Date().toISOString(),
       }))
     },
     []
@@ -191,7 +181,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       instrumentAliases: aliases,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -199,7 +188,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       userName: name || undefined,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -207,7 +195,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       userAvatar: avatar,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -215,7 +202,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       theme,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -223,7 +209,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       nbpEnabled: enabled,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -231,7 +216,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       coinGeckoEnabled: enabled,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 
@@ -239,7 +223,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       anthropicEnabled: enabled,
-      updatedAt: new Date().toISOString(),
     }))
   }, [])
 

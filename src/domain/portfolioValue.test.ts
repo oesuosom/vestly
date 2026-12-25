@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Holding, HoldingPricePoint, Transaction } from '@/types'
 import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
-import { computePortfolioAt, portfolioDayValue } from '@/domain/portfolioValue'
+import { portfolioDayValue } from '@/domain/portfolioValue'
 
 const TODAY = new Date('2026-06-01T12:00:00.000Z')
 
@@ -23,43 +23,49 @@ const log: Transaction[] = [
   tx({ id: 'sell', type: 'sell', date: '2026-03-01', amountPLN: 1500, quantity: 10, ticker: 'CLS', source: 'manual', affectsCash: true }),
 ]
 
-describe('computePortfolioAt — closed holdings', () => {
+/** The day's value, or undefined when no holdings were active on it. */
+const valueAt = (...args: Parameters<typeof portfolioDayValue>) => {
+  const day = portfolioDayValue(...args)
+  return day.kind === 'value' ? day.value : undefined
+}
+
+describe('portfolioDayValue — closed holdings', () => {
   it('counts a closed holding before its close date, interpolated up to the close date', () => {
     // 31 of the 59 days from 1 Jan to 1 Mar: 100 + (159 − 100) × 31/59 = 131 per share → 1 310.
     // Cash that day: 1 000 deposit − 1 000 buy = 0, so it adds nothing.
-    expect(computePortfolioAt('2026-02-01', [account], log, null, TODAY)).toBeCloseTo(1310, 9)
+    expect(valueAt('2026-02-01', [account], log, null, TODAY)).toBeCloseTo(1310, 9)
   })
 
   it('uses its cached prices when there are some', () => {
     const prices: HoldingPricePoint[] = [{ date: '2026-01-30', pricePLN: 140 }]
     const histories = new Map([['closed', prices]])
-    expect(computePortfolioAt('2026-02-01', [account], log, histories, TODAY)).toBe(1400)
+    expect(valueAt('2026-02-01', [account], log, histories, TODAY)).toBe(1400)
   })
 
   it('stops counting it on the close date, when the proceeds reach Cash', () => {
     // Holding gone; Cash = 1 000 − 1 000 + 1 500 = 1 500.
-    expect(computePortfolioAt('2026-03-01', [account], log, null, TODAY)).toBe(1500)
+    expect(valueAt('2026-03-01', [account], log, null, TODAY)).toBe(1500)
   })
 
   it('interpolates a closed crypto holding too: both ends are known', () => {
     const coin = { ...closed, id: 'coin', ticker: 'BTC', category: 'crypto' as const }
     const crypto: Account = { ...account, type: 'crypto', holdings: [], closedHoldings: [coin] }
     const cryptoLog = log.filter((t) => t.type !== 'deposit').map((t) => ({ ...t, ticker: 'BTC' }))
-    expect(computePortfolioAt('2026-02-01', [crypto], cryptoLog, null, TODAY)).toBeCloseTo(1310, 9)
+    expect(valueAt('2026-02-01', [crypto], cryptoLog, null, TODAY)).toBeCloseTo(1310, 9)
   })
 })
 
-describe('computePortfolioAt — skip', () => {
+describe('portfolioDayValue — skip', () => {
   it('leaves skipped holdings out, and keeps the rest', () => {
     const open: Holding = { ...closed, id: 'open', closedAt: undefined, currentPrice: 200 }
     const withOpen: Account = { ...account, holdings: [open], closedHoldings: [] }
-    const without = computePortfolioAt('2026-02-01', [withOpen], [], null, TODAY, new Set(['open']))
+    const without = valueAt('2026-02-01', [withOpen], [], null, TODAY, new Set(['open']))
     expect(without).toBeUndefined()
-    expect(computePortfolioAt('2026-02-01', [withOpen], [], null, TODAY)).toBeGreaterThan(0)
+    expect(valueAt('2026-02-01', [withOpen], [], null, TODAY)).toBeGreaterThan(0)
   })
 })
 
-describe('computePortfolioAt — crypto before its price history starts', () => {
+describe('portfolioDayValue — crypto before its price history starts', () => {
   // A 1 000 PLN stock with market prices and 1 BTC bought for 1 000 PLN, whose price history starts on 2 Jun.
   const stock = makeHolding({
     id: 'stock', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity: 10,
@@ -77,7 +83,7 @@ describe('computePortfolioAt — crypto before its price history starts', () => 
   const later = new Date('2026-07-01T12:00:00.000Z')
 
   it('estimates the coin on 1 Jun rather than leaving it out; 2 Jun is priced', () => {
-    expect(computePortfolioAt('2026-06-01', [both], [], histories, later)).toBe(2000)
+    expect(valueAt('2026-06-01', [both], [], histories, later)).toBe(2000)
     expect(portfolioDayValue('2026-06-01', [both], [], histories, later))
       .toEqual({ kind: 'value', value: 2000, estimated: true, pricedFrom: '2026-06-02' })
     expect(portfolioDayValue('2026-06-02', [both], [], histories, later))
@@ -87,7 +93,7 @@ describe('computePortfolioAt — crypto before its price history starts', () => 
   it('draws a straight line from the purchase price to the first known price', () => {
     const cheap: Account = { ...both, holdings: [{ ...btc, purchasePrice: 400 }] }
     // 1 Jan → 2 Jun is 152 days; 1 Apr is day 90: 400 + 600 × 90/152.
-    expect(computePortfolioAt('2026-04-01', [cheap], [], histories, later)).toBeCloseTo(400 + (600 * 90) / 152, 9)
+    expect(valueAt('2026-04-01', [cheap], [], histories, later)).toBeCloseTo(400 + (600 * 90) / 152, 9)
   })
 
   it('still counts the rest when the coin is skipped', () => {
@@ -106,7 +112,7 @@ describe('computePortfolioAt — crypto before its price history starts', () => 
   })
 })
 
-describe('computePortfolioAt — a crypto holding with no series yet', () => {
+describe('portfolioDayValue — a crypto holding with no series yet', () => {
   it('is left out while its history loads, as before', () => {
     const coin = makeHolding({
       id: 'coin', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1,
@@ -114,8 +120,8 @@ describe('computePortfolioAt — a crypto holding with no series yet', () => {
     })
     const stock: Holding = { ...coin, id: 'stock', name: 'Demo Stock', ticker: undefined, category: 'stock' }
     const both: Account = { ...account, holdings: [stock, coin], closedHoldings: [] }
-    expect(computePortfolioAt('2026-02-01', [both], [], new Map(), TODAY)).toBe(1000)
-    expect(computePortfolioAt('2026-02-01', [both], [], new Map([['coin', []]]), TODAY)).toBe(1000)
-    expect(computePortfolioAt('2026-02-01', [both], [], null, TODAY)).toBe(1000)
+    expect(valueAt('2026-02-01', [both], [], new Map(), TODAY)).toBe(1000)
+    expect(valueAt('2026-02-01', [both], [], new Map([['coin', []]]), TODAY)).toBe(1000)
+    expect(valueAt('2026-02-01', [both], [], null, TODAY)).toBe(1000)
   })
 })

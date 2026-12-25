@@ -82,33 +82,3 @@ function withEODHDSuffix(ticker: string, exchange: string): string {
 export function stockKey(ticker: string, exchange: string): string {
   return withEODHDSuffix(ticker, exchange).toUpperCase()
 }
-
-/**
- * Convert a ticker + exchange to Alpha Vantage format.
- * Alpha Vantage uses plain tickers for US stocks.
- * Polish stocks are not well-supported; logs a warning.
- */
-export function toAlphaVantageTicker(ticker: string, exchange: string): string {
-  if (exchange === 'PL') {
-    console.warn(
-      `[AlphaVantage] Polish stock "${ticker}" (exchange: PL) may not be supported. ` +
-      'Alpha Vantage has limited coverage of Warsaw Stock Exchange tickers.'
-    )
-  }
-  return ticker
-}
-
-/**
- * Convert a ticker + exchange to Tiingo format.
- * Tiingo uses plain tickers for US stocks.
- * Polish stocks are not supported; logs a warning.
- */
-export function toTiingoTicker(ticker: string, exchange: string): string {
-  if (exchange === 'PL') {
-    console.warn(
-      `[Tiingo] Polish stock "${ticker}" (exchange: PL) is not supported by Tiingo. ` +
-      'Tiingo only covers US and select international markets.'
-    )
-  }
-  return ticker.toLowerCase()
-}

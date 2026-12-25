@@ -10,15 +10,15 @@ import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
  * looked up once; what's found is saved and the split book is built again.
  */
 export function useSplitLookups(): void {
-  const { accounts, transactions, isLoading } = usePortfolio()
+  const { accounts, transactions } = usePortfolio()
   const settings = useSettings()
   const running = useRef(false)
 
   useEffect(() => {
-    if (isLoading || running.current) return
+    if (running.current) return
     running.current = true
     void lookUpMissingSplits(accounts, transactions, settings).finally(() => {
       running.current = false
     })
-  }, [accounts, transactions, settings, isLoading])
+  }, [accounts, transactions, settings])
 }

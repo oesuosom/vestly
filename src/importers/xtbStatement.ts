@@ -124,7 +124,7 @@ export function findCashOperationsSheet(wb: Workbook): WorkbookSheet | null {
 // ─────────────────────────────────────────
 
 /** The currency Vestly keeps amounts in. */
-export const HOME_CURRENCY = 'PLN'
+const HOME_CURRENCY = 'PLN'
 
 /** Currencies XTB offers accounts in, plus a few neighbours: a filename prefix outside this list is not a currency. */
 const ACCOUNT_CURRENCIES = new Set(['PLN', 'EUR', 'USD', 'GBP', 'CZK', 'HUF', 'CHF', 'RON', 'SEK', 'NOK', 'DKK'])
@@ -136,7 +136,7 @@ const ACCOUNT_CURRENCIES = new Set(['PLN', 'EUR', 'USD', 'GBP', 'CZK', 'HUF', 'C
  *   2. The file name, when it starts with a currency code: "USD_…".
  * Undefined when neither does, e.g. a CSV saved under any other name.
  */
-export function statementCurrency(wb: Workbook | null, fileName: string): string | undefined {
+function statementCurrency(wb: Workbook | null, fileName: string): string | undefined {
   for (const sheet of wb ? [...sheetNamed(wb, 'open positions'), ...wb.sheets] : []) {
     const rows = sheetCells(sheet)
     const header = rows.findIndex((r) => { const n = names(r); return n.includes('metric') && n.includes('currency') })
@@ -176,7 +176,7 @@ export function assertHomeCurrency(wb: Workbook | null, fileName: string): void 
  * Index of the Open Positions header row, or -1: the row that names an
  * `Instrument/Position`, a `Ticker`, a `Volume` and an `Open price` column.
  */
-export function openPositionsHeaderIndex(rows: readonly (readonly Cell[])[]): number {
+function openPositionsHeaderIndex(rows: readonly (readonly Cell[])[]): number {
   return rows.findIndex((row) => {
     const n = names(row)
     return n.includes('instrument/position') && n.includes('ticker') && n.includes('volume') && n.includes('open price')

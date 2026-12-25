@@ -23,7 +23,7 @@ export type ProviderSettings = Pick<
 >
 
 /** Names as Settings shows them. */
-export const PROVIDER_NAMES: Record<ProviderId, string> = {
+const PROVIDER_NAMES: Record<ProviderId, string> = {
   anthropic: 'Anthropic',
   eodhd: 'EODHD',
   yahoo: 'Yahoo Finance',
@@ -59,11 +59,9 @@ export function isProviderOn(settings: ProviderSettings, id: ProviderId): boolea
 }
 
 export class ProviderOffError extends Error {
-  readonly provider: ProviderId
   constructor(provider: ProviderId) {
     super(`${PROVIDER_NAMES[provider]} is off`)
     this.name = 'ProviderOffError'
-    this.provider = provider
   }
 }
 

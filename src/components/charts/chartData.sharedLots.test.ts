@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
-import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds, unexplainedPositionFlows } from '@/components/charts/chartData'
+import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds } from '@/components/charts/chartData'
 import { computeAccountCashBalance, getTotalValue } from '@/domain/calculations'
 
 // Made-up data only: two lots of one stock (10 and 5 units at 100 PLN) and the
@@ -95,12 +95,12 @@ describe('two lots of one ticker with imported trades', () => {
 describe('the flows of lots that share a ticker', () => {
   it('adds no money for units the shared trades explain', () => {
     const transactions = [buy('2026-01-10', 10), buy('2026-03-10', 5)]
-    expect(unexplainedPositionFlows([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10')], 'a1', transactions)).toEqual([])
-    expect(unexplainedPositionFlows([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-01-10')], 'a1', transactions)).toEqual([])
+    expect(rangeFlows([cashAccount([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10')], transactions)], transactions)).toEqual([])
+    expect(rangeFlows([cashAccount([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-01-10')], transactions)], transactions)).toEqual([])
   })
 
   it('counts lots added by hand with no trades behind them on their own, as before', () => {
-    const flows = unexplainedPositionFlows([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10', { purchasePrice: 120 })], 'a1', [])
+    const flows = rangeFlows([cashAccount([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10', { purchasePrice: 120 })], [])], [])
     expect(flows).toEqual([
       { date: '2026-01-10', amountPLN: 1000 },
       { date: '2026-03-10', amountPLN: 600 },
@@ -110,7 +110,7 @@ describe('the flows of lots that share a ticker', () => {
   it('adds nothing for a lot the trades don’t cover: only the units they say are held are valued', () => {
     // Lots of 10 and 5 but only 10 units bought: the other 5 came from nowhere.
     const transactions = [buy('2026-01-10', 10)]
-    const flows = unexplainedPositionFlows([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10')], 'a1', transactions)
+    const flows = rangeFlows([cashAccount([lot('a', 10, '2026-01-10'), lot('b', 5, '2026-03-10')], transactions)], transactions)
     expect(flows.reduce((sum, f) => sum + f.amountPLN, 0)).toBe(0)
   })
 

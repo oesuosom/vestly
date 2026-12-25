@@ -25,7 +25,7 @@ export function hasListing(holding: { ticker?: string; exchange?: string }): boo
 }
 
 /** The city each exchange is in, for labels such as "Default for London". */
-export const EXCHANGE_CITIES: Record<ExchangeCode, string> = {
+const EXCHANGE_CITIES: Record<ExchangeCode, string> = {
   US: 'New York',
   PL: 'Warsaw',
   UK: 'London',

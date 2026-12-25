@@ -25,7 +25,7 @@ const EXCHANGE_MAP: Record<string, ExchangeCode> = {
  * writes that isn't listed above is kept as it is: guessing would fetch
  * another listing's prices. `buildEMaklerImport` warns about it once.
  */
-export function normalizeEMaklerExchange(raw: string): string {
+function normalizeEMaklerExchange(raw: string): string {
   return EXCHANGE_MAP[raw.trim()] ?? raw.trim()
 }
 
@@ -34,7 +34,7 @@ export function normalizeEMaklerExchange(raw: string): string {
 // ─────────────────────────────────────────
 
 /** Decode a CP1250 (Windows-1250) encoded binary file to a UTF string. */
-export async function readCP1250(file: File): Promise<string> {
+async function readCP1250(file: File): Promise<string> {
   const buffer = await file.arrayBuffer()
   return new TextDecoder('windows-1250').decode(buffer)
 }
@@ -76,7 +76,6 @@ export type EMaklerOrderRow = {
   name: string
   exchange: string        // normalised
   side: 'buy' | 'sell'
-  quantityOrdered: number
   quantityExecuted: number
   price: number           // in currency, comma→period normalised
   currency: string
@@ -97,12 +96,9 @@ export type EMaklerFileType = 'portfolio' | 'order_history' | 'unknown'
 export function detectEMaklerFileType(text: string): EMaklerFileType {
   // Portfolio: unique column "Liczba dostępna (Blokady)"
   if (text.includes('Liczba dost') && text.includes('Kurs')) return 'portfolio'
-  // Also catch un-decoded or partial strings (fallback)
-  if (text.includes('Papier') && text.includes('Waluta') && !text.includes('Stan')) return 'portfolio'
 
   // Order history: unique column "Liczba zrealizowana"
   if (text.includes('Liczba zrealizowana') || text.includes('Historia zlece')) return 'order_history'
-  if (text.includes('Stan') && text.includes('Papier') && text.includes('K/S')) return 'order_history'
 
   return 'unknown'
 }
@@ -240,7 +236,6 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
   const iPapier  = hIdx('Papier')
   const iGielda  = hIdx('gie')      // Giełda — might decode differently
   const iKS      = hIdx('K/S')
-  const iZlec    = hIdx('zlecona')
   const iZreal   = hIdx('zrealizowana')
   const iLimit   = hIdx('Limit ceny')
   const iWaluta  = hIdx('Walut')    // eMakler's order history writes "Walute", not "Waluta"
@@ -261,7 +256,6 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
     const name            = (iPapier >= 0 ? cells[iPapier]  : cells[1]).trim()
     const rawXchg         = (iGielda >= 0 ? cells[iGielda]  : cells[2]).trim()
     const ks              = (iKS     >= 0 ? cells[iKS]      : cells[3]).trim()
-    const rawQtyOrdered   = iZlec  >= 0 ? cells[iZlec]  : cells[4]
     const rawQtyExec      = iZreal >= 0 ? cells[iZreal] : cells[5]
     const rawPrice        = iLimit >= 0 ? cells[iLimit] : cells[6]
     const currency        = (iWaluta >= 0 ? cells[iWaluta] : cells[7]).trim()
@@ -270,7 +264,6 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
     if (!name) continue
 
     const side: 'buy' | 'sell' = ks === 'K' ? 'buy' : 'sell'
-    const quantityOrdered   = parseEMaklerNumber(rawQtyOrdered)
     const quantityExecuted  = parseEMaklerNumber(rawQtyExec)
     const price             = parseEMaklerNumber(rawPrice)
     const date              = parseDDMMYYYY(rawDate)
@@ -284,7 +277,6 @@ export async function parseEMaklerOrderHistory(file: File): Promise<EMaklerOrder
       name,
       exchange,
       side,
-      quantityOrdered: isNaN(quantityOrdered) ? quantityExecuted : quantityOrdered,
       quantityExecuted,
       price,
       currency: currency || 'PLN',

@@ -3,7 +3,7 @@ import type { Account, Holding } from '@/types'
 import { applyStatementCurrencies } from '@/domain/holdingsCheck'
 import { withStatementCurrencies, type RateSource } from '@/features/import/holdingsCheckApply'
 import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
-import { parseXTBCashOperations, parseXTBCashOperationsText } from './xtbParser'
+import { parseXTBCashOperations } from './xtbParser'
 import { MIXED_MARKET_RATES, mixedMarketStatementSheets, xtbStatementFile } from './xtbStatement.fixture'
 
 // Issue #67: XTB's market suffixes and each instrument's price currency.
@@ -133,13 +133,13 @@ describe('an XTB suffix Vestly doesn’t know', () => {
     'Total,,,,-120',
   ].join('\n')
 
-  it('is kept as it is, nothing guessed', () => {
-    const r = parseXTBCashOperationsText(csv, 'xtb', new Set())
+  it('is kept as it is, nothing guessed', async () => {
+    const r = await parseXTBCashOperations(new File([csv], 'cash.csv'), 'xtb', new Set())
     expect(r.transactions.map((t) => t.exchange)).toEqual(['FR', 'FR', 'US'])
   })
 
-  it('is warned about once in the import preview', () => {
-    const r = parseXTBCashOperationsText(csv, 'xtb', new Set())
+  it('is warned about once in the import preview', async () => {
+    const r = await parseXTBCashOperations(new File([csv], 'cash.csv'), 'xtb', new Set())
     expect(r.warnings).toHaveLength(1)
     expect(r.warnings[0].message).toBe(
       'Unknown market ".FR" (Exemple SA): kept as it is, so prices for its holdings can\'t be fetched. Set the exchange on the holding to fix it.',

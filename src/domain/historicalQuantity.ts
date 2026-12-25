@@ -9,7 +9,7 @@ function normalizeName(name: string): string {
 
 /**
  * The transactions the chart counts towards a holding's quantity, on any day:
- * the ones `quantityAtDate` sums. Matching rules (in priority order), within
+ * the ones `accountQuantitiesAtDate` sums. Matching rules (in priority order), within
  * the holding's account:
  *   1. a bond buy or sale linked to a holding (`bond_holding` with
  *      `relatedHoldingId`): that holding only
@@ -19,7 +19,7 @@ function normalizeName(name: string): string {
  *   4. instrument name match: the whole name, ignoring case and extra spaces.
  *      Not a substring, so "Apple" does not pick up "Apple Hospitality REIT".
  */
-export function holdingRows(holding: Holding, accountId: string, transactions: Transaction[]): Transaction[] {
+function holdingRows(holding: Holding, accountId: string, transactions: Transaction[]): Transaction[] {
   return transactions.filter((t) => {
     if (t.accountId !== accountId) return false
 
@@ -61,11 +61,11 @@ export function rowQuantityDelta(t: Transaction): number {
 }
 
 /**
- * The quantity `quantityAtDate` gives for a holding, from its rows dated that
+ * A holding's quantity on a day, from its rows dated that
  * day or earlier (see `holdingRows`): their net units, or the holding's
  * recorded quantity when there are none, or when they net below zero.
  */
-export function quantityFromRows(holding: Holding, rowsUpToDate: Transaction[]): number {
+function quantityFromRows(holding: Holding, rowsUpToDate: Transaction[]): number {
   // No matching transactions → use the holding's recorded quantity as-is
   if (rowsUpToDate.length === 0) return holding.quantity
   const qty = rowsUpToDate.reduce((sum, t) => sum + rowQuantityDelta(t), 0)
@@ -73,27 +73,6 @@ export function quantityFromRows(holding: Holding, rowsUpToDate: Transaction[]):
   // without the corresponding buys). Fall back to the holding's recorded quantity
   // rather than clamping to zero and showing a false gap in the chart.
   return qty < 0 ? holding.quantity : qty
-}
-
-/**
- * Compute the quantity of a holding actually held at a given date,
- * reconstructed from imported transaction history (see `holdingRows`).
- *
- * If no transactions match this holding (e.g. manually-entered holding
- * with no import history), falls back to `holding.quantity`.
- *
- * Counts every matching row towards this one holding: for an account with
- * several lots of the same ticker, use `accountQuantitiesAtDate`, which
- * splits them.
- */
-export function quantityAtDate(
-  holding: Holding,
-  accountId: string,
-  transactions: Transaction[],
-  date: string,
-): number {
-  const relevant = holdingRows(holding, accountId, transactions).filter((t) => t.date.slice(0, 10) <= date)
-  return quantityFromRows(holding, relevant)
 }
 
 /**
@@ -106,7 +85,7 @@ export function quantityAtDate(
 export type PositionLots = { holdings: Holding[]; rows: Transaction[] }
 
 /** The rows of a position's lots (see `holdingRows`), each once, oldest first. */
-export function lotRows(holdings: Holding[], accountId: string, transactions: Transaction[]): Transaction[] {
+function lotRows(holdings: Holding[], accountId: string, transactions: Transaction[]): Transaction[] {
   const rows = holdings.length === 1
     ? holdingRows(holdings[0], accountId, transactions)
     : [...new Map(holdings.flatMap((h) => holdingRows(h, accountId, transactions)).map((t) => [t.id, t])).values()]
@@ -153,7 +132,7 @@ export function isLotActive(holding: Holding, date: string): boolean {
  * `rowShare` is the part of the rows' units a lot stands for: its share of the
  * split, or, on a day no lot is valued, its share among all of them. The shares
  * add up to 1, so the rows' units are accounted for once (see
- * `unexplainedPositionFlows`).
+ * `positionFlowsFromRows`).
  */
 export function lotQuantities(
   holdings: Holding[],
@@ -179,8 +158,8 @@ export function lotQuantities(
 
 /**
  * What every non-synthetic holding of the account (open and closed) holds on
- * `date`, by holding id. Like `quantityAtDate` for each, except that lots of
- * the same position share its rows instead of each counting all of them (see
+ * `date`, by holding id, from the transaction history (see `holdingRows` and
+ * `quantityFromRows`). Lots of the same position share its rows (see
  * `lotQuantities`). A lot of several that the chart doesn't value that day is 0.
  */
 export function accountQuantitiesAtDate(account: Account, transactions: Transaction[], date: string): Map<string, number> {

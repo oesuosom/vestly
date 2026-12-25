@@ -18,7 +18,7 @@ type EODHDDividend = {
  * The currency a dividend is paid in: what EODHD says (pence as GBX), else
  * the holding's own price currency (#109).
  */
-export function dividendCurrency(reported: string | null | undefined, holding: Holding): string {
+function dividendCurrency(reported: string | null | undefined, holding: Holding): string {
   return currencyCode(reported) ?? holdingPriceCurrency(holding)
 }
 

@@ -118,11 +118,6 @@ svg {
   shape-rendering: geometricPrecision;
 }
 
-/* Fix Recharts tooltip animating from top-left corner */
-.recharts-wrapper {
-  position: relative !important;
-}
-
 /* Remove the focus outline (blue border) and text/element selection on charts */
 .recharts-responsive-container,
 .recharts-responsive-container *,
@@ -132,19 +127,6 @@ svg {
   outline: none !important;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
-}
-.recharts-responsive-container:focus,
-.recharts-responsive-container *:focus,
-.recharts-wrapper:focus,
-.recharts-wrapper *:focus,
-.recharts-surface:focus,
-.recharts-responsive-container:focus-visible,
-.recharts-responsive-container *:focus-visible,
-.recharts-wrapper:focus-visible,
-.recharts-wrapper *:focus-visible,
-.recharts-surface:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
 }
 
 /* ── Slide-in panel animation (HoldingSlidePanel) ───────────────────────────── */

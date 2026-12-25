@@ -4,7 +4,7 @@ import { localDateOf } from '@/utils/today'
 // What's kept per holding, for a news view later (#134): up to 10 headlines
 // from the last 30 days, newest first.
 export const KEEP_HEADLINES = 10
-export const KEEP_DAYS = 30
+const KEEP_DAYS = 30
 
 /** The day `days` days before `now`, as `YYYY-MM-DD` in local time. */
 export function daysBefore(now: Date, days: number): string {

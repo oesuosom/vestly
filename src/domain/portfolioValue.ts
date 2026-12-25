@@ -157,7 +157,6 @@ export function portfolioDayValue(
         }
         continue
       }
-      if (holding.isSynthetic) continue
       addHolding(holding, quantities)
     }
     for (const holding of account.closedHoldings ?? []) addHolding(holding, quantities)
@@ -168,23 +167,7 @@ export function portfolioDayValue(
     : { kind: 'value', value: total, estimated }
 }
 
-/**
- * `portfolioDayValue` as a number: undefined when no holdings were active on
- * that date.
- */
-export function computePortfolioAt(
-  date: string,
-  accounts: Account[],
-  transactions: Transaction[],
-  historiesMap: Map<string, HoldingPricePoint[]> | null,
-  today: Date,
-  skip?: ReadonlySet<string>,
-): number | undefined {
-  const day = portfolioDayValue(date, accounts, transactions, historiesMap, today, skip)
-  return day.kind === 'value' ? day.value : undefined
-}
-
-/** Build the historiesMap index expected by computePortfolioAt from a HistoricalPricesCache. */
+/** Build the historiesMap index expected by `portfolioDayValue` from a HistoricalPricesCache. */
 export function buildHistoriesMap(
   historicalPrices: HistoricalPricesCache | null | undefined,
 ): Map<string, HoldingPricePoint[]> | null {

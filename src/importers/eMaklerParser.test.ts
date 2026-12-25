@@ -35,7 +35,7 @@ describe('eMakler files with a space between thousands (#101)', () => {
     ]))
 
     expect(rows).toEqual([
-      expect.objectContaining({ name: 'SAMPLE CORP', side: 'buy', quantityOrdered: 1500, quantityExecuted: 1500, price: 1234.5 }),
+      expect.objectContaining({ name: 'SAMPLE CORP', side: 'buy', quantityExecuted: 1500, price: 1234.5 }),
     ])
   })
 })

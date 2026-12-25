@@ -19,7 +19,7 @@ let settings: Settings
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
 vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
-    accounts: [account], snapshots: [], transactions: [], isLoading: false,
+    accounts: [account], snapshots: [], transactions: [],
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
     addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),

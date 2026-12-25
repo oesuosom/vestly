@@ -53,7 +53,7 @@ const insightInput: InsightInput = {
 }
 
 const accountInput: AccountInsightInput = {
-  accountName: 'Test Broker', accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
+  accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
   totalReturnPLN: 100, totalReturnPercent: 11, holdings: [],
 }
 

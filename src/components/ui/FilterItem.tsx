@@ -8,7 +8,6 @@ type FilterItemProps = {
   stackItems?: ReactNode[]
   onRemove: () => void
   onEdit: (anchor: HTMLElement) => void
-  className?: string
 }
 
 function formatValue(values: string[], valueLabel: string): string {
@@ -31,7 +30,6 @@ export function FilterItem({
   stackItems,
   onRemove,
   onEdit,
-  className = '',
 }: FilterItemProps) {
   const chipRef = useRef<HTMLDivElement>(null)
   const formattedValue = formatValue(values, valueLabel)
@@ -40,7 +38,7 @@ export function FilterItem({
   return (
     <div
       ref={chipRef}
-      className={`group relative flex h-9 rounded-full hover:bg-muted transition-colors ${className}`}
+      className="group relative flex h-9 rounded-full hover:bg-muted transition-colors"
     >
       <button
         type="button"

@@ -210,17 +210,8 @@ export function saveTransactions(transactions: Transaction[]): void {
   writeKey(KEYS.TRANSACTIONS, transactions)
 }
 
-/** Read the schema version from localStorage. */
-export function getSchemaVersion(): SchemaVersion {
-  return readKey<SchemaVersion>(KEYS.VERSION, {
-    version: '1.0.0',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  })
-}
-
 /** Write the schema version to localStorage. */
-export function saveSchemaVersion(version: SchemaVersion): void {
+function saveSchemaVersion(version: SchemaVersion): void {
   writeKey(KEYS.VERSION, version)
 }
 

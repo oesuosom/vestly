@@ -17,13 +17,10 @@ export function HoldingSyncStep({
   rows,
   onConfirm,
   onSkip,
-  footerLabel,
 }: {
   rows: HoldingSyncRow[]
   onConfirm: () => void
   onSkip: () => void
-  /** Source label in the footer's left slot, where the flow has one. */
-  footerLabel?: string
 }) {
   const actionable = actionableSyncRows(rows)
   const flagged = rows.filter((r) => r.kind === 'unexplained')
@@ -98,8 +95,7 @@ export function HoldingSyncStep({
         )}
       </ImportScrollBody>
 
-      <div className="border-t border-borderLight p-5 flex items-center gap-2">
-        <p className="flex-1 min-w-0 truncate text-sm font-medium text-accent tracking-[-0.35px]">{footerLabel}</p>
+      <div className="border-t border-borderLight p-5 flex items-center justify-end gap-2">
         {actionable.length > 0 ? (
           <>
             <Button variant="secondary" onClick={onSkip} className="w-20">Skip</Button>

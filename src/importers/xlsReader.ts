@@ -123,7 +123,7 @@ function workbookFromSheetJS(wb: import('xlsx').WorkBook): Workbook {
       const row: CellValue[] = []
       for (let c = 0; c <= range.e.c; c++) {
         const cell = sheet[encodeCell(r, c)] as import('xlsx').CellObject | undefined
-        row[c] = cellValue(cell, date1904)
+        row[c] = cellValue(cell)
       }
       while (row.length > 0 && row[row.length - 1] === null) row.pop()
       if (typeof row[0] === 'string' && ACCOUNT_NUMBER_LABEL.test(row[0])) row.length = 1
@@ -134,17 +134,12 @@ function workbookFromSheetJS(wb: import('xlsx').WorkBook): Workbook {
   return { sheets, date1904 }
 }
 
-function cellValue(cell: import('xlsx').CellObject | undefined, date1904: boolean): CellValue {
+function cellValue(cell: import('xlsx').CellObject | undefined): CellValue {
   if (!cell || cell.v === undefined) return null
   switch (cell.t) {
     case 'n': return cell.v as number
     case 's': return cell.v as string
     case 'b': return cell.v as boolean
-    case 'd': {
-      // Only when a file stores ISO dates (t="d"); counted back to a serial so every date reads alike.
-      const ms = (cell.v as Date).getTime()
-      return ms / MS_PER_DAY + (date1904 ? EPOCH_1904 : EPOCH_1900)
-    }
     default: return null // errors ('e') and stubs ('z')
   }
 }

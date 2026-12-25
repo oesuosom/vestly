@@ -2,19 +2,16 @@ import { useMemo, useState } from 'react'
 import {
   Area,
   AreaChart,
-  CartesianGrid,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
   YAxis,
 } from 'recharts'
 import type { Account, HistoricalPricesCache, Snapshot, Transaction } from '@/types'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import type { DateRange } from '@/types'
 import { ChartTooltip } from './ChartTooltip'
-import { buildChartData, emptyChartMessage, isShortRange, splitEstimated, type ChartPoint } from './chartData'
-import { formatChartDate } from '@/utils/formatters'
-import { colors, textColors } from '@/utils/tokens'
+import { buildChartData, emptyChartMessage, splitEstimated, type ChartPoint } from './chartData'
+import { colors } from '@/utils/tokens'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 type PortfolioAreaChartProps = {
@@ -32,9 +29,7 @@ type PortfolioAreaChartProps = {
   /** Points already built with buildChartData from the same inputs, when the caller needs them too. */
   chartData?: ChartPoint[]
   minimal?: boolean
-  simplified?: boolean
 }
-
 
 /**
  * Custom Tooltip cursor: a vertical line that fades out at the top and bottom
@@ -147,7 +142,6 @@ export function PortfolioAreaChart({
   coverage,
   chartData: precomputed,
   minimal = false,
-  simplified = false,
 }: PortfolioAreaChartProps) {
   const chartData = useMemo(
     () => precomputed ?? buildChartData({ snapshots, accounts, transactions, dateRange, historicalPrices, coverage }),
@@ -175,8 +169,6 @@ export function PortfolioAreaChart({
   const empty = emptyChartMessage(chartData)
   if (empty) return <EmptyState title={empty.title} description={empty.body} />
 
-  const short = isShortRange(dateRange)
-
   if (minimal) {
     return (
       <ResponsiveContainer width="100%" height={180}>
@@ -196,65 +188,20 @@ export function PortfolioAreaChart({
     )
   }
 
-  if (simplified) {
-    return (
-      <ResponsiveContainer width="100%" height={384}>
-        <AreaChart data={seriesData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
-          <YAxis domain={yDomain} hide />
-          <Tooltip
-            isAnimationActive={false}
-            cursor={<GradientCursor color={colors.accent} gradientId="cursorFadeSimplified" />}
-            content={<ChartTooltip />}
-          />
-          {lineAreas({
-            hasEstimates, stroke: colors.foreground, fill: 'transparent',
-            animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
-          })}
-        </AreaChart>
-      </ResponsiveContainer>
-    )
-  }
-
   return (
-    <div className="relative">
-      <ResponsiveContainer width="100%" height={280}>
-        <AreaChart data={seriesData} margin={{ top: 10, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
-          <defs>
-            <linearGradient id="portfolioFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={colors.accent} stopOpacity={0.15} />
-              <stop offset="100%" stopColor={colors.accent} stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke={colors.border} vertical={false} />
-          <XAxis
-            dataKey="date"
-            tick={{ fontSize: 11, fill: textColors.accent }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(value: string) => formatChartDate(value, short)}
-          />
-          <YAxis
-            domain={yDomain}
-            tick={{ fontSize: 11, fill: textColors.accent, fontFamily: 'Geist Mono, monospace' }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(value: number) => {
-              if (value >= 1000) return `${Math.round(value / 1000)}k`
-              return String(value)
-            }}
-            width={50}
-          />
-          <Tooltip
-            isAnimationActive={false}
-            cursor={<GradientCursor color={colors.accent} gradientId="cursorFadeMain" />}
-            content={<ChartTooltip />}
-          />
-          {lineAreas({
-            hasEstimates, stroke: colors.accent, fill: 'url(#portfolioFill)',
-            animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
-          })}
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+    <ResponsiveContainer width="100%" height={384}>
+      <AreaChart data={seriesData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
+        <YAxis domain={yDomain} hide />
+        <Tooltip
+          isAnimationActive={false}
+          cursor={<GradientCursor color={colors.accent} gradientId="cursorFade" />}
+          content={<ChartTooltip />}
+        />
+        {lineAreas({
+          hasEstimates, stroke: colors.foreground, fill: 'transparent',
+          animate: animateOnce, onAnimationEnd: () => setAnimateOnce(false),
+        })}
+      </AreaChart>
+    </ResponsiveContainer>
   )
 }

@@ -20,7 +20,6 @@ vi.mock('@/pages/Overview', () => ({
 vi.mock('@/pages/Portfolio', () => ({ Portfolio: () => null }))
 vi.mock('@/pages/Activity', () => ({ Activity: () => null }))
 vi.mock('@/pages/AccountDetail', () => ({ AccountDetail: () => null }))
-vi.mock('@/dev/DevShowcase', () => ({ DevShowcase: () => null }))
 vi.mock('@/features/settings/SettingsDialog', () => ({
   SettingsDialog: ({ isOpen, page, onClose }: { isOpen: boolean; page?: string; onClose: () => void }) =>
     isOpen ? (

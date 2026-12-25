@@ -4,7 +4,6 @@ import { ACCOUNT_ICON_REGISTRY, TYPE_COLORS, TYPE_DEFAULTS } from './accountIcon
 
 type AccountIconProps = {
   account: Account
-  className?: string
   /** `lg` scales the badge up for the account preview (icon 32 / p-3 / rounded-xl). */
   size?: 'default' | 'lg'
   /** Crossfade the colour and glyph when the account type/icon changes (preview use). */
@@ -13,7 +12,7 @@ type AccountIconProps = {
   pulse?: boolean
 }
 
-export function AccountIcon({ account, className, size = 'default', animateSwap = false, pulse = false }: AccountIconProps) {
+export function AccountIcon({ account, size = 'default', animateSwap = false, pulse = false }: AccountIconProps) {
   const Icon =
     (account.iconId && ACCOUNT_ICON_REGISTRY[resolveIconId(account.iconId)]) ||
     TYPE_DEFAULTS[account.type]
@@ -22,7 +21,7 @@ export function AccountIcon({ account, className, size = 'default', animateSwap 
   const iconPx = isLg ? 32 : 20
   return (
     <div
-      className={`${isLg ? 'p-3 rounded-xl' : 'p-2 rounded-lg'} shrink-0 ${animateSwap ? 'account-icon-badge ' : ''}${className ?? ''}`}
+      className={`${isLg ? 'p-3 rounded-xl' : 'p-2 rounded-lg'} shrink-0 ${animateSwap ? 'account-icon-badge ' : ''}`}
       style={{ backgroundColor: bg, color: icon, transform: pulse ? 'scale(1.08)' : undefined }}
     >
       {animateSwap ? (

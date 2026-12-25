@@ -57,7 +57,6 @@ export function canFetchHistory(holding: Holding, settings: ProviderSettings): b
 
 /** Holdings whose value the chart draws from a fetched price series. */
 export function needsFetchedHistory(holding: Holding): boolean {
-  if (holding.isSynthetic) return false
   return holding.category === 'crypto' || hasListing(holding)
 }
 
@@ -66,8 +65,7 @@ export function offProvidersFor(holding: Holding, settings: ProviderSettings): P
   if (canFetchHistory(holding, settings)) return []
   if (holding.category === 'crypto') return ['coingecko']
   if (!isProviderOn(settings, 'eodhd') && !isProviderOn(settings, 'yahoo')) return ['yahoo', 'eodhd']
-  if (holding.exchange && holdingPriceCurrency(holding) !== 'PLN' && !isProviderOn(settings, 'nbp')) return ['nbp']
-  return []
+  return ['nbp']
 }
 
 export function getHistoryCoverage(

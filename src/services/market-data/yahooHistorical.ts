@@ -19,7 +19,7 @@ const YAHOO_BASE = '/api/yahoo'
  * (or on query2) doesn't help. The dev proxy connects like Chrome (impit, in
  * vite.config.ts), so this shouldn't happen unless Yahoo changes its checks.
  */
-export class YahooRefusedError extends Error {
+class YahooRefusedError extends Error {
   constructor(symbol: string) {
     super(`Yahoo refused the request for ${symbol} (HTTP 429)`)
     this.name = 'YahooRefusedError'
@@ -53,7 +53,7 @@ type YahooHistoricalResponse = {
  * and Polish holidays, so a trading day abroad can need the rate from a few
  * days before; anything older is no rate at all.
  */
-export const MAX_RATE_AGE_DAYS = 14
+const MAX_RATE_AGE_DAYS = 14
 
 /** `yyyy-MM-dd` `days` days before `date`. */
 function daysBefore(date: string, days: number): string {
@@ -341,7 +341,7 @@ function mergeHistories(
  * it was recorded converted with the market's currency as it was then: PLN for
  * Warsaw, EUR for XETRA, USD for everything else.
  */
-export function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, holding: Holding): string {
+function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, holding: Holding): string {
   if (entry?.currency) return entry.currency
   return holding.exchange === 'PL' ? 'PLN' : holding.exchange === 'XETRA' ? 'EUR' : 'USD'
 }
@@ -352,7 +352,7 @@ export function cachedSeriesCurrency(entry: HoldingPriceHistory | undefined, hol
  * for the cached series (it counts until it's saved on the holding), else
  * the market's default.
  */
-export function expectedSeriesCurrency(holding: Holding, entry: HoldingPriceHistory | undefined): string {
+function expectedSeriesCurrency(holding: Holding, entry: HoldingPriceHistory | undefined): string {
   return knownPriceCurrency(holding) ?? entry?.reportedCurrency ?? holdingPriceCurrency(holding)
 }
 
@@ -363,7 +363,7 @@ export function expectedSeriesCurrency(holding: Holding, entry: HoldingPriceHist
  * (`rescaleFactor`). Undefined when the series is fine or has to be fetched
  * again.
  */
-export function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | undefined): HoldingPriceHistory | undefined {
+function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | undefined): HoldingPriceHistory | undefined {
   if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return undefined
   const from = cachedSeriesCurrency(entry, holding)
   const to = expectedSeriesCurrency(holding, entry)
@@ -403,7 +403,7 @@ export function askedRecently(entry: HoldingPriceHistory | undefined, options: {
  * Which stock a holding's prices are for (`stockKey`), or for crypto which
  * coin; undefined when it has none to fetch (bonds, an unknown coin).
  */
-export function historyStock(holding: Holding): string | undefined {
+function historyStock(holding: Holding): string | undefined {
   if (holding.category === 'crypto') {
     const coin = holding.ticker && getCoinGeckoId(holding.ticker.replace(/-USD$/, ''))
     return coin ? `coin:${coin}` : undefined
@@ -541,7 +541,7 @@ export async function buildHistoricalPricesCache(
   // Closed holdings are never fetched — they have no price to refresh — but the
   // series cached while they were open is kept, so the chart's history before
   // the close date stays on real prices. Without one the chart interpolates
-  // up to the close date (computePortfolioAt).
+  // up to the close date (portfolioDayValue).
   for (const holding of accounts.flatMap((a) => a.closedHoldings ?? [])) {
     const cachedPrices = reuseMap.get(holding.id)?.prices ?? []
     if (cachedPrices.length > 0) histories.push(kept(holding.id))

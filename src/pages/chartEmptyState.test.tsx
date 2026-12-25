@@ -27,7 +27,7 @@ function seed(holdings: Holding[], snapshots: Snapshot[]) {
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
-    accounts: data.accounts, snapshots: data.snapshots, transactions: [], isLoading: false,
+    accounts: data.accounts, snapshots: data.snapshots, transactions: [],
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
     addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),

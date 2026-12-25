@@ -49,7 +49,7 @@ export function feeClue(row: FeeRow): FeeMethod | null {
  * decimals), plus a grosz per row in coins: the statement's fee is a grosz
  * below the one Revolut charged, so an "out" row's coins are that much off.
  */
-export function sideTolerance(rows: FeeRow[]): number {
+function sideTolerance(rows: FeeRow[]): number {
   return 1e-8 * (rows.length + 1) + rows.reduce((t, r) => t + (r.value > 0 ? (0.01 * r.quantity) / r.value : 0), 0)
 }
 
@@ -76,7 +76,6 @@ const MAX_SOLUTIONS = 500
  * follow their clues).
  */
 export function solveFeeMethods(type: 'buy' | 'sell', rows: FeeRow[], fixed: number, total: number): SideSolution {
-  if (rows.length === 0) return { methods: [], matched: Math.abs(fixed - total) <= sideTolerance([]) }
   const out = rows.map((r) => coinsMoved(type, r, 'out'))
   const diff = rows.map((r, i) => Math.abs(coinsMoved(type, r, 'top') - out[i]))
   // "top" moves more coins on a buy and fewer on a sell.

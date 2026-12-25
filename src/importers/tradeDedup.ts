@@ -47,50 +47,6 @@ function isTrade(t: Transaction): boolean {
   return t.type === 'buy' || t.type === 'sell'
 }
 
-/**
- * Find an existing transaction that looks like the same real-world trade as
- * `candidate`.
- *
- * Two trades match when all of the following hold:
- *   • same account and same type (buy/sell)
- *   • same ticker, case-insensitive (both must have one)
- *   • quantity equal within {@link QTY_EPSILON}
- *   • `amountPLN` equal within {@link AMOUNT_EPSILON}
- *   • dates within {@link DATE_TOLERANCE_MS}
- *
- * Returns the first match, or null. Transactions sharing `candidate`'s
- * `externalId` are ignored — those are exact-ID duplicates, which the calling
- * parser already handles and reports separately.
- */
-export function findDuplicateTrade(
-  candidate: Transaction,
-  existing: Transaction[],
-): Transaction | null {
-  if (!isTrade(candidate)) return null
-  if (candidate.quantity == null || !candidate.ticker) return null
-
-  const ticker = candidate.ticker.toUpperCase()
-  const time = new Date(candidate.date).getTime()
-  if (Number.isNaN(time)) return null
-
-  for (const t of existing) {
-    if (t.externalId === candidate.externalId) continue
-    if (t.accountId !== candidate.accountId) continue
-    if (t.type !== candidate.type) continue
-    if (t.quantity == null || !t.ticker) continue
-    if (t.ticker.toUpperCase() !== ticker) continue
-    if (Math.abs(t.quantity - candidate.quantity) > QTY_EPSILON) continue
-    if (Math.abs(t.amountPLN - candidate.amountPLN) > AMOUNT_EPSILON) continue
-
-    const otherTime = new Date(t.date).getTime()
-    if (Number.isNaN(otherTime)) continue
-    if (Math.abs(otherTime - time) > DATE_TOLERANCE_MS) continue
-
-    return t
-  }
-  return null
-}
-
 // ─────────────────────────────────────────
 // Orders: fills and their commission
 // ─────────────────────────────────────────

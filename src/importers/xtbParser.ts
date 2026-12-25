@@ -131,7 +131,7 @@ function typeForRow(rawType: string, amount: number): TransactionType | undefine
  * Amsterdam (see `exchangeFromXTBSuffix`). A suffix we don't know is kept as
  * it is; the import preview warns about it once (see {@link unknownMarketWarnings}).
  */
-export function xtbExchange(suffix: string): string {
+function xtbExchange(suffix: string): string {
   return exchangeFromXTBSuffix(suffix) ?? suffix
 }
 
@@ -145,8 +145,6 @@ export type TradeComment = {
   exchange?: string
   /** Units in this row. */
   quantity: number
-  /** Units in the whole order, when the row is one fill of it ("0.5/2.5"). */
-  orderQuantity?: number
   pricePerUnitOriginal: number
 }
 
@@ -173,7 +171,6 @@ export function parseTradeComment(comment: string): TradeComment | null {
     side: m[2] as TradeComment['side'],
     ...(m[3] && { ticker: m[3], exchange: xtbExchange(m[4]) }),
     quantity,
-    ...(m[6] && { orderQuantity: parseFloat(m[6]) }),
     pricePerUnitOriginal: parseFloat(m[7]),
   }
 }
@@ -185,7 +182,7 @@ export function parseTradeComment(comment: string): TradeComment | null {
  *   "AGNC.US USD WHT 15%"      → { ticker: "AGNC", exchange: "US" }
  *   "KRU.PL ..."               → { ticker: "KRU",  exchange: "PL" }
  */
-export function parseTickerFromComment(comment: string): {
+function parseTickerFromComment(comment: string): {
   ticker: string
   exchange: string
 } | null {
@@ -413,18 +410,6 @@ export async function parseXTBCashOperations(
   assertHomeCurrency(null, file.name)
   table = cashOperationsFromCSV(await readTextFile(file))
   return parseCashOperationsTable(table, accountId, existingExternalIds, accounts, instrumentAliases, existingTransactions)
-}
-
-/** {@link parseXTBCashOperations} on a CSV's text. */
-export function parseXTBCashOperationsText(
-  text: string,
-  accountId: string,
-  existingExternalIds: Set<string>,
-  accounts?: Account[],
-  instrumentAliases?: Record<string, InstrumentAlias>,
-  existingTransactions?: Transaction[]
-): ParseResult {
-  return parseCashOperationsTable(cashOperationsFromCSV(text), accountId, existingExternalIds, accounts, instrumentAliases, existingTransactions)
 }
 
 /** The parser proper, on the table from either source. */

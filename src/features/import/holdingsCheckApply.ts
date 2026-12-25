@@ -40,8 +40,7 @@ import { ADJUSTMENT_NOTE, isAdjustmentRow } from '@/importers/revolutStatementIm
  */
 
 /** The note on shares received without a purchase. */
-export const FREE_SHARES_NOTE = 'Received without a purchase (free shares or a spin-off)'
-
+const FREE_SHARES_NOTE = 'Received without a purchase (free shares or a spin-off)'
 
 export type RateSource = {
   /** NBP's table A on the day (or the last day before it): code → PLN. */
@@ -168,7 +167,6 @@ export async function applyHoldingsCheck({
     if (s.currency === 'PLN') return { currency: 'PLN', divisor: 1 }
     if (s.currency && rates) return { currency: rateCurrency(s.currency), divisor: unitsPerRateUnit(s.currency) }
     const rate = s.rateToPLN
-    if (rate !== undefined && Math.abs(rate - 1) < 0.04) return { currency: 'PLN', divisor: 1 }
     if (!rates) throw new Error('NBP is off, so the open price can’t be converted to PLN.')
     table ??= await rates.table(check.asOf)
     const found = rate !== undefined ? currencyForRate(rate, table) : null

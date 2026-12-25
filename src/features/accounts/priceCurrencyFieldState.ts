@@ -3,10 +3,10 @@ import { PENCE, marketDefaultCurrency, priceCurrencyOrigin, type PriceCurrencyOr
 import { exchangeCity } from '@/domain/exchanges'
 
 /** The price currencies the holding form offers, in menu order. */
-export const PRICE_CURRENCIES = ['USD', 'EUR', 'GBP', PENCE, 'PLN'] as const
+const PRICE_CURRENCIES = ['USD', 'EUR', 'GBP', PENCE, 'PLN'] as const
 
 /** How a currency reads in the form: pence spelled out, ISO codes as they are. */
-export function currencyLabel(currency: string): string {
+function currencyLabel(currency: string): string {
   return currency === PENCE ? 'GBX (pence)' : currency
 }
 
@@ -16,7 +16,6 @@ export type LearnedCurrency = { currency: string; source?: CurrencySource }
 export type PriceCurrencyFieldState = {
   /** The currency that applies: chosen, else learned, else the market's default. */
   effective: string
-  origin: PriceCurrencyOrigin
   /** The badge in the field: where the currency comes from. */
   badge: string
   /** The menu's top group: a title and one line of detail. */
@@ -88,12 +87,11 @@ export function priceCurrencyFieldState(
 
   if (origin === 'chosen') {
     if (learned) {
-      return { effective, origin, badge, title: 'Chosen by you', detail: learnedDetail(learned), resetLabel: learnedReset(learned) }
+      return { effective, badge, title: 'Chosen by you', detail: learnedDetail(learned), resetLabel: learnedReset(learned) }
     }
     const fallbackLabel = currencyLabel(fallback)
     return {
       effective,
-      origin,
       badge,
       title: 'Chosen by you',
       detail: city ? `Default for ${city} is ${fallbackLabel}.` : `Default is ${fallbackLabel}.`,
@@ -103,13 +101,12 @@ export function priceCurrencyFieldState(
   if (origin === 'default') {
     return {
       effective,
-      origin,
       badge,
       title: city ? `Default for ${city}` : `Default (${currencyLabel(fallback)})`,
       detail: 'Follows the exchange.',
     }
   }
-  return { effective, origin, badge, title: LEARNED_TITLES[origin], detail: 'Pick another to override it.' }
+  return { effective, badge, title: LEARNED_TITLES[origin], detail: 'Pick another to override it.' }
 }
 
 /** The menu's currencies: the usual five, plus any other the holding already uses (e.g. CHF from a statement). */

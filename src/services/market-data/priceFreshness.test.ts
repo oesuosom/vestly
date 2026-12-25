@@ -60,7 +60,7 @@ describe('opening Overview', () => {
     expect(first.updates?.map((u) => u.price)).toEqual([50, 50])
 
     later(22)
-    expect((await open(aaa, bbb)).fromCache).toBe(true)
+    expect((await open(aaa, bbb)).updates).toBeUndefined()
     expect(askedSince()).toEqual([])
 
     later(2)

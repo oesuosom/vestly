@@ -4,6 +4,9 @@ import { Button, type ButtonVariant } from '@/components/ui/Button'
 import { Cross } from '@/generated/icons'
 import { useEnterExit } from '@/hooks/useEnterExit'
 
+/** How long a toast stays up. */
+const TOAST_MS = 5000
+
 type ToastProps = {
   isOpen: boolean
   onClose: () => void
@@ -11,7 +14,6 @@ type ToastProps = {
   onUndo?: () => void
   /** Optional secondary action button rendered alongside Undo. Defaults to the destructive variant. */
   action?: { label: string; onClick: () => void; variant?: ButtonVariant }
-  duration?: number
 }
 
 export function Toast({
@@ -20,7 +22,6 @@ export function Toast({
   message,
   onUndo,
   action,
-  duration = 5000,
 }: ToastProps) {
   // The toast unmounts as soon as `isOpen` turns off, so its slide-out plays
   // *before* that: dismissing sets `leaving`, and onClose fires 200ms later.
@@ -43,8 +44,8 @@ export function Toast({
         setLeaving(true)
         setTimeout(onClose, 200) // wait for slide-out
       }
-    }, duration)
-  }, [duration, onClose])
+    }, TOAST_MS)
+  }, [onClose])
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {

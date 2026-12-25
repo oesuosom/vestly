@@ -2,7 +2,6 @@ import { colors, textColors, z } from './src/utils/tokens.ts'
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./src/**/*.{ts,tsx}'],
   // No `darkMode` key: Tailwind 4 takes the dark variant from
   // `@variant dark (&:where(.dark, .dark *))` in src/app/index.css, and a
   // `darkMode` here has no effect (verified — output CSS is byte-identical).
@@ -22,5 +21,4 @@ export default {
       },
     },
   },
-  plugins: [],
 }

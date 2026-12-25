@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseRevolutStatement } from '@/importers/revolutStatement'
 import { buildStatementTransactions, planStatementRows } from '@/importers/revolutStatementImport'
 import { HEADER, TX_HEADER } from '@/importers/revolutStatement.fixture'
@@ -7,17 +7,9 @@ import { transactionDay } from '@/domain/transactionDay'
 // Pin the zone before anything in this file creates a Date (vi.hoisted runs
 // ahead of the imports). Restored after the file's tests.
 // The app's tsconfig has no Node types, so reach `process` through globalThis.
-const originalTZ = vi.hoisted(() => {
+vi.hoisted(() => {
   const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
-  const previous = env.TZ
   env.TZ = 'Europe/Warsaw'
-  return previous
-})
-
-afterAll(() => {
-  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
-  if (originalTZ === undefined) delete env.TZ
-  else env.TZ = originalTZ
 })
 
 const pages = [

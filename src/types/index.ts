@@ -50,8 +50,6 @@ export type AssetCategory =
   | 'crypto'
   | 'cash'
 
-export type BondSubType = 'government' | 'corporate'
-
 /** Where a holding's price currency was learned: an XTB statement, an eMakler file, or Yahoo's price data. */
 export type CurrencySource = 'xtb' | 'emakler' | 'yahoo'
 
@@ -80,7 +78,6 @@ export type Holding = {
    */
   chosenCurrency?: string
   category: AssetCategory
-  bondSubType?: BondSubType // only relevant when category === 'bond'
   quantity: number
   purchasePrice: number
   currentPrice: number
@@ -172,8 +169,6 @@ export type Settings = {
   userName?: string
   userAvatar?: string
   theme: ThemeMode
-  createdAt: string
-  updatedAt: string
 }
 
 export const DEFAULT_ALLOCATION_GROUPS: AllocationGroup[] = [
@@ -197,7 +192,6 @@ export const DEFAULT_SETTINGS: Settings = {
   // Providers that need no key start on; Anthropic and EODHD stay off until switched on.
   exchangeRateProvider: {
     id: 'yahoo',
-    apiKey: undefined,
     enabled: true,
   },
   nbpEnabled: true,
@@ -206,8 +200,6 @@ export const DEFAULT_SETTINGS: Settings = {
   userName: undefined,
   userAvatar: undefined,
   theme: 'light',
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
 }
 
 // ─────────────────────────────────────────

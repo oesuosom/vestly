@@ -23,14 +23,6 @@ export type KnownFormat = {
   transform?: Record<string, (val: string, row: Record<string, string>) => string | number>
 }
 
-export type CSVParseResult = {
-  format: KnownFormat | null
-  headers: string[]
-  holdings: Holding[]
-  errors: { row: number; reason: string }[]
-  rawRows: Record<string, string>[]
-}
-
 // ─────────────────────────────────────────
 // Polish government bond duration lookup
 // ─────────────────────────────────────────
@@ -80,7 +72,7 @@ function calculateBondPurchaseDate(ticker: string, maturityDate: string): string
 // Known broker formats
 // ─────────────────────────────────────────
 
-export const KNOWN_FORMATS: KnownFormat[] = [
+const KNOWN_FORMATS: KnownFormat[] = [
   {
     id: 'pko_ike',
     name: 'PKO IKE (Obligacje Skarbowe)',
@@ -159,7 +151,6 @@ function splitCSVLine(line: string, separator: string): string[] {
  */
 export function parseCSVRaw(text: string): { headers: string[]; rows: Record<string, string>[] } {
   const lines = text.trim().split(/\r?\n/)
-  if (lines.length === 0) return { headers: [], rows: [] }
 
   // Detect separator from header line
   const separator = lines[0].includes(';') ? ';' : ','
@@ -363,40 +354,4 @@ export function matchHoldings(
   const toRemove = existingHoldings.filter((h) => unmatchedExisting.has(h.id))
 
   return { toUpdate, toAdd, toRemove }
-}
-
-// ─────────────────────────────────────────
-// Main parse entry point
-// ─────────────────────────────────────────
-
-/**
- * Full CSV parse pipeline:
- * 1. Split text into headers + rows
- * 2. Detect known format (or use userMapping)
- * 3. Apply mapping + transforms
- * 4. Return holdings + errors
- */
-export function parseCSV(
-  text: string,
-  accountId: string,
-  category: AssetCategory,
-  userMapping?: ColumnMapping
-): CSVParseResult {
-  const { headers, rows } = parseCSVRaw(text)
-
-  if (headers.length === 0 || rows.length === 0) {
-    return { format: null, headers, holdings: [], errors: [{ row: 0, reason: 'File is empty or has no data rows' }], rawRows: rows }
-  }
-
-  const format = detectFormat(headers)
-
-  const mapping = userMapping ?? format?.mapping
-  if (!mapping) {
-    return { format, headers, holdings: [], errors: [], rawRows: rows }
-  }
-
-  const transforms = userMapping ? undefined : format?.transform
-  const { holdings, errors } = applyMapping(rows, mapping, transforms, category, accountId)
-
-  return { format, headers, holdings, errors, rawRows: rows }
 }
