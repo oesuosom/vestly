@@ -115,6 +115,12 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/bankier/, ''),
       },
+      // The Polish parliament's legal acts API: official IKE/IKZE limits (#232).
+      '/api/sejm': {
+        target: 'https://api.sejm.gov.pl',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/sejm/, ''),
+      },
     },
   },
   build: {

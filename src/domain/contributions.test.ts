@@ -95,8 +95,12 @@ describe('contributionStatus', () => {
     expect(contributionStatus(accounts, [], contributions, 'ike', 2026)).toEqual({ limitPLN: 20000, contributedPLN: 2500 })
   })
 
-  it('is undefined while no limit is set for the year', () => {
-    expect(contributionStatus(accounts, [], contributions, 'ikze', 2026)).toBeUndefined()
-    expect(contributionStatus(accounts, [], { ...contributions, ike: [{ year: 2026, limit: 0 }] }, 'ike', 2026)).toBeUndefined()
+  it('uses the official limit when none is typed in for the year (#232)', () => {
+    expect(contributionStatus(accounts, [], contributions, 'ikze', 2026)).toEqual({ limitPLN: 11304, contributedPLN: 0 })
+    expect(contributionStatus(accounts, [], { ...contributions, ike: [{ year: 2026, limit: 0 }] }, 'ike', 2026)).toEqual({ limitPLN: 28260, contributedPLN: 2500 })
+  })
+
+  it("is undefined while the year's limit is neither typed in nor known", () => {
+    expect(contributionStatus(accounts, [], contributions, 'ike', 2030)).toBeUndefined()
   })
 })

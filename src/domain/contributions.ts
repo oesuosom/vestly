@@ -1,4 +1,5 @@
 import type { Account, ContributionTracking, Transaction } from '@/types'
+import { BUILT_IN_LIMITS, yearLimit, type OfficialLimits } from '@/domain/contributionLimits'
 import { transactionDay } from '@/domain/transactionDay'
 
 export type ContributionAccountType = 'ike' | 'ikze'
@@ -71,8 +72,9 @@ export type ContributionStatus = { limitPLN: number; contributedPLN: number }
 
 /**
  * This year's limit and how much of it is used, for IKE or IKZE. Undefined
- * while no limit is set for the year. Only the limit comes from the stored
- * settings; how much is used is always worked out from the accounts (#117).
+ * while the year's limit isn't known. The limit is the one typed in, else the
+ * official one (#232); how much is used is always worked out from the accounts
+ * (#117).
  */
 export function contributionStatus(
   accounts: Account[],
@@ -80,8 +82,9 @@ export function contributionStatus(
   contributions: ContributionTracking,
   accountType: ContributionAccountType,
   year = new Date().getFullYear(),
+  official: OfficialLimits | undefined = BUILT_IN_LIMITS[year],
 ): ContributionStatus | undefined {
-  const limitPLN = contributions[accountType].find((e) => e.year === year)?.limit ?? 0
-  if (limitPLN <= 0) return undefined
-  return { limitPLN, contributedPLN: contributedThisYear(accounts, transactions, accountType, year) }
+  const limit = yearLimit(contributions, accountType, official, year)
+  if (!limit) return undefined
+  return { limitPLN: limit.limitPLN, contributedPLN: contributedThisYear(accounts, transactions, accountType, year) }
 }
