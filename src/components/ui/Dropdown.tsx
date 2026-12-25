@@ -239,36 +239,14 @@ type DropdownProps = {
   onChange: (value: string) => void
   /** Optional form label rendered above the trigger */
   label?: string
-  /** Optional error message rendered below the trigger */
-  error?: string
-  /** Extra classes applied to the trigger button */
-  className?: string
-  /**
-   * 'sm' (default) — px-3 py-2 text-sm, matches filter bar & form fields
-   * 'xs' — px-2 py-1 text-xs, for compact table-cell selects
-   */
-  size?: 'sm' | 'xs'
   /**
    * 'default' — bordered, self-contained trigger.
    * 'cell' — borderless trigger that fills its table cell (the whole cell acts
-   *   as the select). The cell supplies the border/height; the panel must be
-   *   portalled to escape the table's overflow clip.
+   *   as the select). The cell supplies the border/height.
    */
   variant?: 'default' | 'cell'
   /** Text shown (in accent colour) when `value` is empty. */
   placeholder?: string
-  /**
-   * When true the trigger shows border-accent / text-accent to signal an
-   * active (non-default) selection, i.e. something other than the default is
-   * chosen. Callers own the comparison; this only styles the trigger.
-   */
-  active?: boolean
-  /**
-   * Render the panel via a React portal into document.body with fixed
-   * positioning. Required for selects inside overflow:hidden containers
-   * (e.g. import-preview table cells) so the panel is not clipped.
-   */
-  portal?: boolean
   /** Shown in the trigger between the value and the chevron (e.g. a small badge). */
   adornment?: ReactNode
   /**
@@ -283,11 +261,6 @@ export function Dropdown({
   value,
   onChange,
   label,
-  error,
-  className = '',
-  size = 'sm',
-  active = false,
-  portal = false,
   variant = 'default',
   placeholder,
   adornment,
@@ -300,7 +273,7 @@ export function Dropdown({
   const buttonRef  = useRef<HTMLButtonElement>(null)
   const panelRef   = useRef<HTMLDivElement>(null)
 
-  // Close when clicking outside both the trigger and the (possibly portalled) panel
+  // Close when clicking outside both the trigger and the portalled panel
   useEffect(() => {
     if (!open) return
     function onPointerDown(e: PointerEvent) {
@@ -319,16 +292,17 @@ export function Dropdown({
   // Close on Escape — only while topmost, so one inside a modal leaves the modal open
   useEscapeKey(open, () => setOpen(false))
 
-  // A portalled panel sits at the end of <body>, so without a trap Tab would
-  // walk the rest of the form (or page) behind it while it stays open. From
-  // the trigger, Tab / Shift+Tab step into the first / last option.
+  // The panel sits at the end of <body>, where no container can clip it. So
+  // without a trap Tab would walk the rest of the form (or page) behind it
+  // while it stays open. From the trigger, Tab / Shift+Tab step into the first
+  // / last option.
   useFocusTrap(panelRef, open, { returnFocusTo: buttonRef })
 
   // Below the trigger, or above when the panel only fits there. One too long
   // for either side takes the roomier one and scrolls inside. Follows the
   // trigger when anything around it scrolls or the window resizes.
   useLayoutEffect(() => {
-    if (!open || !portal) return
+    if (!open) return
     function place() {
       const button = buttonRef.current
       const panel = panelRef.current
@@ -362,52 +336,32 @@ export function Dropdown({
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [open, portal, variant])
+  }, [open, variant])
 
   const selectedLabel = options.find(o => o.value === value)?.label ?? ''
   const cell = variant === 'cell'
-  const sm = size === 'sm'
-  // Panel item sizing: the cell variant uses the roomier `sm` rhythm.
-  const panelSm = sm || cell
-
-  const borderCls = open
-    ? 'border-foreground'
-    : active
-      ? 'border-accent'
-      : 'border-borderControl'
 
   const triggerCls = cell
-    ? [
-        'group flex items-center gap-1.5 w-full h-full px-3 text-xs text-left cursor-pointer',
-        'focus:outline-none',
-        className,
-      ].join(' ')
+    ? 'group flex items-center gap-1.5 w-full h-full px-3 text-xs text-left cursor-pointer focus:outline-none'
     : [
         'flex items-center gap-1.5 border rounded-md bg-surface transition-colors cursor-pointer',
-        'focus:outline-none focus:border-foreground w-full',
-        sm ? 'px-3 py-2 text-sm' : 'px-2 py-1 text-xs',
-        active ? 'text-accent' : 'text-foreground',
-        borderCls,
-        className,
+        'focus:outline-none focus:border-foreground w-full px-3 py-2 text-sm text-foreground',
+        open ? 'border-foreground' : 'border-borderControl',
       ].join(' ')
 
   const panel = (
     <div
       ref={panelRef}
       className="bg-surface border border-borderLight rounded-xl shadow-sm overflow-x-hidden overflow-y-auto"
-      style={
-        portal
-          ? {
-              position: 'fixed',
-              top: fixedPos?.top ?? 0,
-              left: fixedPos?.left ?? 0,
-              maxHeight: fixedPos?.maxHeight,
-              // cell panels are pinned to an exact (cell − 8px) width; others may grow.
-              ...(cell ? { width: fixedPos?.width } : { minWidth: fixedPos?.width }),
-              zIndex: z.popover,
-            }
-          : { position: 'absolute', top: '100%', marginTop: '4px', left: 0, minWidth: '100%', zIndex: 10 }
-      }
+      style={{
+        position: 'fixed',
+        top: fixedPos?.top ?? 0,
+        left: fixedPos?.left ?? 0,
+        maxHeight: fixedPos?.maxHeight,
+        // cell panels are pinned to an exact (cell − 8px) width; others may grow.
+        ...(cell ? { width: fixedPos?.width } : { minWidth: fixedPos?.width }),
+        zIndex: z.popover,
+      }}
     >
       {header && <DropdownMenuGroup divider>{header(() => setOpen(false))}</DropdownMenuGroup>}
       <DropdownMenuGroup>
@@ -418,23 +372,12 @@ export function Dropdown({
               key={opt.value}
               type="button"
               onClick={() => { onChange(opt.value); setOpen(false) }}
-              className={[
-                'flex items-center gap-2 w-full px-2 rounded-md text-left cursor-pointer hover:bg-muted',
-                panelSm ? 'h-8' : 'h-7',
-              ].join(' ')}
+              className="flex items-center gap-2 w-full h-8 px-2 rounded-md text-left cursor-pointer hover:bg-muted"
             >
-              <span
-                className={[
-                  'flex-1 whitespace-nowrap tracking-[-0.35px] text-foreground',
-                  panelSm ? 'text-sm' : 'text-xs',
-                  selected ? 'font-medium' : '',
-                ].join(' ')}
-              >
+              <span className={`flex-1 whitespace-nowrap tracking-[-0.35px] text-foreground text-sm ${selected ? 'font-medium' : ''}`}>
                 {opt.label}
               </span>
-              {selected && (
-                <Check size={panelSm ? 16 : 14} className="shrink-0 text-foreground" />
-              )}
+              {selected && <Check size={16} className="shrink-0 text-foreground" />}
             </button>
           )
         })}
@@ -461,12 +404,11 @@ export function Dropdown({
         </span>
         {adornment}
         <ChevronDownSmall
-          size={sm || cell ? 16 : 12}
+          size={16}
           className={`shrink-0 ${cell ? 'transition-[transform,color] text-accent group-hover:text-foreground' : 'transition-transform'} ${open ? 'rotate-180' : ''}`}
         />
       </button>
-      {open && (portal ? createPortal(panel, document.body) : panel)}
-      {error && <p className="text-xs text-negative mt-1">{error}</p>}
+      {open && createPortal(panel, document.body)}
     </div>
   )
 }

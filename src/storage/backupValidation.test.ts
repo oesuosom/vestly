@@ -268,21 +268,6 @@ describe('validateBackup — accepts real backups', () => {
     expect(r.ok).toBe(true)
   })
 
-  it('accepts legacy shapes that startup migrates', () => {
-    const r = validateBackup({
-      accounts: [{ ...account, holdings: [{ ...holding, ticker: 'EXMP', exchange: 'US' }] }],
-      // yyyy-MM dates and a realEstate allocation key predate the current schema.
-      snapshots: [{
-        ...snapshot,
-        date: '2025-09',
-        allocation: { ...snapshot.allocation, realEstate: 0 },
-      }],
-      // Fixed-bucket targets, converted into allocationGroups on load.
-      settings: { allocationTargets: { bonds: 50, stocks: 40, cash: 5, crypto: 5 } },
-    })
-    expect(r.ok).toBe(true)
-  })
-
   it('restores a backup whose settings still have the old time zone setting (#71)', () => {
     localStorage.clear()
     const backup = { ...goodBackup, settings: { theme: 'dark', timezone: 'America/New_York' } }

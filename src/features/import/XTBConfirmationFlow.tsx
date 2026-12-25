@@ -414,7 +414,6 @@ function PreviewStep({
                   ) : (
                     <Dropdown
                       variant="cell"
-                      portal
                       placeholder="Set…"
                       value={direction ?? ''}
                       onChange={(v) => onSetDirection(trade.id, v as Direction)}

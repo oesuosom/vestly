@@ -15,10 +15,7 @@ type DatePickerInputProps = {
   value?: DateRange
   onChange: (value: DateRange | undefined) => void
   showPanel?: boolean
-  numberOfMonths?: 1 | 2
   placeholder?: string
-  className?: string
-  triggerVariant?: 'input' | 'button'
   disabled?: boolean
 }
 
@@ -32,20 +29,14 @@ export function DatePickerInput({
   value,
   onChange,
   showPanel = false,
-  numberOfMonths = 2,
   placeholder = 'All time',
-  className = '',
-  triggerVariant = 'input',
   disabled = false,
 }: DatePickerInputProps) {
   const [open, setOpen] = useState(false)
   const [panelPos, setPanelPos] = useState<{ top: number; right: number } | null>(null)
 
-  const triggerRef = useRef<HTMLElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef   = useRef<HTMLDivElement>(null)
-  // The focusable trigger. Same element as `triggerRef` for the input variant;
-  // for the button variant `triggerRef` is the wrapper (it anchors the panel).
-  const triggerButtonRef = useRef<HTMLButtonElement>(null)
 
   // Close on outside click
   useEffect(() => {
@@ -68,7 +59,7 @@ export function DatePickerInput({
 
   // Portalled to the end of <body>, so without a trap Tab from the trigger
   // walks the page behind the open panel before reaching it.
-  useFocusTrap(panelRef, open, { returnFocusTo: triggerButtonRef })
+  useFocusTrap(panelRef, open, { returnFocusTo: triggerRef })
 
   // Keep panel anchored to the trigger while scrolling
   useEffect(() => {
@@ -96,16 +87,7 @@ export function DatePickerInput({
     if (!range) setOpen(false)
   }
 
-  const isActive = !!value?.from
   const label    = formatRange(value, placeholder)
-
-  const triggerCls = [
-    'flex items-center gap-1.5 border rounded-md bg-surface px-3 py-2 text-sm cursor-pointer',
-    'focus:outline-none focus:ring-1 focus:ring-accent transition-colors',
-    'disabled:opacity-50 disabled:pointer-events-none',
-    isActive ? 'border-accent text-accent' : 'border-borderControl text-foreground',
-    className,
-  ].join(' ')
 
   const panel = (
     <div
@@ -121,45 +103,24 @@ export function DatePickerInput({
         selected={value}
         onSelect={handleSelect}
         showPanel={showPanel}
-        numberOfMonths={numberOfMonths}
       />
     </div>
   )
 
-  if (triggerVariant === 'button') {
-    return (
-      <div ref={triggerRef as React.RefObject<HTMLDivElement>} className="relative inline-flex">
-        <Button
-          ref={triggerButtonRef}
-          variant="secondary"
-          icon={CalendarIcon}
-          iconPosition="left"
-          onClick={handleToggle}
-          disabled={disabled}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-        >
-          {label}
-        </Button>
-        {open && createPortal(panel, document.body)}
-      </div>
-    )
-  }
-
   return (
-    <div className="relative">
-      <button
-        ref={(el) => { triggerRef.current = el; triggerButtonRef.current = el }}
-        type="button"
+    <div className="relative inline-flex">
+      <Button
+        ref={triggerRef}
+        variant="secondary"
+        icon={CalendarIcon}
+        iconPosition="left"
         onClick={handleToggle}
         disabled={disabled}
-        className={triggerCls}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <CalendarIcon size={14} className="shrink-0" />
-        <span>{label}</span>
-      </button>
+        {label}
+      </Button>
       {open && createPortal(panel, document.body)}
     </div>
   )

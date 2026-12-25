@@ -198,9 +198,8 @@ const OPTIONAL_HOLDING_RULES: FieldRule[] = [
   ['chosenCurrency', 'chosen price currency', isText],
 ]
 
-// `id` is not required: snapshots are looked up by date, and older stores
-// carry legacy `yyyy-MM` dates and a `realEstate` allocation key that startup
-// migrates, so only the containers and the total are checked.
+// `id` is not required: snapshots are looked up by date. Only the containers
+// and the total are checked.
 const SNAPSHOT_RULES: FieldRule[] = [
   ['date', 'date', isText],
   ['totalValue', 'total value', isAmount],
@@ -299,11 +298,8 @@ function checkTransactions(transactions: unknown[]): string | null {
  * Checks each record for the fields the app reads without a guard — the ones
  * whose absence crashes a page or turns totals into `NaN` — and names the
  * first bad record in the error, since the message is shown to the user.
- * Optional fields stay optional, and legacy shapes that startup migrates
- * (`yyyy-MM` snapshot dates, a `realEstate` allocation key, `allocationTargets`
- * in settings) are accepted. It is not a full schema: a backup that passes can
- * still be semantically odd, and migrations remain responsible for version
- * drift.
+ * Optional fields stay optional. It is not a full schema: a backup that passes
+ * can still be semantically odd.
  *
  * Also accepts a recovery file from the crash-recovery screen, mapping its
  * storage keys back through `BACKUP_KEY_MAP` and holding it to the same
@@ -383,8 +379,8 @@ const KEEP = Symbol('keep')
 /**
  * What a part missing from the backup is restored as: empty, so no portfolio
  * data from before the restore survives. `undefined` removes the key — a
- * backup with no version is stamped and migrated on the next start, like any
- * unversioned data. Settings are kept: they are preferences and API keys, not
+ * backup with no version is stamped on the next start, like any unversioned
+ * data. Settings are kept: they are preferences and API keys, not
  * portfolio data, and the recovery screen leaves out settings it can't read
  * precisely so the current ones survive the restore.
  */

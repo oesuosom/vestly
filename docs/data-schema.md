@@ -54,25 +54,16 @@ AI-insight caches also keep the numbers each answer was written for: an answer i
 
 ## Migrations
 
-`migrateIfNeeded()` in [`src/storage/migrations.ts`](../src/storage/migrations.ts) runs on every app open and applies steps in sequence.
+`ft_version` holds the schema version (`5.0.0`, `SCHEMA_VERSION` in [`src/storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)). It is stamped when there is none, and copied into every backup. No version of Vestly in this repository wrote an older one, so there are no steps from earlier versions; a change that needs one would add it and raise the number.
 
-| From → To | What changed |
-|-----------|-------------|
-| 1.0.0 → 2.0.0 | Added `transactions: []` to the store (empty; populated by import) |
-| 2.0.0 → 3.0.0 | Added `priceProvider` and `exchangeRateProvider` blocks to `Settings` |
-| 3.0.0 → 4.0.0 | Remapped `Account.iconId` through `ICON_ID_RENAMES` (first icon-rename batch) |
-| 4.0.0 → 5.0.0 | Same remap, re-run for the second icon-rename batch |
+These run on every app open, whatever the version:
 
-Steps 3→4 and 4→5 are now no-ops in effect — icon renames are resolved at read time via `iconIds` — but they remain so stores already stamped 3.0.0 or 4.0.0 still advance.
+- **`removeOldKeys()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — removes keys earlier versions wrote that nothing reads any more: `ft_price_cache_v2`, `ft_emakler_order_keys` (#105), and every `ft_historical_prices*` key except the current one.
+- **`migrateSnapshots()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — drops empty snapshots (`totalValue === 0` with no `accountValues`).
+- **`migrateLegacyExchangeCodes()`** ([`storage/migrations.ts`](../src/storage/migrations.ts)) — rewrites exchange codes older imports stored (`DE` and `DEU-XETRA` become `XETRA`).
+- **`SettingsContext` load** ([`context/SettingsContext.tsx`](../src/context/SettingsContext.tsx)) — fills in missing settings with their defaults, and drops the old `timezone` setting and a photo that isn't an image.
 
-### Unversioned migrations
-
-These run on app open without bumping `ft_version`. They're easy to miss precisely because they don't appear in the table above:
-
-- **`removeOldKeys()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — removes keys earlier versions wrote that nothing reads any more: `ft_price_cache` and `ft_price_cache_v2`, `ft_emakler_order_keys` (#105), and every `ft_historical_prices*` key except the current one.
-- **`migrateSnapshots()`** ([`storage/portfolioStore.ts`](../src/storage/portfolioStore.ts)) — strips the legacy `realEstate` key from snapshot allocations; drops empty snapshots (`totalValue === 0` with no `accountValues`).
-- **`PortfolioContext` mount** ([`context/PortfolioContext.tsx`](../src/context/PortfolioContext.tsx)) — rewrites old `"yyyy-MM"` snapshot dates to `"yyyy-MM-01"`; flips `receive` transactions that were historically stored with a negative `amountPLN`.
-- **`SettingsContext` load** ([`context/SettingsContext.tsx`](../src/context/SettingsContext.tsx)) — converts the old fixed-bucket `allocationTargets` into `allocationGroups`. The allocation model is now **user-definable groups** (`{id, name, categories[], target}`), not four hardcoded buckets; a group maps one or more `AssetCategory` values to a single target percentage.
+Allocation targets are **user-definable groups** (`{id, name, categories[], target}`), not four hardcoded buckets; a group maps one or more `AssetCategory` values to a single target percentage.
 
 ---
 

@@ -76,13 +76,13 @@ State: `accounts`, `snapshots`, `transactions` and `saveError`.
 
 Actions: account and holding CRUD, `importHoldings` (diff-based bulk import), `importTransactions` (merge plus post-processing), `deleteTransaction`, `setTransactions`, `replaceAccounts` (after cost-basis recalculation).
 
-**On mount:** `upsertTodaySnapshot`, `resolveDividendLinks`, plus two unversioned migrations — old `"yyyy-MM"` snapshot dates become `"yyyy-MM-01"`, and `receive` transactions stored with a negative `amountPLN` are sign-corrected.
+**On mount:** `upsertTodaySnapshot` and `resolveDividendLinks`.
 
 **On any holding add/update/delete and account delete:** `upsertTodaySnapshot`, so today's snapshot always reflects current state. Holding add/update also re-runs `resolveDividendLinks` to catch dividends that had no matching holding at import time.
 
 ### SettingsContext
 
-A typed wrapper over `Settings`, persisted to `ft_settings` on every change. It also migrates the legacy fixed-bucket `allocationTargets` into `allocationGroups` on load — see [data-schema.md](data-schema.md).
+A typed wrapper over `Settings`, persisted to `ft_settings` on every change. Missing settings take their defaults on load — see [data-schema.md](data-schema.md).
 
 ---
 

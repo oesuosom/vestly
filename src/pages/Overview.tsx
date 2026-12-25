@@ -295,10 +295,10 @@ export function Overview() {
 
       <div className="mx-auto max-w-[896px] w-full">
         <StatCardGroup>
-          <StatCard variant="inner" showCurrencyCode label="Total return"     value={totalReturn}                 icon={<ArrowDownSquare size={16} className="text-accent" />} />
-          <StatCard variant="inner" showCurrencyCode label="Realized return"  value={realizedPnL}                 icon={<Elements  size={16} className="text-accent" />} />
-          <StatCard variant="inner" showCurrencyCode label="Dividends earned" value={allTimeSummary.dividendsNet} icon={<BanknoteStack size={16} className="text-accent" />} />
-          <StatCard variant="inner" showCurrencyCode label="Net invested"     value={totalCostBasis}              icon={<ChartBarsWide    size={16} className="text-accent" />} />
+          <StatCard label="Total return"     value={totalReturn}                 icon={<ArrowDownSquare size={16} className="text-accent" />} />
+          <StatCard label="Realized return"  value={realizedPnL}                 icon={<Elements  size={16} className="text-accent" />} />
+          <StatCard label="Dividends earned" value={allTimeSummary.dividendsNet} icon={<BanknoteStack size={16} className="text-accent" />} />
+          <StatCard label="Net invested"     value={totalCostBasis}              icon={<ChartBarsWide    size={16} className="text-accent" />} />
         </StatCardGroup>
       </div>
 

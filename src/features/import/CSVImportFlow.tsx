@@ -310,7 +310,6 @@ export function CSVImportFlow({
             value={category}
             onChange={(v) => setCategory(v as AssetCategory)}
             options={CATEGORY_OPTIONS}
-            portal
           />
 
           <FormatAlert detectedFormat={detectedFormat} category={category} />
@@ -351,7 +350,6 @@ export function CSVImportFlow({
                   <div className="flex-1 flex">
                     <Dropdown
                       variant="cell"
-                      portal
                       placeholder="None"
                       value={value}
                       onChange={setter}
@@ -439,7 +437,6 @@ export function CSVImportFlow({
                               <div className="h-11">
                                 <Dropdown
                                   variant="cell"
-                                  portal
                                   placeholder="—"
                                   value={exchangeOverrides[i] ?? row.holding.exchange ?? ''}
                                   onChange={(v) => setExchangeOverrides((prev) => ({ ...prev, [i]: v }))}

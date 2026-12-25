@@ -1,4 +1,4 @@
-/** Drives the migration chain in storage/migrations.ts (currently at 5.0.0). */
+/** Stamped on stored data by storage/portfolioStore.ts (currently 5.0.0) and copied into every backup. */
 export type SchemaVersion = {
   version: string
   createdAt: string
@@ -94,11 +94,9 @@ export type Snapshot = {
 }
 
 /**
- * The fixed four-bucket allocation shape. Still current: it is what
- * `getCurrentAllocation` returns and what `Snapshot.allocation` stores.
- *
- * Only *settings targets* moved to the user-definable `AllocationGroup[]` —
- * `SettingsContext` migrates the old `allocationTargets` field on load.
+ * The fixed four-bucket allocation shape: what `getCurrentAllocation` returns
+ * and what `Snapshot.allocation` stores. Targets in settings are the
+ * user-definable `AllocationGroup[]` instead.
  */
 export type AllocationTargets = {
   bonds: number

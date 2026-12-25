@@ -31,8 +31,6 @@
   /* Custom */
   --color-blue:              #2067F0;
   --color-blue-foreground:   #DAEBFF;
-  --color-green:             #37983A;
-  --color-green-foreground:  #E9F6E9;
   --color-purple:            #5D42C7;
   --color-purple-foreground: #E1E4FE;
   --color-fuchsia:           #C800DE;
@@ -45,8 +43,6 @@
   --color-neutral-foreground:#F5F5F5;
   --color-orange:            #F54900;
   --color-orange-foreground: #FFEDD4;
-  --color-rose:              #E11D48;
-  --color-rose-foreground:   #FFE4E6;
 
   /* Components */
   /* Glossy edge on the primary button. White on the dark light-theme button. */
@@ -79,8 +75,6 @@
   /* Custom */
   --color-blue:              #3485FB;
   --color-blue-foreground:   #152656;
-  --color-green:             #41A644;
-  --color-green-foreground:  #0D260F;
   --color-purple:            #7567ED;
   --color-purple-foreground: #251D49;
   --color-fuchsia:           #E12AFB;
@@ -93,8 +87,6 @@
   --color-neutral-foreground:#34343A;
   --color-orange:            #FF8904;
   --color-orange-foreground: #441306;
-  --color-rose:              #F43F5E;
-  --color-rose-foreground:   #4C0519;
 
   /* Components */
   /* Glossy edge on the near-white dark-theme button, where a white edge would vanish.

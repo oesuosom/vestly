@@ -13,11 +13,11 @@ const trigger = () => screen.getByRole('button', { name: /All time/ })
 /** The portalled panel: rendered straight into <body>, after the test's own container. */
 const panel = () => document.body.lastElementChild as HTMLElement
 
-describe.each(['input', 'button'] as const)('DatePickerInput (%s trigger) focus', (triggerVariant) => {
+describe('DatePickerInput focus', () => {
   function openPicker() {
     render(
       <>
-        <DatePickerInput onChange={() => {}} triggerVariant={triggerVariant} />
+        <DatePickerInput onChange={() => {}} />
         <button>Behind</button>
       </>,
     )

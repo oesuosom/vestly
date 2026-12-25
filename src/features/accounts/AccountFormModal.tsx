@@ -127,7 +127,6 @@ export function AccountFormModal({
                   options={ACCOUNT_TYPE_OPTIONS}
                   value={field.value}
                   onChange={field.onChange}
-                  portal
                 />
               )}
             />

@@ -22,8 +22,6 @@ export const colors = {
   // ── Custom (Figma: 3. Mode / Custom/*) ───────────────────────────────────
   blue:              'var(--color-blue)',
   blueForeground:    'var(--color-blue-foreground)',
-  green:             'var(--color-green)',
-  greenForeground:   'var(--color-green-foreground)',
   purple:            'var(--color-purple)',
   purpleForeground:  'var(--color-purple-foreground)',
   fuchsia:           'var(--color-fuchsia)',
@@ -36,8 +34,6 @@ export const colors = {
   neutralForeground: 'var(--color-neutral-foreground)',
   orange:            'var(--color-orange)',
   orangeForeground:  'var(--color-orange-foreground)',
-  rose:              'var(--color-rose)',
-  roseForeground:    'var(--color-rose-foreground)',
 
   // ── Chart (project-specific, not in Figma) ────────────────────────────────
   chartGroupBonds:  'var(--color-blue)',

@@ -106,9 +106,8 @@ describe('PortfolioProvider — unreadable stored data', () => {
     expect(localStorage.getItem(KEYS.ACCOUNTS)).toBe('{}')
   })
 
-  it('does not let a schema migration overwrite unreadable data', () => {
-    // A lost version key makes initializeStore stamp 2.0.0 and migrate to the
-    // current schema, which re-saves accounts. It must never get that far.
+  it('does not overwrite unreadable data when the version key is lost too', () => {
+    // With no version key, initializeStore saves empty defaults unless it finds data.
     seedValidStore()
     localStorage.removeItem(KEYS.VERSION)
     localStorage.setItem(KEYS.ACCOUNTS, '{')
