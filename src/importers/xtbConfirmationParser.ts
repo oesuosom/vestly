@@ -28,10 +28,6 @@ import type { Transaction } from '@/types'
 import { exchangeFromXTBSuffix } from '@/domain/exchanges'
 import { extractPDFLayout, hueOf, type LayoutLine, type LayoutPage } from './pdfText'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type ConfirmationWarning = {
   fileName: string
   message: string
@@ -71,10 +67,6 @@ export type ConfirmationParseResult = {
   statement: { freeCash?: number }
 }
 
-// ─────────────────────────────────────────
-// Number & date helpers
-// ─────────────────────────────────────────
-
 /**
  * Parse a number as XTB writes it.
  *
@@ -104,10 +96,6 @@ export function parseXTBDateTime(raw: string): string | null {
   return Number.isNaN(iso.getTime()) ? null : iso.toISOString()
 }
 
-// ─────────────────────────────────────────
-// Column model
-// ─────────────────────────────────────────
-
 type ColumnKey =
   | 'nr' | 'orderNo' | 'symbol' | 'instrument' | 'system' | 'typ' | 'volume'
   | 'datetime' | 'orderKind' | 'unitPrice' | 'totalPrice' | 'assetClass'
@@ -118,8 +106,7 @@ type ColumnKey =
  * line's cells, which carry one cell per column at the column's start position.
  *
  * "Cena całkowita" must be tested before "Cena" (the unit-price header wraps as
- * "Cena" / "jednostkowa"), and likewise "Koszty przewalutowania" before the
- * bare "Koszty".
+ * "Cena" / "jednostkowa").
  */
 const COLUMN_PATTERNS: [ColumnKey, RegExp][] = [
   ['nr',          /^Nr$/i],
@@ -197,10 +184,6 @@ function cellsToRow(line: LayoutLine, columns: Column[]): Partial<Record<ColumnK
   return row
 }
 
-// ─────────────────────────────────────────
-// Typ badge classification
-// ─────────────────────────────────────────
-
 /** Hue windows for XTB's Kupno (green) and Sprzedaż (red) badges. */
 const BUY_HUE = [90, 170]
 const SELL_HUE_LOW = 20
@@ -234,10 +217,6 @@ function classifyTypBadge(
   }
   return null
 }
-
-// ─────────────────────────────────────────
-// Row parsing
-// ─────────────────────────────────────────
 
 const ORDER_NO_RE = /^\d{6,}$/
 const SYMBOL_RE = /^([A-Z0-9]{1,10})\.([A-Z]{2,4})$/
@@ -326,10 +305,6 @@ function buildTrade(
   }
 }
 
-// ─────────────────────────────────────────
-// Statement header
-// ─────────────────────────────────────────
-
 /**
  * Read free cash from the page header. It produces no transaction; the preview
  * shows it as a sanity check against the account's synthetic cash holding.
@@ -346,10 +321,6 @@ function parseStatementHeader(lines: LayoutLine[]): ConfirmationParseResult['sta
   }
   return {}
 }
-
-// ─────────────────────────────────────────
-// Public API
-// ─────────────────────────────────────────
 
 /**
  * Parse one or more XTB daily confirmation PDFs into pending trades.
@@ -454,7 +425,6 @@ export function tradeExternalId(trade: ParsedTrade): string {
   return `xtb-order:${trade.orderNo}`
 }
 
-/** Convert confirmed trades into transactions. */
 export function tradesToTransactions(
   trades: ParsedTrade[],
   accountId: string,

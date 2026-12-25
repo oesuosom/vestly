@@ -35,7 +35,7 @@ export function useApplyHoldingSync() {
   )
 }
 
-/** "ACME holding updated", "2 holdings updated · 1 closed" — the done screen's clause. */
+/** ["2 holdings updated", "1 holding closed"] — the done screen's clauses. */
 export function syncClause(result: { updated: number; closed: number }): string[] {
   const parts: string[] = []
   if (result.updated > 0) parts.push(`${result.updated} holding${result.updated !== 1 ? 's' : ''} updated`)

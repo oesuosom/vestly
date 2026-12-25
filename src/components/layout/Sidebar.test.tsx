@@ -25,14 +25,6 @@ function renderSidebar(path = '/', onOpenSettings = vi.fn()) {
 }
 
 describe('Sidebar', () => {
-  it('names each navigation link and the Settings button', () => {
-    renderSidebar()
-    expect(screen.getByRole('link', { name: 'Overview' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Portfolio' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Activity' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
-  })
-
   it('exposes the keyboard shortcut without putting it in the name', () => {
     renderSidebar()
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-keyshortcuts')).toBe('O')

@@ -30,7 +30,7 @@ export function formatMoneyDetail(value: number, currency: string): string {
   return `${intFormatted},${decPart} ${currency}`
 }
 
-/** Format a number as a percentage, e.g. "+7.3%" or "7.3%". */
+/** Format a number as a percentage, e.g. "+7,3%" or "7,3%". */
 export function formatPercent(value: number, showSign = false, decimals = 1): string {
   const sign = showSign && value > 0 ? '+' : ''
   return `${sign}${value.toFixed(decimals).replace('.', ',')}%`

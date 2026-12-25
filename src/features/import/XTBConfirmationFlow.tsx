@@ -49,10 +49,6 @@ import type { DevSeed } from './devSeed'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type XTBConfirmationFlowProps = {
   accountId: string
   files: File[]
@@ -80,10 +76,6 @@ const DIRECTION_OPTIONS = [
   { value: 'buy', label: 'Buy' },
   { value: 'sell', label: 'Sell' },
 ]
-
-// ─────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────
 
 export function XTBConfirmationFlow({
   accountId,
@@ -299,10 +291,6 @@ export function XTBConfirmationFlow({
     />
   )
 }
-
-// ─────────────────────────────────────────
-// Preview sub-step
-// ─────────────────────────────────────────
 
 function PreviewStep({
   parseResult,

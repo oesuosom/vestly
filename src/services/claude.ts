@@ -279,7 +279,7 @@ const CLAUDE_HEADERS = {
 }
 
 /** The model behind both insights, named once (#111). */
-export const CLAUDE_MODEL = 'claude-haiku-5-5'
+const CLAUDE_MODEL = 'claude-haiku-5-5'
 
 type ClaudeMessage = { role: 'user' | 'assistant'; content: string }
 
@@ -374,8 +374,7 @@ export async function generateAccountInsight(input: AccountInsightInput, setting
   return text
 }
 
-// Parses markup like {+246 PLN}, {-50 PLN}, [EDO0535] into styled React nodes.
-// Returns an array of strings and React elements for inline rendering.
+// Splits markup like {+246 PLN}, {-50 PLN}, [EDO0535] into plain text and tagged parts.
 export function parseAccountInsightMarkup(text: string): Array<string | { type: 'positive' | 'negative' | 'ticker'; text: string }> {
   const parts: Array<string | { type: 'positive' | 'negative' | 'ticker'; text: string }> = []
   // Matches {+...}, {-...}, any other {...}, and [...]

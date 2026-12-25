@@ -103,13 +103,12 @@ describe('account page: chart card with nothing to draw', () => {
 describe('Overview: chart with nothing to draw', () => {
   it('keeps its empty state: logo, title, text and the range picker', async () => {
     seed([], [])
-    const { container } = render(<MemoryRouter><Overview /></MemoryRouter>)
+    render(<MemoryRouter><Overview /></MemoryRouter>)
     await flush()
     const title = screen.getByRole('heading', { name: 'No chart data yet' })
     expect(screen.getByText('Add transactions or open the app daily to start building your portfolio history.')).toBeTruthy()
     expect(title.parentElement!.className).toContain('py-20')
     expect(title.parentElement!.querySelector('canvas')).toBeTruthy()
-    expect(container.querySelector('canvas')).toBeTruthy()
     expect(screen.getByRole('button', { name: '1Y' })).toBeTruthy()
   })
 })

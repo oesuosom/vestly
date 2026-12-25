@@ -1,13 +1,10 @@
 /**
  * The localStorage namespace Vestly owns.
  *
- * Deliberately dependency-free: the crash-recovery path in
- * `app/ErrorBoundary.tsx` uses these helpers, and it must keep working when
- * `storage/portfolioStore.ts` is the thing that failed. Enumerating by prefix
- * rather than listing keys means new keys are covered automatically — a
- * hand-maintained list silently goes stale (it already had, missing
- * `ft_no_div_cache`, the per-account `ft_account_insight_*` keys, and a bumped
- * historical-prices version).
+ * Deliberately dependency-free: the crash-recovery screen
+ * (`components/layout/RecoveryScreen.tsx`) uses these helpers, and it must keep
+ * working when `storage/portfolioStore.ts` is the thing that failed. Enumerating
+ * by prefix rather than listing keys means new keys are covered automatically.
  */
 export const APP_KEY_PREFIX = 'ft_'
 

@@ -87,11 +87,12 @@ function cacheStockChanged(cache: HistoricalPricesCache | null, accounts: Accoun
 /**
  * Manages historical price data lifecycle:
  * - Loads from localStorage cache on mount
- * - Fetches fresh data when cache is stale, holdings are added/removed, or a
- *   holding's price currency changes
+ * - Fetches fresh data when the cache is stale or from an earlier day, holdings
+ *   are added/removed, a holding's ticker, purchase date or price currency
+ *   changes, a provider is switched on, or on Retry
  * - Saves to localStorage on successful fetch
  *
- * NOTE: Only reruns when holding *IDs* or price currencies change, not on currentPrice updates.
+ * NOTE: Does not rerun on currentPrice updates.
  * This prevents a cascade of Yahoo requests every time "Refresh All Prices" fires.
  */
 export function useHistoricalPrices(

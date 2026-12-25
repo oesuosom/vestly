@@ -13,10 +13,6 @@
  * exactly once, on first use.
  */
 
-// ─────────────────────────────────────────
-// Lazy pdf.js loader
-// ─────────────────────────────────────────
-
 type PdfjsModule = typeof import('pdfjs-dist')
 
 let pdfjsPromise: Promise<PdfjsModule> | null = null
@@ -39,10 +35,6 @@ type RawTextItem = any
 function textItems(items: RawTextItem[]): RawTextItem[] {
   return items.filter((item) => typeof item.str === 'string' && item.str.trim())
 }
-
-// ─────────────────────────────────────────
-// Rotation-aware layout extraction
-// ─────────────────────────────────────────
 
 /** One text run, with its position along the reading direction. */
 export type LayoutCell = {
@@ -157,10 +149,6 @@ async function readLayout(file: File): Promise<LayoutPage[]> {
   }
   return pages
 }
-
-// ─────────────────────────────────────────
-// Image extraction
-// ─────────────────────────────────────────
 
 /**
  * Collect the page's raster images with their position and mean ink colour.

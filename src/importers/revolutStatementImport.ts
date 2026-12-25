@@ -40,10 +40,6 @@ import { transactionDay } from '@/domain/transactionDay'
 import { formatQuantity } from '@/utils/formatters'
 import type { RevolutStatement, StatementRow, StatementRowType } from './revolutStatement'
 
-// ─────────────────────────────────────────
-// IDs
-// ─────────────────────────────────────────
-
 /** Every row this import stores has an `externalId` with this prefix. */
 const STATEMENT_ID_PREFIX = 'revolut-stmt-'
 /** The holdings check's adjustment rows. */
@@ -69,12 +65,8 @@ export function isAdjustmentRow(t: Pick<Transaction, 'externalId'>): boolean {
   return t.externalId.startsWith(ADJUSTMENT_ID_PREFIX)
 }
 
-// ─────────────────────────────────────────
-// Rows → transactions
-// ─────────────────────────────────────────
-
 const round2 = (n: number) => Math.round(n * 100) / 100
-export const round8 = (n: number) => Math.round(n * 1e8) / 1e8
+const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 
 /** A statement row with its id: what the preview lists and the import stores. */
 export type PlannedRow = StatementRow & {
@@ -344,10 +336,6 @@ export function countByCoin(rows: PlannedRow[]): { symbol: string; counts: CoinC
   return [...by].map(([symbol, counts]) => ({ symbol, counts }))
 }
 
-// ─────────────────────────────────────────
-// Holdings check
-// ─────────────────────────────────────────
-
 /** Below this many coins the walk and the statement agree (one satoshi is 1e-8). */
 const CRYPTO_TOLERANCE = 1e-8 + 1e-12
 
@@ -548,10 +536,6 @@ export function adjustmentTransactions(
     createdAt: now,
   }))
 }
-
-// ─────────────────────────────────────────
-// New holdings
-// ─────────────────────────────────────────
 
 /**
  * Crypto holdings for the statement's coins the account doesn't hold yet,

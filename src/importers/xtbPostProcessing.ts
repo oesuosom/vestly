@@ -5,10 +5,6 @@ import { openPosition } from '@/domain/position'
 import { NO_SPLITS, splitsOf, type SplitBook } from '@/domain/splits'
 import { pairTradeFees } from '@/domain/tradeFees'
 
-// ─────────────────────────────────────────
-// Cost-basis diff computation
-// ─────────────────────────────────────────
-
 export type CostBasisDiffRow = {
   holdingId: string
   holdingName: string
@@ -57,10 +53,6 @@ export function computeCostBasisDiff(
   return rows
 }
 
-// ─────────────────────────────────────────
-// Unmatched instruments computation
-// ─────────────────────────────────────────
-
 export type UnmatchedRow = {
   instrument: string          // XTB instrument name
   ticker: string              // resolved ticker
@@ -92,7 +84,6 @@ function resolveInstrumentName(
   aliases?: Record<string, InstrumentAlias>
 ): { ticker: string; exchange?: string; category?: AssetCategory; canonicalName?: string } | undefined {
   if (aliases) {
-    // Try exact key first, then lowercase
     const hit = aliases[name] ?? aliases[name.toLowerCase()]
     if (hit) return hit
   }
@@ -177,8 +168,6 @@ export function computeUnmatchedInstruments(
     }
 
     // Fallback: resolve ticker via existing holding names, same as the parser does.
-    // Covers buy-only instruments whose stored transactions have ticker=undefined
-    // because they were first imported before the holding was manually created.
     if (!effectiveTicker && t.instrument) {
       const fromHolding = holdingNameMap.get(t.instrument.toLowerCase())
       if (fromHolding) effectiveTicker = fromHolding

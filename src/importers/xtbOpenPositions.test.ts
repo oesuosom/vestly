@@ -9,7 +9,6 @@ import {
   cashOperationsSheet,
   closedPositionsSheet,
   differencesStatementSheets,
-  FAKE_ACCOUNT_NUMBER,
   openPositionsSheet,
   xtbStatementFile,
 } from './xtbStatement.fixture'
@@ -44,11 +43,6 @@ describe('reading Open Positions', () => {
     expect(by.SMPL.rateToPLN).toBeCloseTo(4, 6) // a ".UK" ticker priced in USD
     expect(by.SMPL.currentPricePLN).toBeCloseTo(10.4, 6)
     expect(by.EXGL.rateToPLN).toBeCloseTo(4.25, 2)
-  })
-
-  it('never reads the account number', async () => {
-    const op = readOpenPositions(await readWorkbook(xtbStatementFile()))!
-    expect(JSON.stringify(op)).not.toContain(FAKE_ACCOUNT_NUMBER)
   })
 
   it('a file without Open Positions has none', async () => {

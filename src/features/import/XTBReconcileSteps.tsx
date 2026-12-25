@@ -2,17 +2,18 @@
  * XTBReconcileSteps — the post-import reconciliation shared by every XTB import
  * flow (Cash Operations XLS/CSV and daily confirmation PDFs).
  *
- * After transactions land, two things may still need the user's decision:
+ * After transactions land, these may need the user's decision:
  *
  *   1. **Unmatched instruments** — a buy arrived for a ticker with no holding,
  *      so the holding has to be created before the portfolio reflects it.
  *   2. **Cost basis** — the average cost of the units still held, implied by the
  *      account's transactions, differs from the holding's stored purchase price.
  *
- * This file holds the two step components; `useXTBReconcile` (in
- * useXTBReconcile.tsx) owns the state machine that sequences them. Both flows
- * drive the hook identically, so the reconciliation stays consistent no matter
- * which document the transactions came from.
+ * This file holds those two step components; `useXTBReconcile` (in
+ * useXTBReconcile.tsx) owns the state machine that sequences them with the
+ * holding-changes and holdings-check steps. Both flows drive the hook
+ * identically, so the reconciliation stays consistent no matter which document
+ * the transactions came from.
  */
 import { useState } from 'react'
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
@@ -29,11 +30,6 @@ import type {
 import type { AssetCategory } from '@/types'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
-
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 
 export type UnmatchedConfirmPayload = {
   checkedTickers: Set<string>
@@ -64,10 +60,6 @@ const UNMATCHED_HEADERS: { label: string; align?: 'right' }[] = [
   { label: 'Qty', align: 'right' },
   { label: 'Avg Cost', align: 'right' },
 ]
-
-// ─────────────────────────────────────────
-// Unmatched holdings sub-step
-// ─────────────────────────────────────────
 
 export function UnmatchedStep({
   rows,
@@ -352,10 +344,6 @@ function UnmatchedHead({ allChecked, onToggleAll, ariaLabel }: { allChecked: boo
     </thead>
   )
 }
-
-// ─────────────────────────────────────────
-// Cost-basis sub-step
-// ─────────────────────────────────────────
 
 export function CostBasisStep({
   diffRows,

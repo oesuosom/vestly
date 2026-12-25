@@ -1,7 +1,3 @@
-// ─────────────────────────────────────────
-// eMakler Import — combined matching & cost-basis logic
-// ─────────────────────────────────────────
-
 import { getNBPRate, getNBPRateRange } from '@/services/nbp'
 import { eodhdUrl } from '@/services/market-data/eodhd'
 import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
@@ -11,10 +7,6 @@ import { currencyCode } from '@/domain/priceCurrency'
 import { todayISO } from '@/utils/today'
 import { openPosition } from '@/domain/position'
 import type { StockSplit, Transaction } from '@/types'
-
-// ─────────────────────────────────────────
-// Orders already imported
-// ─────────────────────────────────────────
 
 /**
  * The orders already in the transaction log: an imported order's key becomes
@@ -28,10 +20,6 @@ export function importedEMaklerOrderKeys(transactions: Transaction[]): Set<strin
   for (const t of transactions) if (t.source === 'emakler_import') keys.add(t.externalId)
   return keys
 }
-
-// ─────────────────────────────────────────
-// Public result types
-// ─────────────────────────────────────────
 
 export type EMaklerHoldingResult = {
   name: string
@@ -80,10 +68,6 @@ export type EMaklerImportResult = {
   duplicatesSkipped: number
   warnings: string[]
 }
-
-// ─────────────────────────────────────────
-// NBP rate resolution with fallback chain
-// ─────────────────────────────────────────
 
 /** Infer asset category from the holding name. 'etf' if "ETF" appears in the name, else 'stock'. */
 function inferCategory(name: string): 'stock' | 'etf' {
@@ -190,26 +174,6 @@ async function resolveNbpRate(
   return null
 }
 
-// ─────────────────────────────────────────
-// Main entry point
-// ─────────────────────────────────────────
-
-/**
- * Build the full import result by matching portfolio rows against order rows.
- *
- * Scenarios:
- *   portfolio + orders → full data; purchasePrice is the average cost of the units
- *                        the orders leave held (`walkCost`)
- *   portfolio only    → all holdings get status = 'missing_cost_basis'
- *   orders only       → holdings for the instruments the file buys anew, at the
- *                        quantity and average cost the orders leave; currentPrice 0
- *
- * @param portfolioRows         Parsed portfolio snapshot rows (may be empty)
- * @param orderRows             Parsed order-history rows (may be empty)
- * @param existingOrderKeys     Orders already imported (`importedEMaklerOrderKeys`), skipped
- * @param settings              Provider switches — exchange rates come from NBP, then
- *                              EODHD. Without settings, no rates are fetched.
- */
 /** `{ currency }` when the file's currency is a code we read (`currencyCode`), else nothing. */
 function withCurrency(raw: string): { currency?: string } {
   const currency = currencyCode(raw)
@@ -234,6 +198,22 @@ function unknownMarketWarnings(rows: { name: string; exchange: string }[]): stri
   )
 }
 
+/**
+ * Build the full import result by matching portfolio rows against order rows.
+ *
+ * Scenarios:
+ *   portfolio + orders → full data; purchasePrice is the average cost of the units
+ *                        the orders leave held (`walkCost`)
+ *   portfolio only    → all holdings get status = 'missing_cost_basis'
+ *   orders only       → holdings for the instruments the file buys anew, at the
+ *                        quantity and average cost the orders leave; currentPrice 0
+ *
+ * @param portfolioRows         Parsed portfolio snapshot rows (may be empty)
+ * @param orderRows             Parsed order-history rows (may be empty)
+ * @param existingOrderKeys     Orders already imported (`importedEMaklerOrderKeys`), skipped
+ * @param settings              Provider switches — exchange rates come from NBP, then
+ *                              EODHD. Without settings, no rates are fetched.
+ */
 export async function buildEMaklerImport(
   portfolioRows: EMaklerPortfolioRow[],
   orderRows: EMaklerOrderRow[],
@@ -347,10 +327,6 @@ export async function buildEMaklerImport(
   const { transactions, leftOut } = await buildTransactionData(freshOrderRows, settings)
   return { holdings, transactions, duplicatesSkipped, warnings: [...warnings, ...leftOut] }
 }
-
-// ─────────────────────────────────────────
-// Cost from the order history
-// ─────────────────────────────────────────
 
 function holdingKey(row: { name: string; exchange: string }): string {
   return `${row.name}|${row.exchange}`
@@ -494,10 +470,6 @@ export function withSplits(h: EMaklerHoldingResult, splits: readonly StockSplit[
     ...(h.costWalk.quantityFromOrders && { quantity: cost.quantity }),
   }
 }
-
-// ─────────────────────────────────────────
-// Transaction data builder (shared by both paths)
-// ─────────────────────────────────────────
 
 /**
  * The orders as log rows, in PLN. An instrument with an order whose exchange

@@ -49,8 +49,6 @@ function makeTx(overrides: Partial<Transaction>): Transaction {
   }
 }
 
-// ─── computeCostBasisDiff ──────────────────────────────────────────────────────
-
 describe('computeCostBasisDiff', () => {
   it('proposes the rebuy price after everything was sold', () => {
     const accounts = [makeAccount('xtb', [makeHolding({ purchasePrice: 150 })])]
@@ -96,8 +94,6 @@ describe('computeCostBasisDiff', () => {
     expect(computeCostBasisDiff(accounts, transactions, 'xtb')).toEqual([])
   })
 })
-
-// ─── computeUnmatchedInstruments ───────────────────────────────────────────────
 
 describe('computeUnmatchedInstruments', () => {
   const kgh = (overrides: Partial<Transaction>) =>

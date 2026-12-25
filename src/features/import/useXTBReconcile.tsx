@@ -37,10 +37,6 @@ import {
   type UnmatchedConfirmPayload,
 } from './XTBReconcileSteps'
 
-// ─────────────────────────────────────────
-// Reconciliation hook
-// ─────────────────────────────────────────
-
 /** Which reconciliation step, if any, is currently showing. */
 export type ReconcileStage = 'idle' | 'unmatched' | 'sync' | 'cost_basis' | 'holdings_check'
 
@@ -88,9 +84,9 @@ export type UseXTBReconcile = {
 }
 
 /**
- * Drive the unmatched → holding changes → cost-basis sequence.
+ * Drive the unmatched → holding changes → cost-basis → holdings check sequence.
  *
- * @param onFinish Called once both steps are resolved (or skipped), with the
+ * @param onFinish Called once every step is resolved (or skipped), with the
  *                 summary clauses they produced — e.g. ["KRU holding created"].
  */
 export function useXTBReconcile({

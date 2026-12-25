@@ -33,10 +33,6 @@ import type { AssetCategory, Holding, Transaction } from '@/types'
 import { Coins, ComponentsBold, Filter, PercentCircle, ProjectsBold, Wallet2Bold } from '@/generated/icons'
 import { IconSwap } from '@/components/ui/IconSwap'
 
-// ─────────────────────────────────────────
-// TanStack column meta augmentation
-// ─────────────────────────────────────────
-
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue extends CellData = CellData> {
@@ -44,10 +40,6 @@ declare module '@tanstack/react-table' {
     align?: 'left' | 'right'
   }
 }
-
-// ─────────────────────────────────────────
-// Group chart color map
-// ─────────────────────────────────────────
 
 const GROUP_COLORS: Record<string, string> = {
   bonds:  colors.chartGroupBonds,
@@ -57,17 +49,9 @@ const GROUP_COLORS: Record<string, string> = {
 }
 const FALLBACK_GROUP_COLOR = colors.chartGroupCash
 
-// ─────────────────────────────────────────
-// FlatHolding type — Holding enriched with account info
-// ─────────────────────────────────────────
-
 type FlatHolding = Holding & {
   accountName: string
 }
-
-// ─────────────────────────────────────────
-// Table column definitions
-// ─────────────────────────────────────────
 
 // Shows the rows as they are: no sorting, filtering or other table features.
 const features = tableFeatures({})
@@ -173,10 +157,6 @@ function buildColumns(transactions: Transaction[]) {
     ),
   ])
 }
-
-// ─────────────────────────────────────────
-// PortfolioFilterPanel
-// ─────────────────────────────────────────
 
 type FilterView = 'root' | 'category' | 'instrument' | 'account'
 
@@ -368,10 +348,6 @@ function PortfolioFilterPanel({
   )
 }
 
-// ─────────────────────────────────────────
-// Portfolio Page
-// ─────────────────────────────────────────
-
 export function Portfolio() {
   const { accounts, transactions } = usePortfolio()
   const settings = useSettings()
@@ -408,7 +384,6 @@ export function Portfolio() {
     [groupDrift]
   )
 
-  // Filters
   const [accountFilter, setAccountFilter] = useState<string>('all')
   const [categoryFilter, setCategoryFilter] = useState<Set<AssetCategory>>(new Set())
   const [instrumentFilter, setInstrumentFilter] = useState<Set<string>>(new Set())
@@ -441,10 +416,8 @@ export function Portfolio() {
   // Columns — rebuilt when transactions change
   const columns = useMemo(() => buildColumns(transactions), [transactions])
 
-  // Holding detail panel state
   const [selectedHoldingId, setSelectedHoldingId] = useState<string | null>(null)
 
-  // Flatten all holdings across accounts
   const flatHoldings: FlatHolding[] = useMemo(() => {
     const result: FlatHolding[] = []
     for (const account of accounts) {
@@ -458,7 +431,6 @@ export function Portfolio() {
     return result
   }, [accounts])
 
-  // Unique instrument names for the filter panel
   const instrumentOptions = useMemo(() => {
     const seen = new Set<string>()
     return flatHoldings
@@ -479,7 +451,6 @@ export function Portfolio() {
       .sort((a, b) => getHoldingValue(b) - getHoldingValue(a))
   }, [flatHoldings, accountFilter, categoryFilter, instrumentFilter])
 
-  // Account options for filter panel
   const accountOptions = useMemo(() => {
     return accounts.map((a) => ({
       value: a.id,
@@ -636,7 +607,6 @@ export function Portfolio() {
                 />
               </div>
 
-              {/* Divider */}
               <div className="w-px bg-borderLight self-stretch" />
 
               {/* Right: table */}
@@ -682,7 +652,6 @@ export function Portfolio() {
             </div>
           )}
 
-          {/* Rebalancing Alert */}
           {showRebalancing && driftItems.length > 0 && (
             <div className="mb-4">
               <InlineAlert variant="warning">
@@ -697,7 +666,6 @@ export function Portfolio() {
             </div>
           )}
 
-          {/* Table */}
           <div className="border border-border rounded-xl overflow-hidden">
             <table className="w-full table-fixed text-sm">
               <thead>
@@ -753,7 +721,6 @@ export function Portfolio() {
         </>
       )}
 
-      {/* Holding Detail Slide Panel */}
       <HoldingSlidePanel
         holding={liveSelectedHolding}
         isOpen={liveSelectedHolding !== null}

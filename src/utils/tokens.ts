@@ -73,7 +73,7 @@ export const textColors = {
 export const z = {
   chrome:                10, // sidebar / app frame
   'panel-nested-backdrop': 60,
-  'panel-nested':        70, // nested slide panel (holding over account)
+  'panel-nested':        70, // holding slide panel
   dialog:                90, // full-screen dialog (settings)
   modal:                 95, // confirmation / form modals — always above dialogs
   popover:               98, // anchored floating menus, dropdowns, date pickers

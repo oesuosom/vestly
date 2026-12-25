@@ -57,10 +57,6 @@ import { IMPORT_CARD } from './importLayout'
 
 export type { EMaklerPreviewRow } from './eMaklerPreview'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type EMaklerImportFlowProps = {
   accountId: string
   accountName: string
@@ -154,10 +150,6 @@ function initialTickerInputs(result: EMaklerImportResult): Record<number, string
   })
   return initial
 }
-
-// ─────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────
 
 export function EMaklerImportFlow({
   accountId,
@@ -424,7 +416,6 @@ export function EMaklerImportFlow({
 
   // ─── Render ────────────────────────────
 
-  // Processing error — show error with back button
   if (processingError) {
     return (
       <ImportErrorCard
@@ -434,7 +425,6 @@ export function EMaklerImportFlow({
     )
   }
 
-  // Step: Processing
   if (step === 'processing') {
     return (
       <ImportSpinnerCard
@@ -444,12 +434,10 @@ export function EMaklerImportFlow({
     )
   }
 
-  // Step: Preview
   if (step === 'preview' && importResult) {
     return (
       <div className={IMPORT_CARD}>
         <ImportScrollBody className="p-5 flex flex-col gap-5">
-          {/* Orders-only banner */}
           {ordersOnlyMode && counts.adds > 0 && (
             <InlineAlert variant="warning">
               Only order history was provided — current prices are unknown and will be set to 0.
@@ -463,7 +451,6 @@ export function EMaklerImportFlow({
             </p>
           )}
 
-          {/* Warnings */}
           {importResult.warnings.map((w, i) => (
             <InlineAlert key={i} variant="warning">{w}</InlineAlert>
           ))}
@@ -472,7 +459,6 @@ export function EMaklerImportFlow({
             <InlineAlert variant="warning"><WrongAccountNote accountName={accountName} /></InlineAlert>
           )}
 
-          {/* Table */}
           {previewRows.length === 0 && missingHoldings.length === 0 ? (
             <p className="text-sm text-accent text-center py-6">
               No changes detected — your holdings are already up to date.
@@ -574,7 +560,7 @@ export function EMaklerImportFlow({
                                   onChange={(e) =>
                                     setPurchasePriceInputs((prev) => ({
                                       ...prev,
-                                      // Numbers only: digits and a single decimal separator.
+                                      // Digits and decimal separators only.
                                       [i]: e.target.value.replace(/[^0-9.,]/g, ''),
                                     }))
                                   }
@@ -638,7 +624,6 @@ export function EMaklerImportFlow({
             today={today}
           />
 
-          {/* Missing cost basis note */}
           {counts.missingCostBasis > 0 && (
             <p className="text-sm text-accent tracking-[-0.35px]">
               Marked holdings have no order-history match. Enter a purchase price in PLN, or leave
@@ -662,12 +647,10 @@ export function EMaklerImportFlow({
     )
   }
 
-  // Step: Done
   if (step === 'sync') {
     return <HoldingSyncStep rows={syncRows} onConfirm={handleConfirmSync} onSkip={() => setStep('done')} />
   }
 
-  // Step: Done
   if (step === 'done') {
     return (
       <ImportDoneCard
@@ -680,10 +663,6 @@ export function EMaklerImportFlow({
 
   return null
 }
-
-// ─────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────
 
 /** Small rounded-corner marker (Figma) flagging a missing-cost-basis cell. */
 function CostBasisMarker() {

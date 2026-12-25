@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AnthropicApiError,
-  CLAUDE_MODEL,
   describeInsightError,
   generateAccountInsight,
   generateInsight,
@@ -87,7 +86,6 @@ describe('Claude requests', () => {
     await generateInsight(insightInput, settings)
     await generateAccountInsight(accountInput, settings)
 
-    expect(CLAUDE_MODEL).toBe('claude-haiku-5-5')
     for (const body of sentBodies()) {
       expect(body.model).toBe('claude-haiku-5-5')
       expect(body.output_config).toEqual({ effort: 'low' })

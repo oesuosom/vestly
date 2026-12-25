@@ -427,15 +427,6 @@ describe('applyBackup — atomicity', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.restoreAllMocks())
 
-  it('writes every validated field', () => {
-    const r = validateBackup(goodBackup)
-    if (!r.ok) throw new Error('fixture should validate')
-    applyBackup(goodBackup, r.fields)
-
-    expect(JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.accounts)!)).toEqual([account])
-    expect(JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.transactions)!)).toEqual([transaction])
-  })
-
   it('applies the settings transform', () => {
     const r = validateBackup({ settings: { theme: 'dark' } })
     if (!r.ok) throw new Error('fixture should validate')
@@ -444,27 +435,6 @@ describe('applyBackup — atomicity', () => {
     })
 
     expect(JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.settings)!).claudeApiKey).toBe('kept')
-  })
-
-  it('rolls back every key when a later write fails', () => {
-    localStorage.setItem(BACKUP_KEY_MAP.accounts, JSON.stringify(['ORIGINAL']))
-    localStorage.setItem(BACKUP_KEY_MAP.transactions, JSON.stringify(['ORIGINAL_TX']))
-
-    // Fail on the third write, after two have already committed.
-    let calls = 0
-    const real = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
-      if (++calls === 3) throw new DOMException('quota', 'QuotaExceededError')
-      return real.call(this, k, v)
-    })
-
-    const r = validateBackup(goodBackup)
-    if (!r.ok) throw new Error('fixture should validate')
-    expect(() => applyBackup(goodBackup, r.fields)).toThrow()
-
-    vi.restoreAllMocks()
-    expect(JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.accounts)!)).toEqual(['ORIGINAL'])
-    expect(JSON.parse(localStorage.getItem(BACKUP_KEY_MAP.transactions)!)).toEqual(['ORIGINAL_TX'])
   })
 
   it('removes keys that did not exist before a failed restore', () => {

@@ -3,10 +3,6 @@ import { format, parseISO, subMonths, subYears } from 'date-fns'
 import type { AssetCategory, Holding } from '@/types'
 import { todayISO } from '@/utils/today'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type ColumnMapping = {
   ticker: string
   quantity: string
@@ -22,10 +18,6 @@ export type KnownFormat = {
   mapping: ColumnMapping
   transform?: Record<string, (val: string, row: Record<string, string>) => string | number>
 }
-
-// ─────────────────────────────────────────
-// Polish government bond duration lookup
-// ─────────────────────────────────────────
 
 /**
  * Duration (in years) for each Polish government bond type.
@@ -68,10 +60,6 @@ function calculateBondPurchaseDate(ticker: string, maturityDate: string): string
   return format(subYears(maturity, duration), 'yyyy-MM-dd')
 }
 
-// ─────────────────────────────────────────
-// Known broker formats
-// ─────────────────────────────────────────
-
 const KNOWN_FORMATS: KnownFormat[] = [
   {
     id: 'pko_ike',
@@ -102,10 +90,6 @@ const KNOWN_FORMATS: KnownFormat[] = [
   // expected. What XTB holds is read from the .xlsx statement's Open Positions
   // sheet instead (readOpenPositions in xtbStatement.ts).
 ]
-
-// ─────────────────────────────────────────
-// Raw CSV parsing
-// ─────────────────────────────────────────
 
 /**
  * Split one CSV line on `separator`, honouring double quotes.
@@ -152,7 +136,6 @@ function splitCSVLine(line: string, separator: string): string[] {
 export function parseCSVRaw(text: string): { headers: string[]; rows: Record<string, string>[] } {
   const lines = text.trim().split(/\r?\n/)
 
-  // Detect separator from header line
   const separator = lines[0].includes(';') ? ';' : ','
 
   const headers = splitCSVLine(lines[0], separator)
@@ -173,10 +156,6 @@ export function parseCSVRaw(text: string): { headers: string[]; rows: Record<str
   return { headers, rows }
 }
 
-// ─────────────────────────────────────────
-// Format detection
-// ─────────────────────────────────────────
-
 /**
  * Detect which known broker format matches the given CSV headers.
  * Returns the first matching KnownFormat, or null if unrecognised.
@@ -190,10 +169,6 @@ export function detectFormat(headers: string[]): KnownFormat | null {
   }
   return null
 }
-
-// ─────────────────────────────────────────
-// Mapping + transformation
-// ─────────────────────────────────────────
 
 /** Normalise date strings to YYYY-MM-DD. Handles DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD. Returns null if unparseable. */
 function normalizeDate(dateStr: string): string | null {
@@ -231,7 +206,6 @@ export function applyMapping(
     const rowNum = i + 2 // +1 for header, +1 for 1-based
 
     try {
-      // Extract raw values from the mapped columns
       const rawTicker = row[mapping.ticker] ?? ''
       const rawQuantity = row[mapping.quantity] ?? ''
       const rawPurchasePrice = row[mapping.purchasePrice] ?? ''
@@ -243,7 +217,6 @@ export function applyMapping(
         continue
       }
 
-      // Apply transforms or default numeric parsing
       const quantity = transforms?.quantity
         ? Number(transforms.quantity(rawQuantity, row))
         : parseNumeric(rawQuantity)
@@ -307,10 +280,6 @@ export function applyMapping(
 function parseNumeric(val: string): number {
   return parseFloat(val.replace(/\s/g, '').replace(',', '.'))
 }
-
-// ─────────────────────────────────────────
-// Smart update: match existing vs parsed
-// ─────────────────────────────────────────
 
 export type MatchResult = {
   toUpdate: { existing: Holding; parsed: Holding }[]

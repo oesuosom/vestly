@@ -17,10 +17,6 @@ import { EXCHANGE_CODES, exchangeFromXTBSuffix } from '@/domain/exchanges'
 import type { HoldingsStatement } from '@/domain/holdingsCheck'
 import { feesChargedWith, findClosedByHandSales, findDuplicateTradeGroups, type TradeDuplicate } from './tradeDedup'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type ParseWarning = {
   row: number
   message: string
@@ -72,10 +68,6 @@ export type ParseResult = {
   openPositions?: HoldingsStatement
 }
 
-// ─────────────────────────────────────────
-// XTB type mapping
-// ─────────────────────────────────────────
-
 /**
  * What each XTB `Type` imports as, keyed lowercase. XTB has renamed some
  * types over the years; older spellings map to the same thing.
@@ -121,10 +113,6 @@ function typeForRow(rawType: string, amount: number): TransactionType | undefine
   if (mapped !== 'transfer') return mapped
   return amount < 0 ? 'withdrawal' : 'deposit'
 }
-
-// ─────────────────────────────────────────
-// Comment parsers
-// ─────────────────────────────────────────
 
 /**
  * Our exchange code for XTB's market suffix: "DE" → XETRA, "NL" → Euronext
@@ -221,10 +209,6 @@ function unknownMarketWarnings(transactions: Transaction[], rowOf: Map<string, R
     }
   })
 }
-
-// ─────────────────────────────────────────
-// The Cash Operations table
-// ─────────────────────────────────────────
 
 /** Cash amounts in whole grosze, so sums of many rows don't pick up float noise. */
 const toCents = (amount: number) => Math.round(amount * 100)
@@ -366,10 +350,6 @@ function pairInternalTransfers(rows: RawRow[], amountOf: (row: RawRow) => number
   return paired
 }
 
-// ─────────────────────────────────────────
-// Main parser
-// ─────────────────────────────────────────
-
 /**
  * Parse an XTB Cash Operations file into Transaction objects: XTB's original
  * .xlsx statement (its Cash Operations sheet, wherever it is in the file) or a
@@ -448,9 +428,6 @@ function parseCashOperationsTable(
   }
 
   // Fallback map: lowercase holding name → ticker, built from existing accounts.
-  // Used for buy-only instruments that never appear in dividend rows and therefore
-  // can't be resolved via instrumentTickerMap. The user must have set the ticker
-  // on the holding manually for this to help.
   const holdingNameMap = new Map<string, string>()
   if (accounts) {
     for (const acc of accounts) {
@@ -481,26 +458,25 @@ function parseCashOperationsTable(
     const rawComment = cell(row, 'comment')
     const amountPLN = amountOf(row)
 
-    // 1. Deduplication: skip if externalId already exists
+    // Deduplication: skip if externalId already exists
     if (rawId && existingExternalIds.has(rawId)) {
       skipped++
       if (Number.isFinite(amountPLN)) accountedCents += toCents(amountPLN)
       continue
     }
 
-    // 2. Amount
     if (!Number.isFinite(amountPLN)) {
       warn(row, `Invalid amount: "${rawAmount}"`)
       continue
     }
 
-    // 3. A transfer that another row in the file cancels out: not imported.
+    // A transfer that another row in the file cancels out: not imported.
     if (internalTransfers.has(row)) {
       accountedCents += toCents(amountPLN)
       continue
     }
 
-    // 4. CFD rows: not shares, so not imported. Nothing is guessed.
+    // CFD rows: not shares, so not imported. Nothing is guessed.
     const typeKey = rawType.trim().toLowerCase()
     if (CFD_TYPES.has(typeKey)) {
       warn(row, `Not imported: "${rawType}" is a CFD row, and Vestly tracks shares only`)
@@ -508,21 +484,18 @@ function parseCashOperationsTable(
       continue
     }
 
-    // 5. Map type
     const type = typeForRow(rawType, amountPLN)
     if (!type) {
       warn(row, `Unknown transaction type: "${rawType}"`)
       continue
     }
 
-    // 6. Parse date
     const date = parseCashOperationsTime(rawTime)
     if (!date) {
       warn(row, `Invalid date: "${rawTime}"`)
       continue
     }
 
-    // 7. Build transaction with type-specific fields
     const id = uuidv4()
     rowOf.set(id, row)
     const base = {
@@ -562,7 +535,6 @@ function parseCashOperationsTable(
       //   4. instrumentAliases  — user-defined name→ticker map from Settings
       //   5. staticLookupInstrument — built-in map for common ETFs
       //   6. holdingNameMap — case-insensitive name match against existing holdings
-      //      (covers buy-only instruments like Fortinet that never appear in dividend rows)
       const instrumentKey = rawInstrument.trim()
       const fromFile = tickerCell(row)
         ?? (parsed.ticker ? { ticker: parsed.ticker, exchange: parsed.exchange } : undefined)
@@ -662,10 +634,6 @@ function parseCashOperationsTable(
     ...(period && { period }),
   }
 }
-
-// ─────────────────────────────────────────
-// Date parsing
-// ─────────────────────────────────────────
 
 /**
  * Parse an XTB Cash Operations `Time` cell to a full ISO 8601 timestamp in UTC.

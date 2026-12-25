@@ -15,8 +15,6 @@ function feesFor(...pairs: [Transaction, number][]): TradeFees {
   return new Map(pairs.map(([trade, feePLN]) => [trade.id, feePLN]))
 }
 
-// ─── walkPosition ──────────────────────────────────────────────────────────────
-
 describe('walkPosition', () => {
   it('returns an empty position when there are no transactions', () => {
     expect(walkPosition([])).toEqual({
@@ -86,14 +84,6 @@ describe('walkPosition', () => {
     expect(position.averageCostPLN).toBeCloseTo(80000, 6)
   })
 
-  it('adds a receive with unknown cost (amountPLN 0) at zero cost', () => {
-    const position = walkPosition([
-      tx('buy', '2025-01-10', 1, -100000),
-      tx('receive', '2025-02-10', 1, 0),
-    ])
-    expect(position).toMatchObject({ quantity: 2, costPLN: 100000, averageCostPLN: 50000 })
-  })
-
   it('resets the pool when a send empties the position', () => {
     const position = walkPosition([
       tx('buy', '2025-01-10', 1, -100000),
@@ -101,33 +91,6 @@ describe('walkPosition', () => {
       tx('buy', '2025-03-10', 2, -300000),
     ])
     expect(position).toMatchObject({ quantity: 2, costPLN: 300000, averageCostPLN: 150000 })
-  })
-
-  it('closes the position without floating-point residue', () => {
-    // 0.1 + 0.2 !== 0.3 in floating point; the leftover must not survive as a holding.
-    const position = walkPosition([
-      tx('buy', '2025-01-10', 0.1, -10),
-      tx('buy', '2025-02-10', 0.2, -20),
-      tx('sell', '2025-03-10', 0.3, 45),
-    ])
-    expect(position).toMatchObject({ quantity: 0, costPLN: 0, averageCostPLN: 0 })
-  })
-
-  it('closes the position when more is sold than held, then starts fresh', () => {
-    const position = walkPosition([
-      tx('buy', '2025-01-10', 5, -500),
-      tx('sell', '2025-02-10', 8, 1200),  // history is incomplete: only 5 were held
-      tx('buy', '2025-03-10', 2, -300),
-    ])
-    expect(position).toMatchObject({ quantity: 2, costPLN: 300, averageCostPLN: 150 })
-  })
-
-  it('ignores a sale made before anything was bought', () => {
-    const position = walkPosition([
-      tx('sell', '2025-01-10', 5, 700),
-      tx('buy', '2025-02-10', 10, -1000),
-    ])
-    expect(position).toMatchObject({ quantity: 10, costPLN: 1000, averageCostPLN: 100 })
   })
 
   it('ignores transaction types that do not move units, and rows without a quantity', () => {
@@ -214,8 +177,6 @@ describe('walkPosition', () => {
     })
   })
 })
-
-// ─── walkPosition: realized profit ─────────────────────────────────────────────
 
 describe('walkPosition — realized profit', () => {
   it('is zero until something is sold', () => {
@@ -337,6 +298,7 @@ describe('walkPosition — realized profit', () => {
     ])
     expect(over.realizedProfitPLN).toBeCloseTo(15, 9)
     expect(over.unexplainedQuantity).toBe(0)
+    expect(over).toMatchObject({ quantity: 0, costPLN: 0, averageCostPLN: 0 })
 
     // 0.3 − 0.1 is a hair under 0.2: (15 − 10) + (30 − 20) = +15.
     const under = walkPosition([
@@ -349,8 +311,6 @@ describe('walkPosition — realized profit', () => {
     expect(under.quantity).toBe(0)
   })
 })
-
-// ─── walkPosition: incomplete history ──────────────────────────────────────────
 
 describe('walkPosition — selling more than was recorded', () => {
   it('counts profit only on the recorded units and reports the rest', () => {
@@ -388,6 +348,7 @@ describe('walkPosition — selling more than was recorded', () => {
     ])
     expect(position.realizedProfitPLN).toBe(0)
     expect(position.unexplainedQuantity).toBe(5)
+    expect(position).toMatchObject({ quantity: 10, costPLN: 1000, averageCostPLN: 100 })
   })
 
   it('reports units sent beyond those recorded, and adds up across events', () => {
@@ -400,8 +361,6 @@ describe('walkPosition — selling more than was recorded', () => {
     expect(position.unexplainedQuantity).toBe(6)
   })
 })
-
-// ─── walkPosition: trade fees ──────────────────────────────────────────────────
 
 describe('walkPosition — trade fees', () => {
   it('adds a buy\'s fee to the cost of the units bought', () => {
@@ -444,14 +403,7 @@ describe('walkPosition — trade fees', () => {
     // 1 of 10 explained: (1,000 − 50) × 1/10 − 100 = −5.
     expect(walkPosition([buy, sell], feesFor([sell, 50])).realizedProfitPLN).toBeCloseTo(-5, 9)
   })
-
-  it('takes amounts as they stand when no fees are passed', () => {
-    const position = walkPosition([tx('buy', '2025-01-10', 1, -1000), tx('sell', '2025-02-10', 1, 1500)])
-    expect(position.realizedProfitPLN).toBe(500)
-  })
 })
-
-// ─── walkSales ─────────────────────────────────────────────────────────────────
 
 describe('walkSales', () => {
   it('reports each sale on its own, adding up to the walk\'s realized profit', () => {

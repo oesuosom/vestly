@@ -10,10 +10,6 @@
 
 import type { ExchangeCode } from '@/domain/exchanges'
 
-// ─────────────────────────────────────────
-// Exchange normalisation
-// ─────────────────────────────────────────
-
 const EXCHANGE_MAP: Record<string, ExchangeCode> = {
   'WWA-GPW':   'PL',
   'GBR-LSE':   'UK',     // London Stock Exchange
@@ -28,10 +24,6 @@ const EXCHANGE_MAP: Record<string, ExchangeCode> = {
 function normalizeEMaklerExchange(raw: string): string {
   return EXCHANGE_MAP[raw.trim()] ?? raw.trim()
 }
-
-// ─────────────────────────────────────────
-// Low-level helpers
-// ─────────────────────────────────────────
 
 /** Decode a CP1250 (Windows-1250) encoded binary file to a UTF string. */
 async function readCP1250(file: File): Promise<string> {
@@ -59,10 +51,6 @@ function parseDDMMYYYY(raw: string): string | null {
   return isNaN(Date.parse(iso)) ? null : iso
 }
 
-// ─────────────────────────────────────────
-// Public types
-// ─────────────────────────────────────────
-
 export type EMaklerPortfolioRow = {
   name: string
   exchange: string        // normalised (PL, UK, XETRA, …)
@@ -85,10 +73,6 @@ export type EMaklerOrderRow = {
 
 export type EMaklerFileType = 'portfolio' | 'order_history' | 'unknown'
 
-// ─────────────────────────────────────────
-// File-type detection
-// ─────────────────────────────────────────
-
 /**
  * Detect whether a CP1250-decoded string is a portfolio or order-history file.
  * Works by looking for distinctive column-header strings.
@@ -102,10 +86,6 @@ export function detectEMaklerFileType(text: string): EMaklerFileType {
 
   return 'unknown'
 }
-
-// ─────────────────────────────────────────
-// Portfolio parser
-// ─────────────────────────────────────────
 
 /**
  * Parse an eMakler portfolio snapshot CSV (CP1250-encoded, semicolon-separated).
@@ -134,7 +114,6 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
 
   const headers = splitSemi(lines[headerIdx])
 
-  // Locate column indices by header content
   const iName  = headers.findIndex((h) => h === 'Papier')
   const iXchg  = headers.findIndex((h) => h.startsWith('Gie'))  // Giełda
   const iQty   = headers.findIndex((h) => h.startsWith('Liczba'))
@@ -191,10 +170,6 @@ export async function parseEMaklerPortfolio(file: File): Promise<EMaklerPortfoli
 
   return rows
 }
-
-// ─────────────────────────────────────────
-// Order history parser
-// ─────────────────────────────────────────
 
 /**
  * Parse an eMakler order-history CSV (CP1250-encoded, semicolon-separated).

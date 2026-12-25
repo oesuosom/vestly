@@ -10,7 +10,7 @@ export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
 }
 
 /** Every category, in the order pickers and filters list them. */
-export const ASSET_CATEGORIES: AssetCategory[] = ['stock', 'etf', 'bond', 'crypto', 'cash']
+const ASSET_CATEGORIES: AssetCategory[] = ['stock', 'etf', 'bond', 'crypto', 'cash']
 
 /** Options for a category picker, in the order given (all categories by default). */
 export function assetCategoryOptions<C extends AssetCategory>(

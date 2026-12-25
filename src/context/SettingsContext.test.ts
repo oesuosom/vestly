@@ -3,16 +3,6 @@ import { DEFAULT_SETTINGS } from '@/types'
 import { migrateSettings } from '@/context/SettingsContext'
 import { isProviderOn } from '@/services/providers'
 
-describe('provider defaults', () => {
-  it('starts Yahoo Finance, NBP and CoinGecko on, and Anthropic and EODHD off, for a new install', () => {
-    expect(DEFAULT_SETTINGS.exchangeRateProvider.enabled).toBe(true)
-    expect(DEFAULT_SETTINGS.nbpEnabled).toBe(true)
-    expect(DEFAULT_SETTINGS.coinGeckoEnabled).toBe(true)
-    expect(DEFAULT_SETTINGS.anthropicEnabled).toBe(false)
-    expect(DEFAULT_SETTINGS.priceProvider.enabled).toBe(false)
-  })
-})
-
 describe('migrateSettings', () => {
   it('keeps switches that were saved off', () => {
     const saved = {

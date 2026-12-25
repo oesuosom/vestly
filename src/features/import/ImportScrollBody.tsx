@@ -6,7 +6,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
  * surface colour shows at the bottom while there is more below, and at the top
  * once scrolled; the footer, a sibling after this, sits above it.
  *
- * `className` styles the content (padding, gap), as the step's body did before.
+ * `className` styles the content (padding, gap).
  */
 export function ImportScrollBody({ className = '', children }: { className?: string; children: ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null)

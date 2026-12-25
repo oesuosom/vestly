@@ -33,10 +33,6 @@ export function eodhdHasNone(status: number): boolean {
   return status === 403 || status === 404 || status === 422
 }
 
-// ─────────────────────────────────────────
-// EODHD API response shapes
-// ─────────────────────────────────────────
-
 type EODHDQuote = {
   code: string
   close: number
@@ -47,10 +43,6 @@ type EODHDQuote = {
   volume: number
   timestamp: number
 }
-
-// ─────────────────────────────────────────
-// EODHD Provider
-// ─────────────────────────────────────────
 
 export const eodhdProvider: PriceProvider = {
   async fetchExchangeRate(from: string, to: string, settings: ProviderSettings): Promise<number> {

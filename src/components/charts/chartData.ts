@@ -77,8 +77,7 @@ export function emptyChartMessage(points: ChartPoint[]): { title: string; body: 
 }
 
 /**
- * Build a sorted, deduplicated list of dates from `startDate` through today,
- * then merge in any snapshot dates.
+ * Build a sorted, deduplicated list of dates from `startDate` through today.
  *
  * For 1M/3M/6M/1Y: daily ticks so the chart has a continuous line even on days
  * the app was never opened. For ALL: monthly ticks to keep the view clean,
@@ -186,11 +185,7 @@ export function buildChartData({
   const liveTotal = getTotalValue(accounts)
 
   // Anchor points: all snapshots + today's live value, sorted by date.
-  // Between any two anchors the chart interpolates linearly, which eliminates
-  // the false jumps that portfolioDayValue introduced for non-snapshot dates:
-  //   • synthetic cash always projected the current balance into the past
-  //   • crypto was excluded when no historical price existed → total < cost basis
-  //   • a holding with a recent purchaseDate caused a hard step on that exact date
+  // Between any two anchors the chart interpolates linearly.
   const anchors: { date: string; value: number }[] = snapshotsSorted
     .filter((s) => s.date !== todayStr)
     .map((s) => ({ date: s.date, value: s.totalValue }))
@@ -262,7 +257,7 @@ export function buildChartData({
         if (computed) return computed
       }
 
-      // Fallback: stored snapshot (used when no market price data is loaded)
+      // Fallback: stored snapshot (no market price data loaded, or nothing held that day)
       const snapshotValue = snapshotMap.get(date)
       if (snapshotValue !== undefined) {
         return { date, totalValue: snapshotValue }

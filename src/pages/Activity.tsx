@@ -32,10 +32,6 @@ import {
   ProjectsBold, ComponentsBold, Wallet2Bold, CircleInfo,
 } from '@/generated/icons'
 
-// ─────────────────────────────────────────
-// Badge config per transaction type
-// ─────────────────────────────────────────
-
 type BadgeVariant = 'positive' | 'negative' | 'warning' | 'neutral' | 'blue'
 
 type TypeMeta = {
@@ -60,10 +56,6 @@ const TYPE_META: Record<TransactionType, TypeMeta> = {
 /** A holdings-check adjustment (a 0 PLN receive or send), whatever its type. */
 const ADJUSTMENT_META: TypeMeta = { label: 'Adjustment', variant: 'neutral' }
 
-// ─────────────────────────────────────────
-// Formatting helpers
-// ─────────────────────────────────────────
-
 /**
  * A transaction's day as dd/MM/yy. The day as stored (`date.slice(0, 10)`),
  * not converted to the viewer's time zone: it is the day cash, positions and
@@ -84,10 +76,6 @@ function formatAmountRaw(amount: number): string {
   const sign = amount > 0 ? '+' : ''
   return `${sign}${formatPLNDetail(amount).replace(/\s?PLN$/, '')}`
 }
-
-// ─────────────────────────────────────────
-// Activity stat card (simple: label + icon + value + optional PLN)
-// ─────────────────────────────────────────
 
 type ActivityStatCardProps = {
   label: string
@@ -125,10 +113,6 @@ function ActivityStatCard({ label, value, icon, showUnit = true, showSign = fals
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Activity filter panel
-// ─────────────────────────────────────────
 
 type View = 'root' | 'type' | 'instrument' | 'account'
 
@@ -321,10 +305,6 @@ function ActivityFilterPanel({
     document.body,
   )
 }
-
-// ─────────────────────────────────────────
-// Activity Page
-// ─────────────────────────────────────────
 
 export function Activity() {
   const { transactions, accounts, deleteTransaction, deleteHolding, setTransactions, replaceAccounts } = usePortfolio()
@@ -613,7 +593,6 @@ export function Activity() {
         instrumentOptions={instrumentOptions}
       />
 
-      {/* Stat Cards */}
       <div className="mb-6">
         <StatCardGroup>
           <ActivityStatCard
@@ -641,7 +620,6 @@ export function Activity() {
         </StatCardGroup>
       </div>
 
-      {/* Table */}
       <div className="border border-border rounded-xl overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead>
@@ -752,7 +730,6 @@ export function Activity() {
         </table>
       </div>
 
-      {/* Toast */}
       <Toast
         isOpen={toast.open}
         onClose={() => { setToast(s => ({ ...s, open: false })); setUndoTransaction(null); setUndoSnapshot(null) }}

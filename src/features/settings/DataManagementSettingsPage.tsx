@@ -138,10 +138,6 @@ export function DataManagementSettingsPage() {
   }
 
   function handleClearAll() {
-    // Enumerated by prefix rather than a hand-written list — the old list had
-    // already gone stale (wrong historical-prices version, missing the
-    // no-dividend cache and the per-account insight keys), so "clear all" was
-    // silently leaving data behind.
     clearAppKeys()
     setClearStep(0)
     setConfirmText('')
@@ -150,7 +146,6 @@ export function DataManagementSettingsPage() {
 
   return (
     <div className="w-full h-full bg-surface rounded-lg shadow-[0px_8px_16px_-4px_rgba(10,10,10,0.05)] flex flex-col gap-6 p-6 overflow-y-auto scrollbar-none">
-      {/* Header */}
       <div className="flex flex-col gap-0 shrink-0">
         <div className="h-9 flex items-center">
           <span className="text-lg font-medium text-foreground tracking-[-0.45px]">Data Management</span>
@@ -162,7 +157,6 @@ export function DataManagementSettingsPage() {
 
       {/* Backup cards + notes */}
       <div className="flex flex-col gap-4 shrink-0">
-        {/* Export / Restore cards */}
         <div className="flex rounded-lg overflow-hidden">
           <BackupCard
             icon={ArrowBoxOut}
@@ -181,7 +175,6 @@ export function DataManagementSettingsPage() {
           />
         </div>
 
-        {/* Backup notes */}
         <div className="flex flex-col rounded-lg overflow-hidden">
           <div className="bg-purpleForeground border-b border-surface px-3 py-3 flex items-center justify-between">
             <span className="text-sm text-purple dark:text-foreground tracking-[-0.35px]">Backup notes</span>
@@ -200,7 +193,6 @@ export function DataManagementSettingsPage() {
         </div>
       </div>
 
-      {/* Danger Zone */}
       <div className="flex flex-col gap-4 shrink-0">
         <span className="text-sm font-medium text-foreground tracking-[-0.35px]">Danger Zone</span>
         <div className="rounded-lg overflow-hidden">
@@ -218,7 +210,6 @@ export function DataManagementSettingsPage() {
         </div>
       </div>
 
-      {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -227,7 +218,6 @@ export function DataManagementSettingsPage() {
         className="hidden"
       />
 
-      {/* Import Confirmation Modal */}
       <ConfirmDialog
         isOpen={importModalOpen}
         onClose={() => { setImportModalOpen(false); setImportData(null) }}

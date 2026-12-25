@@ -284,7 +284,6 @@ export function Overview() {
             )}
           </div>
 
-          {/* Chart Controls */}
           <div className="mx-auto max-w-[896px] w-full flex items-center justify-between">
             <SegmentedControl options={DATE_RANGES} value={dateRange} onChange={setDateRange} />
             <p className="text-sm leading-none text-[#626262] dark:text-accent tracking-[-0.14px]">
@@ -294,7 +293,6 @@ export function Overview() {
         </>
       )}
 
-      {/* Portfolio Stats */}
       <div className="mx-auto max-w-[896px] w-full">
         <StatCardGroup>
           <StatCard variant="inner" showCurrencyCode label="Total return"     value={totalReturn}                 icon={<ArrowDownSquare size={16} className="text-accent" />} />
@@ -304,7 +302,6 @@ export function Overview() {
         </StatCardGroup>
       </div>
 
-      {/* Account Cards */}
       <div className="mx-auto max-w-[896px] w-full">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm text-foregroundMuted tracking-[-0.14px]">Accounts</h2>

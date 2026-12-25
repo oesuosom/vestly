@@ -201,7 +201,6 @@ export function PortfolioSettingsPage() {
 
   return (
     <div className="w-full h-full bg-surface rounded-lg shadow-[0px_8px_16px_-4px_rgba(10,10,10,0.05)] p-6 flex flex-col gap-6 overflow-y-auto scrollbar-none">
-      {/* Header */}
       <div className="flex flex-col">
         <div className="h-9 flex items-center gap-2">
           <h1 className="flex-1 min-w-0 text-lg font-medium text-foreground tracking-[-0.45px]">Portfolio</h1>
@@ -214,7 +213,6 @@ export function PortfolioSettingsPage() {
         </p>
       </div>
 
-      {/* Allocation Groups */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Allocation Groups</p>
@@ -263,7 +261,6 @@ export function PortfolioSettingsPage() {
         </div>
       </div>
 
-      {/* Rebalancing */}
       <div className="flex flex-col gap-4">
         <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Rebalancing</p>
         <div className="rounded-lg overflow-hidden">

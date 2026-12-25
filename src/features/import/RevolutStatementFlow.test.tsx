@@ -51,11 +51,12 @@ beforeEach(() => {
   localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'rev', name: 'Revolut Crypto', type: 'crypto', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
   localStorage.setItem(KEYS.SNAPSHOTS, '[]')
   localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  // No price or rate requests are expected; fail loudly if one is made.
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
   onComplete.mockClear()
 })
 afterEach(() => {
+  // No price or rate request is ever made.
+  expect(fetch).not.toHaveBeenCalled()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -78,7 +79,7 @@ describe('preview', () => {
     expect(within(coinRow(coins, 'ETH')).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '—', '—', '—'])
 
     // Fee methods are only mentioned when they couldn't be worked out (in the holdings check).
-    expect(screen.queryByText(/fee added on top/)).toBeNull()
+    expect(screen.queryByText(/how fees were charged/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'View warnings' }))
     expect(screen.getByText('Page 3, row 4')).toBeTruthy()

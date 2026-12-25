@@ -16,8 +16,6 @@ const holding = (fields: Partial<Holding>): Holding => makeHolding({ name: 'Appl
 
 const ids = (txs: Transaction[]) => txs.map((t) => t.id)
 
-// ─── findHoldingTransactions ──────────────────────────────────────────────────
-
 describe('findHoldingTransactions', () => {
   // The scenario from #17: two Apple holdings bought on different dates.
   const apple1 = holding({ id: 'apple-1' })
@@ -157,8 +155,6 @@ describe('findHoldingTransactions — closed holdings', () => {
   })
 })
 
-// ─── deleteHoldingFromLog ─────────────────────────────────────────────────────
-
 describe('deleteHoldingFromLog', () => {
   const apple1 = holding({ id: 'apple-1' })
   const apple2 = holding({ id: 'apple-2' })
@@ -190,16 +186,12 @@ describe('deleteHoldingFromLog', () => {
   })
 })
 
-// ─── findAccountTransactions ──────────────────────────────────────────────────
-
 describe('findAccountTransactions', () => {
   it('returns every transaction in the account and nothing else', () => {
     const txs = [makeTransaction({ id: 'a' }), makeTransaction({ id: 'b', accountId: 'acc2' }), makeTransaction({ id: 'c', type: 'deposit' })]
     expect(ids(findAccountTransactions('acc1', txs))).toEqual(['a', 'c'])
   })
 })
-
-// ─── describeTransactions ─────────────────────────────────────────────────────
 
 describe('describeTransactions', () => {
   it('returns null when nothing goes', () => {
@@ -221,8 +213,6 @@ describe('describeTransactions', () => {
     expect(describeTransactions(txs)).toBe('4 transactions (2 buys, 1 dividend, 1 dividend tax)')
   })
 })
-
-// ─── holdingOnlyFrom ──────────────────────────────────────────────────────────
 
 describe('holdingOnlyFrom', () => {
   const btc = holding({ id: 'btc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto' })

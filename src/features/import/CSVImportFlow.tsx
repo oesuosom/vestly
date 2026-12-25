@@ -33,10 +33,6 @@ import { todayISO } from '@/utils/today'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type CSVImportFlowProps = {
   accountId: string
   accountName: string
@@ -61,10 +57,6 @@ export type CSVImportFlowDevState = {
   parseErrors: { row: number; reason: string }[]
   doneStats: SyncStats
 }
-
-// ─────────────────────────────────────────
-// Constants
-// ─────────────────────────────────────────
 
 const CATEGORY_OPTIONS = assetCategoryOptions(['bond', 'stock', 'etf', 'crypto', 'cash'])
 
@@ -126,10 +118,6 @@ function formatPriceDelta(oldVal: number, newVal: number): string {
   const prefix = delta > 0 ? '+' : ''
   return `${prefix}${delta.toFixed(2).replace('.', ',')}`
 }
-
-// ─────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────
 
 type Step = 'mapping' | 'preview' | 'done'
 
@@ -313,7 +301,6 @@ export function CSVImportFlow({
 
   const allSelected = selectedCount === previewRows.length && previewRows.length > 0
 
-  // ── Mapping Step ────────────────────────
   if (step === 'mapping') {
     return (
       <div className={IMPORT_CARD}>
@@ -391,7 +378,6 @@ export function CSVImportFlow({
     )
   }
 
-  // ── Preview Step ────────────────────────
   if (step === 'preview') {
     return (
       <div className={IMPORT_CARD}>
@@ -500,7 +486,6 @@ export function CSVImportFlow({
     )
   }
 
-  // ── Done Step ───────────────────────────
   return (
     <ImportDoneCard
       message={doneMessage}
@@ -509,10 +494,6 @@ export function CSVImportFlow({
     />
   )
 }
-
-// ─────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────
 
 /** "Format detected / not recognised" banner. The detected variant is tinted by
  *  the mapped asset category's holding colour. */

@@ -7,10 +7,6 @@ import { z } from '@/utils/tokens'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 
-// ─────────────────────────────────────────
-// DropdownItem
-// ─────────────────────────────────────────
-
 type DropdownItemDefaultProps = {
   type: 'default'
   icon: ReactNode
@@ -115,10 +111,6 @@ export function DropdownItem(props: DropdownItemProps) {
   )
 }
 
-// ─────────────────────────────────────────
-// DropdownMenuGroup
-// ─────────────────────────────────────────
-
 type DropdownMenuGroupProps = {
   children: ReactNode
   divider?: boolean
@@ -132,10 +124,6 @@ export function DropdownMenuGroup({ children, divider }: DropdownMenuGroupProps)
   )
 }
 
-// ─────────────────────────────────────────
-// DropdownMenu
-// ─────────────────────────────────────────
-
 type DropdownMenuProps = {
   children: ReactNode
 }
@@ -147,10 +135,6 @@ export function DropdownMenu({ children }: DropdownMenuProps) {
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// DropdownPopover
-// ─────────────────────────────────────────
 
 /** Gap between the anchor and the panel, and the panel's minimum distance from the viewport edge. */
 const POPOVER_GAP = 4

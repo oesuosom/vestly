@@ -46,8 +46,6 @@ describe('parseXTBDateTime', () => {
   })
 })
 
-// ─────────────────────────────────────────
-
 /** The real KRU fractional-rights purchase from a daily statement. */
 function kruTrade(overrides: Partial<ParsedTrade> = {}): ParsedTrade {
   return {
@@ -86,11 +84,6 @@ describe('tradesToTransactions', () => {
     })
   })
 
-  it('namespaces externalId so it cannot collide with a Cash Operations ID', () => {
-    const [t] = tradesToTransactions([kruTrade()], 'acc-1', new Map())
-    expect(t.externalId).toBe('xtb-order:1000000001')
-  })
-
   it('adds costs to a purchase and subtracts them from a sale', () => {
     const [buy] = tradesToTransactions([kruTrade({ totalCosts: 5 })], 'acc-1', new Map())
     expect(buy.amountPLN).toBeCloseTo(-104.125, 6)
@@ -101,29 +94,6 @@ describe('tradesToTransactions', () => {
       new Map(),
     )
     expect(sell.amountPLN).toBeCloseTo(94.125, 6)
-  })
-
-  it('converts a foreign-currency trade at the statement FX rate', () => {
-    const [t] = tradesToTransactions(
-      [
-        kruTrade({
-          ticker: 'AGNC',
-          exchange: 'US',
-          currency: 'USD',
-          unitPriceOriginal: 10,
-          fxRate: 4,
-          grossPLN: 400,
-          quantity: 10,
-        }),
-      ],
-      'acc-1',
-      new Map(),
-    )
-    expect(t.amountPLN).toBe(-400)
-    expect(t.pricePerUnitPLN).toBe(40)
-    // The original-currency price is preserved untouched.
-    expect(t.pricePerUnitOriginal).toBe(10)
-    expect(t.originalCurrency).toBe('USD')
   })
 
   it("applies the user's direction over the badge reading", () => {

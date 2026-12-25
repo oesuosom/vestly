@@ -11,8 +11,6 @@ import { ChevronLeftSmall, ChevronRightSmall } from '@/generated/icons'
 
 export type { DateRange }
 
-// ─── Preset ranges ────────────────────────────────────────────────────────────
-
 type Preset = 'last30' | 'last3m' | 'last6m' | 'lastYear' | 'allTime' | 'custom'
 
 const PRESETS: { id: Preset; label: string }[] = [
@@ -36,7 +34,6 @@ function getPresetRange(id: Preset): DateRange | undefined {
   }
 }
 
-// ─── Range endpoint shape decorator ──────────────────────────────────────────
 // Concave quarter-circle corner accent. Identical SVG path for start and end;
 // end variant is rotated 180° so the accent mirrors to the opposite corner.
 
@@ -60,7 +57,6 @@ function RangeShape({ end = false }: { end?: boolean }) {
   )
 }
 
-// ─── Custom DayButton ─────────────────────────────────────────────────────────
 // Renders the day number, today dot, and range endpoint shape decorators.
 
 function CustomDayButton({ day, modifiers, onClick, onKeyDown, tabIndex, 'aria-label': ariaLabel }: DayButtonProps) {
@@ -95,7 +91,6 @@ function CustomDayButton({ day, modifiers, onClick, onKeyDown, tabIndex, 'aria-l
   )
 }
 
-// ─── Custom Day cell ──────────────────────────────────────────────────────────
 // Controls per-cell background and border-radius for range/selected states.
 
 function CustomDay({ day, modifiers, children }: DayProps) {
@@ -126,7 +121,6 @@ function CustomDay({ day, modifiers, children }: DayProps) {
   return <div className={classes}>{children}</div>
 }
 
-// ─── Custom MonthCaption ──────────────────────────────────────────────────────
 // Renders month/year label with prev/next chevrons positioned absolutely.
 // Left chevron only on the first column, right chevron only on the last.
 
@@ -165,8 +159,6 @@ function CustomMonthCaption({ calendarMonth, displayIndex }: MonthCaptionProps) 
     </div>
   )
 }
-
-// ─── Calendar ─────────────────────────────────────────────────────────────────
 
 type CalendarProps =
   | {

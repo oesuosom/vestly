@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Activity } from '@/pages/Activity'
 import { SettingsProvider } from '@/context/SettingsContext'
@@ -32,7 +32,11 @@ export type TransactionDayCase = {
 }
 
 /** The mocked `usePortfolio()` value. Each test file mocks the context with it. */
-export type MockPortfolio = Record<string, unknown> & { accounts: Account[]; transactions: Transaction[] }
+export type MockPortfolio = Record<string, unknown> & {
+  accounts: Account[]
+  transactions: Transaction[]
+  closePosition: () => unknown
+}
 
 const account = makeAccount({ name: 'Demo Broker' })
 /** The holding the close cases sell: 10 units bought at 100 on 5 Jan. */
@@ -165,7 +169,8 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
           portfolio.transactions = [makeBuy({ id: 'b1', date: c.date, amountPLN: -1000, ticker: 'DEMO', quantity: 10, source: 'xtb_import' })]
         })
 
-        it('starts on the stored day of that buy, allows it, and records the close', () => {
+        it('starts on the stored day of that buy, allows it, and records the close', async () => {
+          const closePosition = vi.spyOn(portfolio, 'closePosition')
           render(<ClosePositionDialog holding={holding} isOpen onClose={() => {}} />)
           const date = screen.getByLabelText('Date') as HTMLInputElement
           expect(date.value).toBe(stored)
@@ -174,6 +179,9 @@ export function runTransactionDayCases(c: TransactionDayCase, portfolio: MockPor
 
           fireEvent.change(screen.getByLabelText(/Sale amount/), { target: { value: '1200' } })
           expect(screen.getByText('Realized profit').nextElementSibling!.textContent).toBe('+200,00 PLN (+20,00%)')
+
+          fireEvent.click(screen.getByRole('button', { name: 'Close Position' }))
+          await waitFor(() => expect(closePosition).toHaveBeenCalledWith('demo', { date: stored, saleAmountPLN: 1200, feePLN: 0 }))
         })
       })
     }

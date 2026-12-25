@@ -93,7 +93,6 @@ export function AccountSettingsPage() {
 
       {/* Connected form rows */}
       <div className="w-full max-w-xs rounded-lg overflow-hidden">
-        {/* Name row */}
         <div className="flex items-center gap-3 px-4 h-14 bg-muted border-b border-surface">
           <span className="text-sm font-medium text-foregroundMuted tracking-[-0.35px] whitespace-nowrap">
             What's your name?
@@ -108,7 +107,6 @@ export function AccountSettingsPage() {
           />
         </div>
 
-        {/* Risk profile row */}
         <div className="flex items-center gap-3 px-4 h-14 bg-muted">
           <span className="flex-1 text-sm font-medium text-foregroundMuted tracking-[-0.35px]">
             Investor risk profile

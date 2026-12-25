@@ -203,7 +203,6 @@ export function ContributionsSettingsPage() {
 
   return (
     <div className="w-full h-full bg-surface rounded-lg shadow-[0px_8px_16px_-4px_rgba(10,10,10,0.05)] p-6 flex flex-col gap-6 overflow-y-auto scrollbar-none">
-      {/* Header */}
       <div className="flex flex-col">
         <div className="h-9 flex items-center">
           <h1 className="text-lg font-medium text-foreground tracking-[-0.45px]">
@@ -235,7 +234,6 @@ export function ContributionsSettingsPage() {
         {note && <p className="px-1 text-xs text-foregroundMuted tracking-[-0.3px]">{note}</p>}
       </div>
 
-      {/* Custom section */}
       <div className="flex flex-col gap-4">
         <p className="text-sm font-medium text-foreground tracking-[-0.35px]">Custom</p>
         <div className="rounded-lg overflow-hidden">

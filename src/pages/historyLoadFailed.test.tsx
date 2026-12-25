@@ -68,7 +68,6 @@ describe.each(Object.entries(pages))('%s: every holding’s history failed to lo
     expect(screen.queryByText('No chart data yet')).toBeNull()
     expect(screen.queryByTestId('chart')).toBeNull()
     expect(screen.queryByRole('button', { name: '1Y' })).toBeNull()
-    // Nothing was refetched on its own.
     // No history was refetched on its own (Overview may refresh today's prices).
     const history = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('period1=') || u.includes('market_chart'))
     expect(history).toEqual([])

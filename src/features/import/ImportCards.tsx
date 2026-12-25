@@ -1,12 +1,9 @@
 /**
  * The three screens every import flow shows: working, failed, finished.
  *
- * Each flow used to carry its own copy of this markup, and they had already
- * drifted apart. Keeping them here means a change to the success screen lands in
- * every flow at once.
- *
- * The step markup is unchanged from what the flows rendered individually — these
- * are presentational only, so a flow keeps full control of its own wording.
+ * They are kept here so a change to the success screen lands in every flow at
+ * once. They are presentational only, so a flow keeps full control of its own
+ * wording.
  */
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
@@ -19,8 +16,7 @@ import { IMPORT_CARD } from './importLayout'
  * Message plus optional second line, used by the spinner and done cards.
  *
  * `tabularNumerals` is on for the done screen, which reports counts and amounts
- * that should line up, and off for the spinner — matching what each card used
- * before they were shared.
+ * that should line up, and off for the spinner.
  */
 function CardMessage({
   message,

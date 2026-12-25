@@ -1,7 +1,6 @@
 /** File extensions accepted by all import flows. */
 export const IMPORT_FILE_ACCEPT = '.csv,.xls,.xlsx,.pdf,application/pdf'
 
-/** Returns true when the file has a supported import extension. */
 export function isSupportedImportFile(file: File): boolean {
   const name = file.name.toLowerCase()
   return (
@@ -18,10 +17,6 @@ export function isWorkbookFile(file: File): boolean {
   return name.endsWith('.xls') || name.endsWith('.xlsx')
 }
 
-// ─────────────────────────────────────────
-// Text files
-// ─────────────────────────────────────────
-
 /**
  * Decode a text file's bytes. UTF-8 first, without a byte-order mark. A file
  * saved by a Polish-language spreadsheet app may be windows-1250 instead: when
@@ -34,14 +29,9 @@ export function decodeText(bytes: ArrayBuffer | Uint8Array): string {
   return text.startsWith('\uFEFF') ? text.slice(1) : text
 }
 
-/** A text file's contents, decoded with {@link decodeText}. */
 export async function readTextFile(file: File): Promise<string> {
   return decodeText(await file.arrayBuffer())
 }
-
-// ─────────────────────────────────────────
-// Workbooks
-// ─────────────────────────────────────────
 
 /** A cell as the file holds it: text stays text, numbers stay numbers. Dates are Excel serial numbers. */
 export type CellValue = string | number | boolean | null
@@ -185,10 +175,6 @@ export function excelSerialToISO(serial: number, date1904 = false): string | nul
   if (Number.isNaN(when.getTime())) return null
   return Number.isInteger(serial) ? when.toISOString().slice(0, 10) : when.toISOString()
 }
-
-// ─────────────────────────────────────────
-// First sheet as CSV (holdings imports)
-// ─────────────────────────────────────────
 
 /**
  * Read a File (CSV, XLS, or XLSX) and return its first sheet as CSV text.
