@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Holding } from '@/types'
 import type { HoldingFormValues } from './HoldingForm'
+import { holdingPriceCurrency } from '@/domain/priceCurrency'
 import { holdingEditFromForm, holdingFieldsFromForm } from './holdingFormSubmit'
 
 // Made-up holding and prices.
@@ -55,5 +56,27 @@ describe('holdingEditFromForm', () => {
     const manual = { ...before, ticker: undefined, exchange: undefined }
     const edit = holdingEditFromForm(manual, form({ ticker: '', exchange: '', chosenCurrency: 'GBP' }))
     expect(edit).toMatchObject({ patch: { currentPrice: 50 }, needsPriceRefresh: false })
+  })
+
+  describe('when the ticker or exchange is corrected', () => {
+    const learned = { ...before, exchange: 'US', currency: 'USD', currencySource: 'yahoo' as const }
+
+    it('drops the currency price data learned for the old listing', () => {
+      const edit = holdingEditFromForm(learned, form({ exchange: 'PL' }))
+      expect(edit.needsPriceRefresh).toBe(true)
+      expect(holdingPriceCurrency({ ...learned, ...edit.patch })).toBe('PLN')
+      const { currency, currencySource } = { ...learned, ...holdingEditFromForm(learned, form({ exchange: 'US', ticker: 'OTHR' })).patch }
+      expect([currency, currencySource]).toEqual([undefined, undefined])
+    })
+
+    it("keeps the broker's: it's for what the person holds", () => {
+      const { currency } = { ...before, ...holdingEditFromForm(before, form({ exchange: 'XETRA' })).patch }
+      expect(currency).toBe('GBX')
+    })
+
+    it('keeps it when neither changed', () => {
+      const { currency } = { ...learned, ...holdingEditFromForm(learned, form({ exchange: 'US', quantity: 3 })).patch }
+      expect(currency).toBe('USD')
+    })
   })
 })

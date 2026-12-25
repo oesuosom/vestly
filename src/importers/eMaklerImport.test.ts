@@ -224,7 +224,10 @@ describe('buildEMaklerImport — cost is the average of the buys (#101)', () => 
     const { holdings, warnings } = await buildEMaklerImport([usdPortfolio(21)], orders, new Set(), DEFAULT_SETTINGS)
 
     expect(holdings[0]).toMatchObject({ purchasePrice: 0, status: 'missing_cost_basis' })
-    expect(warnings).toEqual(['Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.'])
+    expect(warnings).toEqual([
+      'Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.',
+      expect.stringContaining("its 3 orders aren't imported"),
+    ])
   })
 })
 
@@ -293,5 +296,38 @@ describe('parseEMaklerNumber (#101)', () => {
     expect(parseEMaklerNumber('12,5')).toBe(12.5)
     expect(parseEMaklerNumber(' 400 ')).toBe(400)
     expect(parseEMaklerNumber('0,0001')).toBe(0.0001)
+  })
+})
+
+describe('buildEMaklerImport — orders with no exchange rate', () => {
+  // No rate for 9 March; one for 5 January.
+  const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', price: 50, ...o })
+  const buy = usd({ side: 'buy', date: '2026-01-05T15:00:00.000Z' })
+  const sale = usd({ side: 'sell', date: '2026-03-09T15:00:00.000Z' })
+
+  it("leaves out a sale it can't convert, and says so, instead of saving it at 0 PLN", async () => {
+    const { transactions, warnings } = await buildEMaklerImport([portfolio()], [sale], new Set())
+    expect(transactions).toEqual([])
+    expect(warnings).toEqual([
+      "No USD/PLN rate for SAMPLE CORP on 2026-03-09, so its 1 order isn't imported. Import the file again later to add it.",
+    ])
+  })
+
+  it("leaves out all of the instrument's orders, so its units aren't half counted, and keeps the others", async () => {
+    const { transactions, warnings } = await buildEMaklerImport([portfolio()], [buy, sale, order()], new Set())
+    expect(transactions.map((t) => t.name)).toEqual(['KRUK'])
+    expect(warnings).toEqual([expect.stringContaining("its 2 orders aren't imported. Import the file again later to add them.")])
+  })
+
+  it('imports them from the same file once there is a rate, without a reload', async () => {
+    await buildEMaklerImport([portfolio()], [sale], new Set(), DEFAULT_SETTINGS)
+    USD_RATES['2026-03-09'] = 4
+    try {
+      const { transactions, warnings } = await buildEMaklerImport([portfolio()], [sale], new Set(), DEFAULT_SETTINGS)
+      expect(transactions.map((t) => t.amountPLN)).toEqual([2000])
+      expect(warnings).toEqual([])
+    } finally {
+      delete USD_RATES['2026-03-09']
+    }
   })
 })

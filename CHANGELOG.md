@@ -16,6 +16,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the higher IKZE limit. If a limit can't be read with certainty, the page says so and you can type
   it in (#232).
 
+### Fixed
+
+- **Prices no longer come from the wrong stock or coin** — a coin whose exchange wasn't set to Crypto
+  got the price of a stock with the same ticker, and a stock on a market Vestly doesn't know was looked
+  up in New York. Coins are now always priced as coins, and a stock on an unknown market keeps its price
+  until you set its exchange. Changing a holding's ticker or exchange also drops the price currency
+  learned for the old one.
+- **Price history isn't lost when it can't be fetched again** — the weekly refresh, Rebuild in
+  Settings → Market Data and a new CoinGecko key all threw the saved history away first. What can't be
+  fetched now stays as it was and is tried again the next day, including holdings you've closed and
+  coin prices older than a year.
+- **Closing a holding shows the right profit** — when part of it was sold earlier and its buys were
+  never imported, closing the rest counted too few units and showed too little profit.
+- **Deleting one buy no longer deletes the whole holding** — a holding is now removed with a buy only
+  when no other buy or received transfer belongs to it.
+- **eMakler sales are no longer saved as 0 PLN** — when an exchange rate couldn't be found, a sale was
+  saved with no value and read as a total loss. That instrument's orders are now left out with a
+  warning, and importing the file again later adds them.
+- **XTB import stops offering holdings you already added** — one saved without a ticker was offered
+  again on every import, and could be added twice.
+- **The chart's change is right when a holding is missing from it** — buying more of a stock without
+  price history, or receiving a coin Vestly can't price, showed up as a loss or a gain.
+- **Stocks sold before your first XTB import no longer look like a loss** — the chart dropped when they
+  were bought and jumped when they were sold. They now count from what they cost to what they sold for.
+- **Long lists stay on screen** — a list opened near the bottom of the window ran off it. It now opens
+  upwards when that fits better, scrolls when it's too long, and follows its field when you scroll.
+
 ## [0.0.9] — 2026-12-24
 
 Free prices from Yahoo, a readable dark mode, and more you can do from the keyboard. Yahoo Finance

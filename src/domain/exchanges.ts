@@ -10,6 +10,20 @@ export const EXCHANGE_CODES = ['US', 'PL', 'UK', 'XETRA', 'NL'] as const
 
 export type ExchangeCode = typeof EXCHANGE_CODES[number]
 
+/**
+ * Whether prices can be asked for on an exchange: one of ours, or crypto's
+ * 'CC'. Not 'Other', nor a broker's code we don't know: without its market a
+ * ticker is another company's (LVMH's "MC" in Paris is Moelis in New York).
+ */
+export function isPricedExchange(exchange: string | undefined): exchange is ExchangeCode | 'CC' {
+  return exchange === 'CC' || (EXCHANGE_CODES as readonly (string | undefined)[]).includes(exchange)
+}
+
+/** Whether a holding has a ticker on a market whose prices can be asked for. */
+export function hasListing(holding: { ticker?: string; exchange?: string }): boolean {
+  return !!holding.ticker && isPricedExchange(holding.exchange)
+}
+
 /** The city each exchange is in, for labels such as "Default for London". */
 export const EXCHANGE_CITIES: Record<ExchangeCode, string> = {
   US: 'New York',

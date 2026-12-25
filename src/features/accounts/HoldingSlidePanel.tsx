@@ -21,6 +21,7 @@ import { Modal } from '@/components/ui/Modal'
 import { readCloseDuration } from '@/components/ui/panelTiming'
 import { HoldingForm, type HoldingFormValues } from './HoldingForm'
 import { holdingEditFromForm } from './holdingFormSubmit'
+import { hasListing } from '@/domain/exchanges'
 import { DeleteHoldingDialog } from './DeleteHoldingDialog'
 import { ClosePositionDialog } from './ClosePositionDialog'
 import { CashDetails } from './CashDetails'
@@ -239,8 +240,8 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
  * Yahoo Finance and then EODHD for the rest. Empty when nothing can.
  */
 function priceProvidersFor(holding: Pick<Holding, 'category' | 'ticker' | 'exchange'>): ProviderId[] {
-  if (!holding.ticker || !holding.exchange) return []
-  return holding.category === 'crypto' || holding.exchange === 'CC' ? ['coingecko'] : ['yahoo', 'eodhd']
+  if (holding.ticker && (holding.category === 'crypto' || holding.exchange === 'CC')) return ['coingecko']
+  return hasListing(holding) ? ['yahoo', 'eodhd'] : []
 }
 
 /** Shown in the stats stack while every provider for the holding's price is off. */
@@ -358,18 +359,17 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
     updateHolding(holding!.id, edit.patch)
     setEditOpen(false)
 
-    // Auto-refresh price when a ticker+exchange is set and the price is unknown (0),
+    // Auto-refresh price when something can price it and the price is unknown (0),
     // the ticker/exchange was just added or changed, or the price currency changed
     // in a way a rescale can't follow.
     const prevTicker    = holding!.ticker   ?? ''
     const prevExchange  = holding!.exchange ?? ''
     const tickerChanged = data.ticker !== prevTicker || data.exchange !== prevExchange
-    const hasTicker     = !!(data.ticker && data.exchange)
+    const providers     = priceProvidersFor(data)
 
-    if (hasTicker && (data.currentPrice === 0 || tickerChanged || edit.needsPriceRefresh)) {
+    if (providers.length > 0 && (data.currentPrice === 0 || tickerChanged || edit.needsPriceRefresh)) {
       // Guard: the holding's price provider must be on. When it's off the panel
       // already says so, and nothing is requested.
-      const providers = priceProvidersFor({ category: data.category, ticker: data.ticker, exchange: data.exchange })
       if (!providers.some((p) => isProviderOn(settings, p))) {
         // Switched on but missing its key: say it needs configuring.
         if (providers.some((p) => isProviderSwitchedOn(settings, p))) setPriceStatus('no-provider')

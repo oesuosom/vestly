@@ -16,9 +16,11 @@ export type PriceUpdate = {
 /**
  * What a holding's price is for: its ticker, exchange and price currency. A
  * saved price for another one says nothing about this holding any more (#184).
+ * Crypto counts as on 'CC' whatever its exchange says: it's priced as a coin.
  */
 export function pricedAs(holding: Holding): string {
-  return [holding.ticker, holding.exchange, knownPriceCurrency(holding) ?? ''].join('|')
+  const exchange = holding.category === 'crypto' ? 'CC' : holding.exchange
+  return [holding.ticker, exchange, knownPriceCurrency(holding) ?? ''].join('|')
 }
 
 /**

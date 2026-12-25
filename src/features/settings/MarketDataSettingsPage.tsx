@@ -16,11 +16,12 @@ import { useSettings } from '@/context/SettingsContext'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { fetchAllPrices, forgetPriceMisses } from '@/services/market-data/priceFetcher'
 import {
-  clearHistoricalPricesCache,
+  expireHistoricalPricesCache,
+  loadHistoricalPricesCache,
   saveHistoricalPricesCache,
 } from '@/storage/historicalPriceStorage'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
-import { canFetchHistory } from '@/domain/historyCoverage'
+import { canFetchHistory, needsFetchedHistory } from '@/domain/historyCoverage'
 
 type ProviderRowProps = {
   icon: string
@@ -197,19 +198,18 @@ export function MarketDataSettingsPage() {
     setIsRebuilding(true)
     setFailure(null)
     try {
-      clearHistoricalPricesCache()
-      const newCache = await buildHistoricalPricesCache(accounts, settings, null)
+      const newCache = await buildHistoricalPricesCache(accounts, settings, loadHistoricalPricesCache(), { refetch: true })
       saveHistoricalPricesCache(newCache)
 
       // Fetch errors don't throw either — a holding whose history couldn't be
-      // fetched comes back with an empty series. Only holdings with a ticker
+      // fetched comes back marked as failed or with an empty series. Only holdings with a ticker
       // (or crypto) are fetched; the rest are interpolated and can't fail.
       // Holdings whose provider is off aren't fetched, so they can't have failed.
       const fetched = accounts
         .flatMap((a) => a.holdings)
-        .filter((h) => ((h.ticker && h.exchange) || h.category === 'crypto') && canFetchHistory(h, settings))
+        .filter((h) => needsFetchedHistory(h) && canFetchHistory(h, settings))
       const filled = new Set(
-        newCache.histories.filter((h) => h.prices.length > 0).map((h) => h.holdingId),
+        newCache.histories.filter((h) => h.prices.length > 0 && !h.failed).map((h) => h.holdingId),
       )
       const missing = fetched.filter((h) => !filled.has(h.id)).length
       if (missing > 0 && missing === fetched.length) {
@@ -323,7 +323,7 @@ export function MarketDataSettingsPage() {
               onSave={(key) => {
                 updateCoinGeckoApiKey(key)
                 forgetPriceMisses()
-                clearHistoricalPricesCache()
+                expireHistoricalPricesCache()
               }}
               isLast
             />

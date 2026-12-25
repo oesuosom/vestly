@@ -1,4 +1,5 @@
 import type { Account, Settings } from '@/types'
+import { isPricedExchange } from '@/domain/exchanges'
 import { knownPriceCurrency } from '@/domain/priceCurrency'
 import { pricedAs, priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
 import { eodhdProvider } from './eodhd'
@@ -186,7 +187,7 @@ export type FetchAllPricesResult = {
 /**
  * Fetch prices for all eligible holdings across all accounts.
  *
- * Eligible: holding.ticker && holding.exchange set, isSynthetic !== true.
+ * Eligible: a ticker, on a market we know or for crypto, and not synthetic.
  *
  * On success: returns the new prices as `updates`, for the caller to apply to
  * the current accounts with `applyPriceUpdates`.
@@ -221,14 +222,16 @@ export async function fetchAllPrices(
   for (const account of accounts) {
     for (const holding of account.holdings) {
       if (holding.isSynthetic) continue
-      if (!holding.ticker || !holding.exchange) continue
+      // Crypto is a coin whatever its exchange says: the holding form can't set 'CC'.
+      const exchange = holding.category === 'crypto' ? 'CC' : holding.exchange
+      if (!holding.ticker || !isPricedExchange(exchange)) continue
       const currency = knownPriceCurrency(holding)
       basisByHolding.set(holding.id, priceBasis(holding))
       pricedAsById.set(holding.id, pricedAs(holding))
       tickers.push({
         holdingId: holding.id,
         ticker: holding.ticker,
-        exchange: holding.exchange,
+        exchange,
         ...(currency && { currency }),
       })
     }

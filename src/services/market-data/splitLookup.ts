@@ -1,5 +1,6 @@
 import type { Account, HistoricalPricesCache, Transaction } from '@/types'
 import { positionKey } from '@/domain/calculations'
+import { isPricedExchange } from '@/domain/exchanges'
 import { holdingPositionKey } from '@/domain/closePosition'
 import type { SplitLookup } from '@/domain/splits'
 import { transactionDay } from '@/domain/transactionDay'
@@ -26,7 +27,7 @@ const CRYPTO_EXCHANGE = 'CC'
 
 /**
  * The stocks the position walk needs splits for that nobody knows yet (#124):
- * every stock or ETF with a ticker and an exchange, held, closed or only in
+ * every stock or ETF with a ticker on a market we know, held, closed or only in
  * the transaction log, whose splits since its first row are neither in a
  * cached price history (a holding's history covers its purchase date on) nor
  * looked up before.
@@ -47,7 +48,7 @@ export function stocksToLookUp(
 ): SplitStock[] {
   const stocks = new Map<string, SplitStock>()
   const note = (key: string | undefined, ticker: string | undefined, exchange: string | undefined, day: string) => {
-    if (!key || key.startsWith('#') || !ticker || !exchange || exchange === CRYPTO_EXCHANGE) return
+    if (!key || key.startsWith('#') || !ticker || !isPricedExchange(exchange) || exchange === CRYPTO_EXCHANGE) return
     const known = stocks.get(key)
     if (!known) stocks.set(key, { key, ticker, exchange, from: day })
     else if (day < known.from) known.from = day
