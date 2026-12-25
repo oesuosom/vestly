@@ -196,8 +196,7 @@ export function CSVImportFlow({
     // transaction log and are never listed as missing.
     const existingHoldings = (account?.holdings ?? []).filter((h) => !h.isSynthetic)
     const result = matchHoldings(existingHoldings, holdings)
-    // A holdings CSV lists everything held, so what it lacks may be sold. It
-    // has no statement date, so nothing is ruled out by purchase date.
+    // A holdings CSV lists everything held, so what it lacks may be sold.
     const missing = findMissingHoldings(
       existingHoldings,
       new Set(result.toUpdate.map(({ existing }) => existing.id)),

@@ -87,6 +87,26 @@ describe('Activity — ?account=', () => {
   })
 })
 
+describe('Activity — summary cards', () => {
+  const row = (id: string, type: Transaction['type'], amountPLN: number): Transaction => ({ ...deposit(id, 'acc_a', amountPLN), type })
+  /** A card's number and unit, found from its label. */
+  const card = (label: string) => screen.getByText(label).parentElement!.nextElementSibling!.textContent
+
+  it('keeps the minus on a net sale and on tax without its dividend; costs show without one', () => {
+    const before = portfolio.transactions
+    portfolio.transactions = [row('b', 'buy', -1000), row('s', 'sell', 5000), row('w', 'withholding_tax', -7.5), row('f', 'fee', -12)]
+    try {
+      renderAt('/activity')
+      expect(card('Invested')).toBe('-4 000PLN')
+      expect(card('Dividends earned')).toBe('-7PLN')
+      expect(card('Fees & Taxes')).toBe('20PLN')
+      expect(card('Activities')).toBe('4')
+    } finally {
+      portfolio.transactions = before
+    }
+  })
+})
+
 describe('Activity — filter chips (#57)', () => {
   it('moves focus to the Filter button after a chip is removed', () => {
     renderAt('/activity?account=acc_a')

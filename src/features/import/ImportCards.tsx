@@ -1,14 +1,16 @@
 /**
- * The three screens every import flow shows: working, failed, finished.
+ * The three screens every import flow shows (working, failed, finished) and
+ * the parts the statement previews share: status lines, info rows and the
+ * collapsible warnings.
  *
- * They are kept here so a change to the success screen lands in every flow at
- * once. They are presentational only, so a flow keeps full control of its own
+ * They are kept here so a change to one lands in every flow at once. They are presentational only, so a flow keeps full control of its own
  * wording.
  */
+import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { CircleCheck } from '@/generated/icons'
+import { ChevronDownSmall, CircleCheck, CircleCross, Skip } from '@/generated/icons'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
@@ -95,6 +97,69 @@ export function ImportDoneCard({
         <CardMessage message={message} detail={detail} tabularNumerals />
         <Button variant="primary" onClick={onDone}>Done</Button>
       </div>
+    </div>
+  )
+}
+
+/** One line of a preview's summary; `details` are smaller lines under it. */
+export function StatusLine({
+  icon,
+  children,
+  details,
+}: {
+  icon: 'check' | 'skip' | 'warning'
+  children: string
+  details?: ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      {icon === 'check' && <CircleCheck size={16} className="text-positive shrink-0 mt-0.5" />}
+      {icon === 'skip' && <Skip size={16} className="text-accent shrink-0 mt-0.5" />}
+      {icon === 'warning' && <CircleCross size={16} className="text-warning shrink-0 mt-0.5" />}
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <span className={`text-sm font-medium tracking-[-0.35px] tabular-nums ${icon === 'check' ? 'text-foreground' : 'text-foregroundMuted'}`}>{children}</span>
+        {details}
+      </div>
+    </div>
+  )
+}
+
+/** A label and its value in a preview's info box. */
+export function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 text-sm">
+      <span className="text-accent tracking-[-0.35px]">{label}</span>
+      <span className="text-foreground font-medium tracking-[-0.35px] text-right">{value}</span>
+    </div>
+  )
+}
+
+/** "View warnings": closed at first, scrolls when there are many. */
+export function CollapsibleWarnings({ warnings }: { warnings: { where: string; message: string; raw: string; summary?: string }[] }) {
+  const [open, setOpen] = useState(false)
+  if (warnings.length === 0) return null
+  return (
+    <div className="border border-borderLight rounded-md overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between px-4 py-3 text-sm text-foregroundMuted tracking-[-0.35px] hover:bg-muted transition-colors cursor-pointer"
+      >
+        <span>View warnings</span>
+        <ChevronDownSmall size={16} className={`transition-transform text-accent ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="border-t border-borderLight divide-y divide-borderLight max-h-48 overflow-y-auto">
+          {warnings.map((w, i) => (
+            <div key={i} className="px-4 py-4 flex flex-col gap-1">
+              <p className="text-xs font-medium text-accent tabular-nums">{w.where}</p>
+              <p className="text-sm text-negative tracking-[-0.35px]">{w.message}</p>
+              <p className="text-xs font-medium text-accent truncate" title={w.raw}>{w.summary ?? w.raw}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

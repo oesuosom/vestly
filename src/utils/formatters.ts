@@ -103,3 +103,6 @@ export function getDateRangeLabel(dateRange: DateRange, earliestDate?: string): 
     subYears(now, 1)
   return `${format(startDate, 'MMM yyyy')} to ${end}`
 }
+
+/** "1 transaction", "48 transactions". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

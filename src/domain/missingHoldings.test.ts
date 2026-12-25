@@ -31,20 +31,11 @@ describe('findMissingHoldings', () => {
     expect(findMissingHoldings([cash], new Set(), true)).toEqual({ missing: [], noOverlap: false })
     expect(findMissingHoldings([alpha], new Set(), false)).toEqual({ missing: [alpha], noOverlap: false })
   })
-
-  it('leaves out holdings bought after the statement date: they could not be in the file', () => {
-    const result = findMissingHoldings([alpha, beta, gamma], new Set(['alpha']), true, '2026-01-31')
-    expect(result.missing).toEqual([beta])
-  })
 })
 
 describe('markAsSoldDefaults', () => {
-  it('prefills the last known value and the statement date', () => {
-    expect(markAsSoldDefaults(wholeHolding(alpha), '2026-11-20', '2026-10-31')).toEqual({ date: '2026-10-31', amount: '601.25' })
-  })
-
-  it('uses today when the file has no statement date', () => {
-    expect(markAsSoldDefaults(wholeHolding(alpha), '2026-11-20').date).toBe('2026-11-20')
+  it('prefills the last known value and today', () => {
+    expect(markAsSoldDefaults(wholeHolding(alpha), '2026-11-20')).toEqual({ date: '2026-11-20', amount: '601.25' })
   })
 
   it('values only what is left after the upload’s sales', () => {

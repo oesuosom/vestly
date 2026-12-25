@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the higher IKZE limit. If a limit can't be read with certainty, the page says so and you can type
   it in (#232).
 
+### Changed
+
+- **Import previews and tax labels match** — the XTB previews now look like the Revolut one, and the
+  tax on a dividend is called "Dividend tax" in the Cash panel too, as in the holding panel.
+
 ### Fixed
 
 - **Prices no longer come from the wrong stock or coin** — a coin whose exchange wasn't set to Crypto
@@ -42,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were bought and jumped when they were sold. They now count from what they cost to what they sold for.
 - **Long lists stay on screen** — a list opened near the bottom of the window ran off it. It now opens
   upwards when that fits better, scrolls when it's too long, and follows its field when you scroll.
+- **Activity's cards show the minus sign** — when you sold for more than you bought, "Invested" showed
+  the amount as if you had put it in. The same went for "Dividends earned" with only tax in view.
 
 ## [0.0.9] — 2026-12-24
 

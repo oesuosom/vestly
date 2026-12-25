@@ -1,8 +1,5 @@
 import type { CoinDifference } from '@/importers/revolutStatementImport'
-import { formatDate, formatQuantity } from '@/utils/formatters'
-
-/** "1 transaction", "48 transactions". */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+import { formatDate, formatQuantity, plural } from '@/utils/formatters'
 
 /** "180,00": a PLN amount as the cost cell shows it. */
 export function formatCost(n: number): string {

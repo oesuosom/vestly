@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterItem } from '@/components/ui/FilterItem'
 import { ColorDot } from '@/components/ui/ColorDot'
 import { Badge } from '@/components/ui/Badge'
+import { StatCard } from '@/components/ui/StatCard'
 import { StatCardGroup } from '@/components/ui/StatCardGroup'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -75,43 +76,6 @@ function localDay(d: Date): string {
 function formatAmountRaw(amount: number): string {
   const sign = amount > 0 ? '+' : ''
   return `${sign}${formatPLNDetail(amount).replace(/\s?PLN$/, '')}`
-}
-
-type ActivityStatCardProps = {
-  label: string
-  value: number
-  icon: React.ReactNode
-  showUnit?: boolean
-  showSign?: boolean
-}
-
-function ActivityStatCard({ label, value, icon, showUnit = true, showSign = false }: ActivityStatCardProps) {
-  const display = showUnit
-    ? Math.round(Math.abs(value)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-    : String(value)
-  const formatted = showSign && showUnit && value !== 0
-    ? (value > 0 ? `+${display}` : `−${display}`)
-    : display
-
-  return (
-    <div className="flex flex-col gap-2 p-6">
-      <div className="flex items-center gap-2">
-        <span className="flex-1 text-sm leading-none text-accent tracking-[-0.35px]">{label}</span>
-        <span className="shrink-0 text-accent">{icon}</span>
-      </div>
-      <div className="flex items-center gap-1.5 leading-none">
-        <span
-          className="text-xl leading-none font-bold text-foreground tabular-nums lining-nums"
-          style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
-        >
-          {formatted}
-        </span>
-        {showUnit && (
-          <span className="text-sm text-accent">PLN</span>
-        )}
-      </div>
-    </div>
-  )
 }
 
 type View = 'root' | 'type' | 'instrument' | 'account'
@@ -594,28 +558,11 @@ export function Activity() {
 
       <div className="mb-6">
         <StatCardGroup>
-          <ActivityStatCard
-            label="Fees & Taxes"
-            value={summary.feesAndTaxes}
-            icon={<ReceiptBill size={16} />}
-          />
-          <ActivityStatCard
-            label="Dividends earned"
-            value={summary.dividendsNet}
-            icon={<BanknoteStack size={16} />}
-          />
-          <ActivityStatCard
-            label="Invested"
-            value={summary.invested}
-            icon={<ChartBarsWide size={16} />}
-            showUnit
-          />
-          <ActivityStatCard
-            label="Activities"
-            value={filteredRows.length}
-            icon={<Elements size={16} />}
-            showUnit={false}
-          />
+          {/* A cost, shown without its minus: the label says what it is. */}
+          <StatCard label="Fees & Taxes" value={Math.abs(summary.feesAndTaxes)} icon={<ReceiptBill size={16} className="text-accent" />} />
+          <StatCard label="Dividends earned" value={summary.dividendsNet} icon={<BanknoteStack size={16} className="text-accent" />} />
+          <StatCard label="Invested" value={summary.invested} icon={<ChartBarsWide size={16} className="text-accent" />} />
+          <StatCard label="Activities" value={filteredRows.length} icon={<Elements size={16} className="text-accent" />} isCount />
         </StatCardGroup>
       </div>
 

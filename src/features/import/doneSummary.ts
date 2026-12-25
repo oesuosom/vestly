@@ -10,12 +10,7 @@
  */
 
 import { format } from 'date-fns'
-import { formatDate } from '@/utils/formatters'
-
-/** Pluralize `noun` by `n` ("1 buy", "2 buys"). */
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n !== 1 ? 's' : ''}`
-}
+import { formatDate, plural } from '@/utils/formatters'
 
 /**
  * Roll a per-type breakdown of imported transactions into a single lead clause

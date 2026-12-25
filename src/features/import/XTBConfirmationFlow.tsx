@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { formatDate, formatMoneyDetail, formatPLN, formatQuantity } from '@/utils/formatters'
+import { formatDate, formatMoneyDetail, formatPLN, formatQuantity, plural } from '@/utils/formatters'
 import {
   parseXTBConfirmations,
   signedAmountPLN,
@@ -41,8 +41,7 @@ import type { Transaction } from '@/types'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
-import { CircleCheck, CircleCross, Skip } from '@/generated/icons'
-import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard } from './ImportCards'
+import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
 import { useXTBReconcile } from './useXTBReconcile'
 import { buildImportSummary, joinDoneParts } from './doneSummary'
 import type { DevSeed } from './devSeed'
@@ -334,36 +333,15 @@ function PreviewStep({
   return (
     <div className={IMPORT_CARD}>
       <ImportScrollBody className="p-5 flex flex-col gap-5">
-        {/* Stats */}
-        <div className="flex flex-col gap-[7px]">
-          <div className="flex items-center gap-2">
-            <CircleCheck size={16} className="text-positive shrink-0" />
-            <span className="text-sm text-foreground tracking-[-0.35px]">
-              {selectedCount} of {trades.length} trade{trades.length !== 1 ? 's' : ''} to import
-            </span>
-          </div>
-          {importedLines.map((line) => (
-            <div key={line} className="flex items-center gap-2">
-              <Skip size={16} className="text-accent shrink-0" />
-              <span className="text-sm text-foregroundMuted tracking-[-0.35px]">{line}</span>
-            </div>
-          ))}
+        <div className="flex flex-col gap-2">
+          <StatusLine icon="check">{`${selectedCount} of ${plural(trades.length, 'trade')} to import`}</StatusLine>
+          {importedLines.map((line) => <StatusLine key={line} icon="skip">{line}</StatusLine>)}
           {duplicateCount > 0 && (
-            <div className="flex items-center gap-2">
-              <Skip size={16} className="text-accent shrink-0" />
-              <span className="text-sm text-foregroundMuted tracking-[-0.35px]">
-                {duplicateCount} look{duplicateCount === 1 ? 's' : ''} like a transaction you already have
-              </span>
-            </div>
+            <StatusLine icon="skip">
+              {`${duplicateCount} look${duplicateCount === 1 ? 's' : ''} like a transaction you already have`}
+            </StatusLine>
           )}
-          {warnings.length > 0 && (
-            <div className="flex items-center gap-2">
-              <CircleCross size={16} className="text-warning shrink-0" />
-              <span className="text-sm text-foregroundMuted tracking-[-0.35px]">
-                {warnings.length} warning{warnings.length !== 1 ? 's' : ''}
-              </span>
-            </div>
-          )}
+          {warnings.length > 0 && <StatusLine icon="warning">{plural(warnings.length, 'warning')}</StatusLine>}
         </div>
 
         {unresolvedCount > 0 && (
@@ -434,24 +412,15 @@ function PreviewStep({
           })}
         </div>
 
-        {/* Meta */}
         <div className="border border-borderLight rounded-lg p-4 bg-background flex flex-col gap-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-accent tracking-[-0.35px]">Account</span>
-            <span className="text-foreground font-medium tracking-[-0.35px]">{accountName}</span>
-          </div>
+          <InfoRow label="Account" value={accountName} />
           {parseResult?.statement.freeCash != null && (
-            <div className="flex justify-between text-sm">
-              <span className="text-accent tracking-[-0.35px]">Free cash on statement</span>
-              <span className="text-foreground font-medium tracking-[-0.35px]">
-                {formatPLN(parseResult.statement.freeCash)}
-              </span>
-            </div>
+            <InfoRow label="Free cash on statement" value={formatPLN(parseResult.statement.freeCash)} />
           )}
         </div>
 
         {warnings.length > 0 && (
-          <div className="border border-border rounded-lg divide-y divide-borderLight max-h-32 overflow-y-auto">
+          <div className="border border-borderLight rounded-md divide-y divide-borderLight max-h-32 overflow-y-auto">
             {warnings.map((w, i) => (
               <div key={i} className="px-4 py-3">
                 <p className="text-xs text-accent mb-0.5">{w.fileName}</p>
