@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache } from '@/types'
 import { askedRecently, buildHistoricalPricesCache, historyDoesntFit, historyProviderSignature, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
+import { needsFetchedHistory } from '@/domain/historyCoverage'
 import { holdingPriceCurrency, withReportedCurrencies } from '@/domain/priceCurrency'
 import type { ProviderSettings } from '@/services/providers'
 import {
@@ -50,8 +51,7 @@ function cacheDataIsBehind(
   const today = new Date()
   for (const account of accounts) {
     for (const holding of account.holdings) {
-      const isFetched = !!(holding.ticker && holding.exchange) || holding.category === 'crypto'
-      if (!isFetched) continue
+      if (!needsFetchedHistory(holding)) continue
       const history = byId.get(holding.id)
       if (!history || history.prices.length === 0 || askedRecently(history, options)) continue
       const { prices } = history
@@ -149,7 +149,7 @@ export function useHistoricalPrices(
   // without a reload (#188).
   const holdingsKey = useMemo(
     () => accounts
-      .flatMap((a) => a.holdings.map((h) => ((h.ticker && h.exchange) || h.category === 'crypto'
+      .flatMap((a) => a.holdings.map((h) => (needsFetchedHistory(h)
         ? [h.id, h.ticker, h.exchange, h.purchaseDate, holdingPriceCurrency(h)].join(':')
         : h.id)))
       .sort()
@@ -215,14 +215,13 @@ export function useHistoricalPrices(
     setIsBuilding(true)
     handledRetryRef.current = retryToken
 
-    // Pass the existing cache unless it's fully stale (7+ days) — buildHistoricalPricesCache
-    // will extend stocks/ETFs with today's price point and re-interpolate bonds cheaply,
-    // avoiding a full history re-fetch on every daily rebuild.
-    // A fully stale cache is discarded so all holdings get a fresh fetch.
-    const cacheToReuse = cacheIsStale ? null : cache
+    // buildHistoricalPricesCache extends stocks/ETFs with today's price point and
+    // re-interpolates bonds cheaply, avoiding a full history re-fetch on every daily
+    // rebuild. A fully stale cache (7+ days) gets one, and is passed too: closed
+    // holdings are never fetched again, and a fetch that fails keeps what it had.
     const builtWith = historyProviderSignature(settingsRef.current)
     const builtFor = holdingsKey
-    buildHistoricalPricesCache(accounts, settingsRef.current, cacheToReuse, { retryFailed })
+    buildHistoricalPricesCache(accounts, settingsRef.current, cache, { retryFailed, refetch: cacheIsStale })
       .then((newCache) => {
         saveHistoricalPricesCache(newCache)
         setHistoricalPrices(newCache)

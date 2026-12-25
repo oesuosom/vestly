@@ -122,8 +122,13 @@ export function isHistoricalCacheFresh(cache: HistoricalPricesCache | null): boo
   return new Date(cache.expiresAt) > new Date()
 }
 
-export function clearHistoricalPricesCache(): void {
-  localStorage.removeItem(HISTORICAL_PRICES_STORAGE_KEY)
+/**
+ * Have every open holding's history fetched again in full the next time it's
+ * needed. What's saved stays until then: closed holdings' can't be fetched again.
+ */
+export function expireHistoricalPricesCache(): void {
+  const cache = loadHistoricalPricesCache()
+  if (cache) saveHistoricalPricesCache({ ...cache, expiresAt: new Date(0).toISOString() })
 }
 
 export { TTL_DAYS }

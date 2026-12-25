@@ -45,7 +45,7 @@ export async function fetchUpcomingDividends(
   const eodhdApiKey = settings.priceProvider.apiKey
 
   const eligible = holdings.filter(
-    (h) => h.ticker && !h.isSynthetic && h.exchange !== 'CC'
+    (h) => h.ticker && !h.isSynthetic && h.category !== 'crypto' && h.exchange !== 'CC'
   )
   if (eligible.length === 0) return none
 

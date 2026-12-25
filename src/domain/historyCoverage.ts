@@ -1,4 +1,5 @@
 import type { Account, HistoricalPricesCache, Holding, HoldingPricePoint } from '@/types'
+import { hasListing } from './exchanges'
 import { holdingPriceCurrency } from './priceCurrency'
 import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } from '@/services/providers'
 
@@ -8,7 +9,8 @@ import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } fro
 // A holding with a ticker (or crypto) is drawn from its fetched price series.
 // When there's no series it is left out of the line, not drawn as a straight
 // line from purchase to today. Bonds and other holdings without a ticker are
-// interpolated as before and always count.
+// interpolated as before and always count, and so are those on a market
+// Vestly doesn't know (`hasListing`).
 // ─────────────────────────────────────────
 
 export type MissingHistory = {
@@ -47,7 +49,7 @@ const PROVIDER_ORDER: ProviderId[] = ['yahoo', 'eodhd', 'nbp', 'coingecko']
  */
 export function canFetchHistory(holding: Holding, settings: ProviderSettings): boolean {
   if (holding.category === 'crypto') return isProviderOn(settings, 'coingecko')
-  if (!holding.ticker || !holding.exchange) return true // interpolated, nothing to fetch
+  if (!hasListing(holding)) return true // interpolated, nothing to fetch
   const hasSource = isProviderOn(settings, 'eodhd') || isProviderOn(settings, 'yahoo')
   const needsFx = holdingPriceCurrency(holding) !== 'PLN'
   return hasSource && (!needsFx || isProviderOn(settings, 'nbp'))
@@ -56,7 +58,7 @@ export function canFetchHistory(holding: Holding, settings: ProviderSettings): b
 /** Holdings whose value the chart draws from a fetched price series. */
 export function needsFetchedHistory(holding: Holding): boolean {
   if (holding.isSynthetic) return false
-  return holding.category === 'crypto' || !!(holding.ticker && holding.exchange)
+  return holding.category === 'crypto' || hasListing(holding)
 }
 
 /** The providers that are off and keep this holding's history from being fetched. */

@@ -1,6 +1,7 @@
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
 import { computeAccountCashBalance } from './calculations'
+import { hasListing } from './exchanges'
 import { accountQuantitiesAtDate } from './historicalQuantity'
 
 function getPriceAt(prices: HoldingPricePoint[], date: string): number | undefined {
@@ -55,7 +56,7 @@ function getPriceBeforeSeries(
 
 /** Whether a holding's prices come from fetched market data (a ticker, or crypto). */
 const hasMarketPrices = (holding: Holding) =>
-  holding.category === 'crypto' || !!(holding.ticker && holding.exchange)
+  holding.category === 'crypto' || hasListing(holding)
 
 /**
  * What a day is worth:

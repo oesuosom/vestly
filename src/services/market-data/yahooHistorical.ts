@@ -1,6 +1,7 @@
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint, StockSplit } from '@/types'
 import { stockKey, toEODHDTicker, toYahooTicker } from './tickerUtils'
+import { hasListing } from '@/domain/exchanges'
 import { currencyFromYahoo, holdingPriceCurrency, knownPriceCurrency, priceToPLN, rateCurrency, rescaleFactor } from '@/domain/priceCurrency'
 import { getNBPRateRange } from '@/services/nbp'
 import { eodhdHasNone, eodhdUrl } from './eodhd'
@@ -379,7 +380,7 @@ export function rescaledSeries(holding: Holding, entry: HoldingPriceHistory | un
  */
 export function seriesCurrencyIsStale(holding: Holding, entry: HoldingPriceHistory | undefined): boolean {
   if (!entry || entry.prices.length === 0 || holding.category === 'crypto') return false
-  if (!holding.ticker || !holding.exchange) return false
+  if (!hasListing(holding)) return false
   return cachedSeriesCurrency(entry, holding) !== expectedSeriesCurrency(holding, entry)
 }
 
@@ -407,7 +408,7 @@ export function historyStock(holding: Holding): string | undefined {
     const coin = holding.ticker && getCoinGeckoId(holding.ticker.replace(/-USD$/, ''))
     return coin ? `coin:${coin}` : undefined
   }
-  return holding.ticker && holding.exchange ? stockKey(holding.ticker, holding.exchange) : undefined
+  return hasListing(holding) ? stockKey(holding.ticker!, holding.exchange!) : undefined
 }
 
 /**
@@ -432,8 +433,13 @@ export async function buildHistoricalPricesCache(
   accounts: Account[],
   settings: ProviderSettings,
   existingCache?: HistoricalPricesCache | null,
-  /** `retryFailed`: ask again for catch-ups that just failed, without the hour's wait. */
-  options: { retryFailed?: boolean } = {},
+  /**
+   * `retryFailed`: ask again for catch-ups that just failed, without the hour's wait.
+   * `refetch`: fetch every open holding's history again in full (the weekly
+   * refresh, Rebuild). Pass the old cache with it: a history that can't be
+   * fetched now stays as it was, and so do closed holdings', which never are.
+   */
+  options: { retryFailed?: boolean; refetch?: boolean } = {},
 ): Promise<HistoricalPricesCache> {
   const allHoldings = accounts.flatMap((a) => a.holdings)
   const todayStr = todayISO()
@@ -458,7 +464,8 @@ export async function buildHistoricalPricesCache(
   // or a previous fetch that failed). With it → incremental extend: fetch a short recent
   // range and merge, so the series advances to today instead of freezing at the date it
   // was first fetched.
-  type FetchTask = { holding: Holding; cached?: HoldingPriceHistory }
+  // `fallback`: what a full fetch replaces, kept if it brings nothing.
+  type FetchTask = { holding: Holding; cached?: HoldingPriceHistory; fallback?: HoldingPriceHistory }
   const fetchTasks: FetchTask[] = []
 
   // A stock or ETF history is fetched again in full, never joined from two
@@ -474,7 +481,7 @@ export async function buildHistoricalPricesCache(
   const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
     !entry?.source || !entry.splits || !isProviderOn(settings, entry.source) || (entry.source === 'eodhd' && yahooSwitchedOn)
   for (const holding of allHoldings) {
-    const hasTicker = !!(holding.ticker && holding.exchange)
+    const hasTicker = hasListing(holding)
     const isCrypto = holding.category === 'crypto'
 
     if (!hasTicker && !isCrypto) {
@@ -510,6 +517,11 @@ export async function buildHistoricalPricesCache(
       // New holding, a previous fetch that failed / was rate-limited, or a
       // history that has to come from one provider again — fetch full history.
       fetchTasks.push({ holding })
+      continue
+    }
+    if (options.refetch) {
+      // CoinGecko goes back a year at most: older days come from the cache.
+      fetchTasks.push(isCrypto ? { holding, cached: cachedEntry } : { holding, fallback: cachedEntry })
       continue
     }
 
@@ -694,32 +706,39 @@ export async function buildHistoricalPricesCache(
     }
   }
 
+  let keptOld = false
   for (const task of fetchTasks) {
-    const { holding, cached } = task
+    const { holding, cached, fallback } = task
     try {
-      histories.push(await (holding.category === 'crypto' ? fetchCoinHistory(task) : fetchStockHistory(task)))
+      const fetched = await (holding.category === 'crypto' ? fetchCoinHistory(task) : fetchStockHistory(task))
+      if (fallback && fetched.prices.length === 0) {
+        keptOld = true
+        histories.push({ ...fallback, askedAt: fetched.askedAt, failed: fetched.failed })
+      } else histories.push(fetched)
     } catch (err) {
       // Fetch failed (e.g. 429 rate limit). Keep the existing series if we had one so an
       // extend failure never wipes good data; otherwise store an empty entry so the cache
       // still "covers" this holding and we don't loop re-fetching it. Tried again with the
       // next build: see `askedRecently`.
       const stock = historyStock(holding)
-      histories.push({ ...(cached ?? { holdingId: holding.id, prices: [], ...(stock && { stock }) }), askedAt: new Date().toISOString(), failed: true })
+      keptOld = true
+      histories.push({ ...(cached ?? fallback ?? { holdingId: holding.id, prices: [], ...(stock && { stock }) }), askedAt: new Date().toISOString(), failed: true })
       console.warn(`[HistoricalPrices] Skipped ${holding.name}:`, err)
     }
   }
 
   // Preserve the original expiry across cheap daily/extend rebuilds so the 7-day TTL still
   // forces a periodic full refetch (corporate actions such as splits, restated prices). A fresh
-  // window is only minted on a full build (existingCache null = first fetch or stale cache).
+  // window is only minted on a full build (no cache, or `refetch`): a day when some old
+  // histories had to stay, so the full fetch is tried again tomorrow.
   // fetchedAt always advances — it drives the once-per-day extend in useHistoricalPrices.
   const now = new Date()
   let expiresAt: string
-  if (existingCache) {
+  if (existingCache && !options.refetch) {
     expiresAt = existingCache.expiresAt
   } else {
     const expires = new Date(now)
-    expires.setDate(expires.getDate() + 7)
+    expires.setDate(expires.getDate() + (options.refetch && keptOld ? 1 : 7))
     expiresAt = expires.toISOString()
   }
 

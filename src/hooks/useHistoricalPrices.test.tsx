@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Settings } from '@/types'
 import { makeAccount, makeHolding } from '@/test/builders'
 import { useHistoricalPrices } from '@/hooks/useHistoricalPrices'
+import { loadHistoricalPricesCache } from '@/storage/historicalPriceStorage'
 
 // Issue #183: one stock whose prices stopped (a delisted one, say) doesn't
 // make every open ask for the others again. Made-up tickers and prices.
@@ -45,8 +46,8 @@ afterEach(() => {
 })
 
 /** Opens a page with the chart, waits for it to load, and leaves it again unless told to stay. */
-async function open(with_: Settings = settings) {
-  const page = renderHook((s: Settings) => useHistoricalPrices(accounts, s), { initialProps: with_ })
+async function open(with_: Settings = settings, of = accounts) {
+  const page = renderHook((s: Settings) => useHistoricalPrices(of, s), { initialProps: with_ })
   await act(async () => { await vi.runAllTimersAsync() })
   return page
 }
@@ -107,5 +108,37 @@ describe('opening a page with the chart', () => {
     page.rerender({ ...settings, priceProvider: { ...settings.priceProvider, apiKey: 'another-fake' } })
     await act(async () => { await vi.runAllTimersAsync() })
     expect(askedSince()).toHaveLength(4)
+  })
+})
+
+describe('the weekly full refresh', () => {
+  const pricesOf = (id: string) => loadHistoricalPricesCache()?.histories.find((h) => h.holdingId === id)?.prices.length
+  /** The four stocks, with AAA sold since. */
+  const [account] = accounts
+  const soldAAA = [{
+    ...account,
+    holdings: account.holdings.slice(1),
+    closedHoldings: [{ ...account.holdings[0], closedAt: '2026-02-03' }],
+  }]
+
+  it('keeps the prices of a holding sold since: they are never fetched again', async () => {
+    await visit()
+    vi.setSystemTime(new Date(2026, 1, 10, 9, 0)) // 8 days on
+    ;(await open(settings, soldAAA)).unmount()
+    expect(askedSince().filter((a) => a.endsWith('AAA'))).toEqual([])
+    expect(pricesOf('AAA')).toBe(2)
+    expect(pricesOf('BBB')).toBe(2)
+  })
+
+  it('keeps the old prices when nothing can be fetched, and tries in full again the next day', async () => {
+    await visit()
+    vi.setSystemTime(new Date(2026, 1, 10, 9, 0))
+    refuse = 402
+    await visit()
+    expect(pricesOf('BBB')).toBe(2)
+
+    vi.setSystemTime(new Date(2026, 1, 11, 9, 30))
+    refuse = undefined
+    expect(await visit()).toHaveLength(8) // prices and splits again: in full
   })
 })

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS } from '@/types'
+import { DEFAULT_SETTINGS, type Account } from '@/types'
+import { makeAccount, makeHolding } from '@/test/builders'
+import { isHistoricalCacheFresh, loadHistoricalPricesCache, saveHistoricalPricesCache } from '@/storage/historicalPriceStorage'
 import { MarketDataSettingsPage } from './MarketDataSettingsPage'
 
 const settings = {
@@ -14,13 +16,16 @@ const settings = {
   updateCoinGeckoEnabled: vi.fn(),
   updateCoinGeckoApiKey: vi.fn(),
 }
+let accounts: Account[] = []
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
-vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => ({ accounts: [], applyPrices: vi.fn() }) }))
+vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => ({ accounts, applyPrices: vi.fn() }) }))
 
 afterEach(() => {
   cleanup()
   localStorage.clear()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
+  accounts = []
 })
 
 describe('MarketDataSettingsPage', () => {
@@ -76,5 +81,37 @@ describe('MarketDataSettingsPage — a new key (#184)', () => {
 
     expect(settings.updatePriceProvider).toHaveBeenCalledWith('eodhd', 'fake-new-key', expect.anything())
     expect(JSON.parse(localStorage.getItem('ft_price_cache_v3')!)).toEqual({ entries: [saved] })
+  })
+})
+
+describe('MarketDataSettingsPage — saved price history', () => {
+  const open = makeHolding({ id: 'open', ticker: 'BBB', exchange: 'PL' })
+  const sold = makeHolding({ id: 'sold', ticker: 'AAA', exchange: 'PL', closedAt: '2026-02-01' })
+  const prices = [{ date: '2026-01-05', pricePLN: 10 }]
+  const pricesOf = (id: string) => loadHistoricalPricesCache()?.histories.find((h) => h.holdingId === id)?.prices
+  const save = () => saveHistoricalPricesCache({
+    histories: [open, sold].map((h) => ({ holdingId: h.id, prices, currency: 'PLN', source: 'yahoo' as const, splits: [] })),
+    fetchedAt: '2026-02-02T09:00:00.000Z', expiresAt: '2099-01-01T00:00:00.000Z', providers: 'yahoo',
+  })
+
+  it('Rebuild keeps what it cannot fetch, and says so', async () => {
+    accounts = [makeAccount({ holdings: [open], closedHoldings: [sold] })]
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    save()
+    render(<MarketDataSettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: /rebuild/i }))
+    await waitFor(() => expect(screen.getAllByText(/couldn.t/i).length).toBeGreaterThan(0))
+    expect(pricesOf('open')).toEqual(prices)
+    expect(pricesOf('sold')).toEqual(prices)
+  })
+
+  it('a new CoinGecko key has everything fetched again without dropping it first', () => {
+    save()
+    render(<MarketDataSettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show CoinGecko settings' }))
+    fireEvent.change(screen.getByPlaceholderText(/key/i), { target: { value: 'fake-new-key' } })
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+    expect(pricesOf('sold')).toEqual(prices)
+    expect(isHistoricalCacheFresh(loadHistoricalPricesCache())).toBe(false)
   })
 })
