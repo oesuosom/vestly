@@ -317,7 +317,7 @@ export function Dropdown({
   header,
 }: DropdownProps) {
   const [open, setOpen] = useState(false)
-  const [fixedPos, setFixedPos] = useState<{ top: number; left: number; width: number } | null>(null)
+  const [fixedPos, setFixedPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
 
   const wrapperRef = useRef<HTMLDivElement>(null)
   const buttonRef  = useRef<HTMLButtonElement>(null)
@@ -347,15 +347,45 @@ export function Dropdown({
   // the trigger, Tab / Shift+Tab step into the first / last option.
   useFocusTrap(panelRef, open, { returnFocusTo: buttonRef })
 
-  function handleToggle() {
-    if (!open && portal && buttonRef.current) {
-      const r = buttonRef.current.getBoundingClientRect()
+  // Below the trigger, or above when the panel only fits there. One too long
+  // for either side takes the roomier one and scrolls inside. Follows the
+  // trigger when anything around it scrolls or the window resizes.
+  useLayoutEffect(() => {
+    if (!open || !portal) return
+    function place() {
+      const button = buttonRef.current
+      const panel = panelRef.current
+      if (!button || !panel) return
+      const r = button.getBoundingClientRect()
+      // Where a panel below starts and one above ends: at the trigger, or at the
+      // window's edge while the trigger is scrolled past it.
+      const lowest = window.innerHeight - VIEWPORT_MARGIN
+      const belowTop = Math.max(VIEWPORT_MARGIN, r.bottom + POPOVER_GAP)
+      const aboveBottom = Math.min(lowest, r.top - POPOVER_GAP)
+      const below = lowest - belowTop
+      const above = aboveBottom - VIEWPORT_MARGIN
+      // The panel's full height, its 1px borders included, whatever limits it now.
+      const height = panel.scrollHeight + panel.offsetHeight - panel.clientHeight
+      const goesBelow = height <= below || below >= above
+      const maxHeight = Math.max(0, goesBelow ? below : above)
       // The cell variant's panel sits 8px narrower than the cell (4px inset each side).
       const inset = variant === 'cell' ? 4 : 0
-      setFixedPos({ top: r.bottom + 4, left: r.left + inset, width: r.width - inset * 2 })
+      setFixedPos({
+        top: goesBelow ? belowTop : aboveBottom - Math.min(height, maxHeight),
+        left: r.left + inset,
+        width: r.width - inset * 2,
+        maxHeight,
+      })
     }
-    setOpen(v => !v)
-  }
+    place()
+    // Capture phase: catches scrolling in any ancestor, not just the window.
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open, portal, variant])
 
   const selectedLabel = options.find(o => o.value === value)?.label ?? ''
   const cell = variant === 'cell'
@@ -387,15 +417,16 @@ export function Dropdown({
   const panel = (
     <div
       ref={panelRef}
-      className="bg-surface border border-borderLight rounded-xl shadow-sm overflow-hidden"
+      className="bg-surface border border-borderLight rounded-xl shadow-sm overflow-x-hidden overflow-y-auto"
       style={
-        portal && fixedPos
+        portal
           ? {
               position: 'fixed',
-              top: fixedPos.top,
-              left: fixedPos.left,
+              top: fixedPos?.top ?? 0,
+              left: fixedPos?.left ?? 0,
+              maxHeight: fixedPos?.maxHeight,
               // cell panels are pinned to an exact (cell − 8px) width; others may grow.
-              ...(cell ? { width: fixedPos.width } : { minWidth: fixedPos.width }),
+              ...(cell ? { width: fixedPos?.width } : { minWidth: fixedPos?.width }),
               zIndex: z.popover,
             }
           : { position: 'absolute', top: '100%', marginTop: '4px', left: 0, minWidth: '100%', zIndex: 10 }
@@ -443,7 +474,7 @@ export function Dropdown({
           {label}
         </label>
       )}
-      <button ref={buttonRef} type="button" onClick={handleToggle} className={triggerCls}>
+      <button ref={buttonRef} type="button" onClick={() => setOpen(v => !v)} className={triggerCls}>
         <span
           className={`flex-1 text-left truncate tracking-[-0.35px] ${
             cell && (showPlaceholder || value === '') ? 'text-accent' : ''

@@ -87,6 +87,67 @@ describe('Dropdown (portal) focus', () => {
   })
 })
 
+describe('Dropdown (portal) placement', () => {
+  /** A 40px trigger at `top` in a window 600px high, with a panel `height` tall when nothing limits it. */
+  function layout(top: number, height: number) {
+    const at = { top }
+    vi.stubGlobal('innerHeight', 600)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() =>
+      ({ top: at.top, bottom: at.top + 40, left: 20, right: 220, width: 200, height: 40, x: 20, y: at.top, toJSON: () => ({}) }))
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(height)
+    return at
+  }
+  const panelStyle = () => {
+    const { top, maxHeight } = (document.body.lastElementChild as HTMLElement).style
+    return { top, maxHeight }
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens below the trigger when there is room', () => {
+    layout(100, 200)
+    openPanel()
+    expect(panelStyle().top).toBe('144px')
+  })
+
+  it('opens above when there is room there and not below', () => {
+    layout(500, 300)
+    openPanel()
+    // Its bottom edge is 4px above the trigger: 500 − 4 − 300.
+    expect(panelStyle().top).toBe('196px')
+  })
+
+  it('a list too long for either side scrolls inside the window, on the roomier side', () => {
+    layout(100, 900)
+    openPanel()
+    // 600 − 8 margin − 144.
+    expect(panelStyle()).toEqual({ top: '144px', maxHeight: '448px' })
+    cleanup()
+    layout(400, 900)
+    openPanel()
+    // 400 − 4 gap − 8 margin.
+    expect(panelStyle()).toEqual({ top: '8px', maxHeight: '388px' })
+  })
+
+  it('stays inside the window when the trigger is scrolled out of it', () => {
+    layout(650, 300)
+    openPanel()
+    // Its bottom edge is at the 8px margin: 600 − 8 − 300.
+    expect(panelStyle().top).toBe('292px')
+    cleanup()
+    layout(-100, 300)
+    openPanel()
+    expect(panelStyle().top).toBe('8px')
+  })
+
+  it('follows the trigger when the page behind it scrolls', () => {
+    const at = layout(100, 200)
+    openPanel()
+    at.top = 60
+    fireEvent.scroll(window)
+    expect(panelStyle().top).toBe('104px')
+  })
+})
+
 // ─────────────────────────────────────────
 // DropdownPopover — a row's ⋯ menu inside a clipping table container
 // ─────────────────────────────────────────
