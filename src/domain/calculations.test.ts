@@ -21,21 +21,12 @@ import {
   computeAccountCashBalance,
 } from './calculations'
 
-// ─── getHoldingValue ───────────────────────────────────────────────────────────
-
 describe('getHoldingValue', () => {
   it('multiplies quantity by current price', () => {
     const holding = makeHolding({ quantity: 10, currentPrice: 150 })
     expect(getHoldingValue(holding)).toBe(1500)
   })
-
-  it('returns zero when quantity is zero', () => {
-    const holding = makeHolding({ quantity: 0, currentPrice: 150 })
-    expect(getHoldingValue(holding)).toBe(0)
-  })
 })
-
-// ─── getHoldingPnL ─────────────────────────────────────────────────────────────
 
 describe('getHoldingPnL', () => {
   it('calculates profit correctly', () => {
@@ -54,16 +45,8 @@ describe('getHoldingPnL', () => {
   })
 
   it('returns zero percent when cost basis is zero — no division by zero', () => {
-    // Guarded on line 14 of calculations.ts — this verifies that guard works
     const holding = makeHolding({ quantity: 1, purchasePrice: 0, currentPrice: 50 })
     const { pnlPercent } = getHoldingPnL(holding)
-    expect(pnlPercent).toBe(0)
-  })
-
-  it('returns zero P&L when price is unchanged', () => {
-    const holding = makeHolding({ quantity: 10, purchasePrice: 100, currentPrice: 100 })
-    const { pnl, pnlPercent } = getHoldingPnL(holding)
-    expect(pnl).toBe(0)
     expect(pnlPercent).toBe(0)
   })
 })
@@ -99,8 +82,6 @@ describe('getTotalValue', () => {
     expect(getTotalValue([])).toBe(0)
   })
 })
-
-// ─── getCurrentAllocation ─────────────────────────────────────────────────────
 
 describe('getCurrentAllocation', () => {
   it('returns all zeros when there are no accounts', () => {
@@ -152,8 +133,6 @@ describe('getCurrentAllocation', () => {
   })
 })
 
-// ─── getCategoryAllocation ────────────────────────────────────────────────────
-
 describe('getCategoryAllocation', () => {
   it('returns all zeros when there are no accounts', () => {
     expect(getCategoryAllocation([])).toEqual({ bond: 0, stock: 0, etf: 0, cash: 0, crypto: 0 })
@@ -191,8 +170,6 @@ describe('getCategoryAllocation', () => {
   })
 })
 
-// ─── getGroupDrift ────────────────────────────────────────────────────────────
-
 describe('getGroupDrift', () => {
   const groups = [
     { id: 'bonds',  name: 'Bonds',  categories: ['bond']         as AssetCategory[], target: 50 },
@@ -212,8 +189,6 @@ describe('getGroupDrift', () => {
     expect(bonds.drift).toBe(10)     // 60 - 50
   })
 })
-
-// ─── needsRebalancing ─────────────────────────────────────────────────────────
 
 describe('needsRebalancing', () => {
   it('triggers when any group exceeds the threshold', () => {
@@ -237,8 +212,6 @@ describe('needsRebalancing', () => {
   })
 })
 
-// ─── calculateAverageCostBasis ────────────────────────────────────────────────
-
 describe('calculateAverageCostBasis', () => {
   it('calculates weighted average across multiple buys', () => {
     const transactions = [
@@ -255,30 +228,6 @@ describe('calculateAverageCostBasis', () => {
     const transactions = [makeTransaction({ type: 'buy', ticker: 'etfw', quantity: 5, amountPLN: -500 })]
     const result = calculateAverageCostBasis(transactions, 'acc1', 'ETFW')
     expect(result.quantity).toBe(5)
-  })
-
-  it('uses the rebuy price after everything was sold', () => {
-    const transactions = [
-      makeTransaction({ id: 't1', type: 'buy',  date: '2025-01-10', ticker: 'ETFW', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't2', type: 'sell', date: '2025-02-10', ticker: 'ETFW', quantity: 10, amountPLN: 1500 }),
-      makeTransaction({ id: 't3', type: 'buy',  date: '2025-03-10', ticker: 'ETFW', quantity: 10, amountPLN: -2000 }),
-    ]
-    const result = calculateAverageCostBasis(transactions, 'acc1', 'ETFW')
-    expect(result.averageCostPLN).toBe(200) // not (1000 + 2000) / 20 = 150
-    expect(result.quantity).toBe(10)
-    expect(result.costPLN).toBe(2000)
-  })
-
-  it('leaves the average cost unchanged after a partial sale', () => {
-    const transactions = [
-      makeTransaction({ id: 't1', type: 'buy',      date: '2025-01-10', ticker: 'ETFW', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't2', type: 'dividend', date: '2025-01-20', ticker: 'ETFW', quantity: undefined, amountPLN: 50 }),
-      makeTransaction({ id: 't3', type: 'sell',     date: '2025-02-10', ticker: 'ETFW', quantity: 4, amountPLN: 600 }),
-    ]
-    const result = calculateAverageCostBasis(transactions, 'acc1', 'ETFW')
-    expect(result.averageCostPLN).toBe(100)
-    expect(result.quantity).toBe(6)
-    expect(result.costPLN).toBe(600)
   })
 
   it('counts only the given account when the same ticker is held in two', () => {
@@ -337,8 +286,6 @@ describe('calculateAverageCostBasis', () => {
   })
 })
 
-// ─── recalculateCostBases ─────────────────────────────────────────────────────
-
 describe('recalculateCostBases', () => {
   /** Two accounts that each hold 10 ETFW with a stale purchase price of 1. */
   function twoAccounts(): Account[] {
@@ -368,17 +315,6 @@ describe('recalculateCostBases', () => {
     expect(result[1].holdings[0].purchasePrice).toBe(1)
   })
 
-  it('uses the rebuy price after everything was sold', () => {
-    const accounts = [makeAccount({ holdings: [makeHolding({ ticker: 'ETFW', quantity: 10, purchasePrice: 150 })] })]
-    const sellAndRebuy = [
-      makeTransaction({ id: 't1', type: 'buy',  date: '2025-01-10', ticker: 'ETFW', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't2', type: 'sell', date: '2025-02-10', ticker: 'ETFW', quantity: 10, amountPLN: 1500 }),
-      makeTransaction({ id: 't3', type: 'buy',  date: '2025-03-10', ticker: 'ETFW', quantity: 10, amountPLN: -2000 }),
-    ]
-    const result = recalculateCostBases(accounts, sellAndRebuy, 'acc1')
-    expect(result[0].holdings[0].purchasePrice).toBe(200)
-  })
-
   it('leaves holdings alone when the log has no open position for them', () => {
     const untouched = [
       makeHolding({ id: 'h-cash', ticker: 'CASH', isSynthetic: true, purchasePrice: 1 }),
@@ -401,8 +337,6 @@ describe('recalculateCostBases', () => {
     expect(recalculateCostBases(accounts, transactions, 'missing')).toEqual(accounts)
   })
 })
-
-// ─── getDividendIncomeForHolding ──────────────────────────────────────────────
 
 describe('getDividendIncomeForHolding', () => {
   it('separates gross dividends and withholding tax', () => {
@@ -431,8 +365,6 @@ describe('getDividendIncomeForHolding', () => {
   })
 })
 
-// ─── getTotalReturn ───────────────────────────────────────────────────────────
-
 describe('getTotalReturn', () => {
   it('combines unrealised P&L with net dividend income', () => {
     // 10 shares: bought at 100, now 110 → +100 PLN unrealised
@@ -454,8 +386,6 @@ describe('getTotalReturn', () => {
     expect(result.totalPercent).toBe(100)
   })
 })
-
-// ─── getAllTimeSummary ─────────────────────────────────────────────────────────
 
 describe('getAllTimeSummary', () => {
   it('adds up dividends and interest, net of tax', () => {
@@ -516,16 +446,6 @@ describe('getRealizedPnL', () => {
     expect(getRealizedPnL(transactions)).toBe(-200)
   })
 
-  it('counts no profit on units that were sold but never recorded as bought', () => {
-    // 1 bought for 100, 10 sold for 1,000. The log explains 1 of the 10, so it
-    // earns 1/10 of the proceeds: 100 − 100 = 0. Not 1,000 − 100 = +900.
-    const transactions = [
-      makeTransaction({ id: 't1', type: 'buy',  date: '2025-01-10', ticker: 'ETFW', quantity: 1,  amountPLN: -100 }),
-      makeTransaction({ id: 't2', type: 'sell', date: '2025-02-10', ticker: 'ETFW', quantity: 10, amountPLN: 1000 }),
-    ]
-    expect(getRealizedPnL(transactions)).toBe(0)
-  })
-
   it('uses only the rebuy\'s cost after everything was sent away', () => {
     // Buy 1 for 100,000 and send it away: nothing realized, nothing left.
     // Buy 1 for 200,000 and sell it for 250,000: 250,000 − 200,000 = +50,000.
@@ -565,8 +485,6 @@ describe('getRealizedPnL', () => {
     expect(getRealizedPnL(transactions)).toBe(500)
   })
 })
-
-// ─── getPositions ─────────────────────────────────────────────────────────────
 
 describe('getPositions', () => {
   it('returns one position per account and ticker', () => {

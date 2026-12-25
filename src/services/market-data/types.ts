@@ -1,9 +1,5 @@
 import type { ProviderSettings } from '@/services/providers'
 
-// ─────────────────────────────────────────
-// Provider interface types
-// ─────────────────────────────────────────
-
 export type NormalizedTicker = {
   holdingId: string
   ticker: string
@@ -30,10 +26,6 @@ export interface PriceProvider {
   fetchPrices(tickers: NormalizedTicker[], settings: ProviderSettings): Promise<PriceResult[]>
   fetchExchangeRate?(from: string, to: string, settings: ProviderSettings): Promise<number>
 }
-
-// ─────────────────────────────────────────
-// Price cache
-// ─────────────────────────────────────────
 
 export type PriceCacheEntry = {
   holdingId: string

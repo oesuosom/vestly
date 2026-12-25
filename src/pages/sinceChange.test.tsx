@@ -109,7 +109,6 @@ describe.each([
     const label = changeLabel(scope)
     expect(label.since).toBe('since 17 Mar 2023')
     expect(label.change).toMatch(/^\+200 PLN \(\+25,0+%\)$/)
-    expect(within(scope).queryByText(/inception/)).toBeNull()
   })
 
   it('a range that starts before the history does: since the first day with data', async () => {

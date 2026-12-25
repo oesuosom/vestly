@@ -19,8 +19,6 @@ import { animate, motion, useMotionValue } from "framer-motion";
 import { Flashcards } from "@/generated/icons";
 import { GradientBorder } from "./GradientBorder";
 
-// ─── Internal resolved config type ───────────────────────────────────────────
-
 type Config = {
   /** Outer ring gradient base color (hex) */
   outerColor: string;
@@ -53,8 +51,6 @@ type Config = {
   /** Vertical padding inside the button content area — Tailwind class e.g. "py-2" */
   paddingY: string;
 };
-
-// ─── Theme presets ────────────────────────────────────────────────────────────
 
 const DARK: Config = {
   outerColor:        "#152656",
@@ -91,8 +87,6 @@ const LIGHT: Config = {
   paddingX:          "px-2",
   paddingY:          "pt-3 pb-2",
 };
-
-// ─── Gradient stop builders ───────────────────────────────────────────────────
 
 function hexToRgb(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
@@ -141,11 +135,6 @@ function makeLightInnerColors(hex: string): string[] {
   ];
 }
 
-// ─── Default icon ─────────────────────────────────────────────────────────────
-
-
-// ─── Public types ─────────────────────────────────────────────────────────────
-
 export type AnimatedButtonTheme = "dark" | "light";
 export type AnimatedButtonMode  = "animated" | "auto";
 
@@ -154,7 +143,7 @@ type IconComponent = React.ComponentType<{ size?: number; className?: string }>
 export type AnimatedButtonProps = Partial<Config> & {
   /** Text label rendered above the icon. Default: "Add" */
   label?: string;
-  /** Icon component rendered below the label. Default: ArrowInCircle SVG */
+  /** Icon component rendered below the label. Default: the Flashcards icon */
   icon?: IconComponent;
   /** Color theme preset applied when individual props are not provided. Default: "dark" */
   theme?: AnimatedButtonTheme;
@@ -165,8 +154,6 @@ export type AnimatedButtonProps = Partial<Config> & {
   /** Extra className on the root element */
   className?: string;
 };
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export function AnimatedButton({
   label = "Add",

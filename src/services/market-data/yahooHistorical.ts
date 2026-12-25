@@ -44,10 +44,6 @@ type YahooHistoricalResponse = {
   }
 }
 
-// ─────────────────────────────────────────
-// NBP rate lookup helper
-// ─────────────────────────────────────────
-
 /**
  * How far back a day may borrow NBP's rate. NBP publishes none on weekends
  * and Polish holidays, so a trading day abroad can need the rate from a few
@@ -83,10 +79,6 @@ export function convertAtNbpRates(
   }
   return converted
 }
-
-// ─────────────────────────────────────────
-// Ticker-based: fetch from Yahoo Finance
-// ─────────────────────────────────────────
 
 /**
  * A provider's answer for a stock, in the currency it trades in. Every holding
@@ -312,15 +304,11 @@ function interpolateBondHistory(holding: Holding): HoldingPricePoint[] {
   return points
 }
 
-// ─────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────
-
 /**
  * Merge freshly fetched price points onto an existing series.
  * Points are deduped by date with the fresh value winning on overlap, then
- * sorted ascending. Both inputs come from the *same* provider (Yahoo or
- * CoinGecko) with the same NBP FX logic, so this never mixes price sources.
+ * sorted ascending. Both inputs come from the *same* provider (Yahoo, EODHD or
+ * CoinGecko), so this never mixes price sources.
  */
 function mergeHistories(
   existing: HoldingPricePoint[],
@@ -331,10 +319,6 @@ function mergeHistories(
   for (const p of fresh) byDate.set(p.date, p)
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
-
-// ─────────────────────────────────────────
-// Build full cache for all accounts
-// ─────────────────────────────────────────
 
 /**
  * The currency a cached ticker series was converted from. Caches built before

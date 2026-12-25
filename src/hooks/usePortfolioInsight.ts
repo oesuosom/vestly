@@ -169,19 +169,16 @@ export function usePortfolioInsight(
       const current = settingsRef.current
 
       const run = async () => {
-        // Dividends — use cache if fresh
         let dividends = (() => {
           const dc = getDividendCache()
           return dc && isFresh(dc.cachedAt, dc.incomplete ? DIVIDEND_RETRY_MS : DIVIDEND_TTL_MS) ? dc.dividends : null
         })()
 
-        // News — use cache if fresh
         let news = (() => {
           const nc = getNewsCache()
           return nc && isFresh(nc.cachedAt, NEWS_TTL_MS) ? nc.entries : null
         })()
 
-        // Fetch stale/missing data in parallel
         const [freshDividends, freshNews] = await Promise.all([
           dividends === null
             ? fetchUpcomingDividends(baseInput.allHoldings, current)

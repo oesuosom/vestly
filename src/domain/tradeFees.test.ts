@@ -15,8 +15,6 @@ const row = (type: Transaction['type'], externalId: string, amountPLN: number, o
 
 const entries = (transactions: Transaction[]) => Object.fromEntries(pairTradeFees(transactions))
 
-// ─── pairTradeFees ─────────────────────────────────────────────────────────────
-
 const BUY = 'revolut-stmt-BTC-buy-2025-01-10T09:00:00.000Z-0.5-1'
 const SELL = 'revolut-stmt-BTC-sell-2025-03-10T09:00:00.000Z-0.5-1'
 

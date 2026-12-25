@@ -18,8 +18,6 @@ type AllocationDonutProps = {
   showAsPercent?: boolean
 }
 
-// ─── SVG arc helpers ──────────────────────────────────────────────────────────
-
 const D = Math.PI / 180  // deg → rad
 
 /** Cartesian point on a circle. deg=0 is 12-o'clock, increases CW. */
@@ -88,8 +86,6 @@ function sectorPath(
     'Z',
   ].join(' ')
 }
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 const CORNER_RADIUS = 3       // base segment corner radius
 const PADDING_ANGLE = 3       // degrees between segments

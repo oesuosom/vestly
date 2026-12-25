@@ -91,7 +91,6 @@ export async function getNBPRateRange(
 /**
  * Every currency in NBP's table A on `date`, or on the last day before it that
  * has one (no table is published on weekends and holidays): code → mid rate.
- * Empty when NBP has none in the 10 days up to `date`.
  *
  * @throws ProviderOffError while NBP is switched off
  */

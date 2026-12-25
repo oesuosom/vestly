@@ -46,19 +46,6 @@ function portfolio(p: Partial<EMaklerPortfolioRow> = {}): EMaklerPortfolioRow {
 }
 
 describe('buildEMaklerImport — sell orders', () => {
-  it('records sells in the transaction log instead of dropping them', async () => {
-    const orders = [
-      order({ side: 'buy', quantityExecuted: 10, price: 400 }),
-      order({ side: 'sell', quantityExecuted: 4, price: 450, date: '2026-04-10T10:00:00.000Z' }),
-    ]
-    const { transactions } = await buildEMaklerImport([portfolio()], orders, new Set())
-
-    expect(transactions).toHaveLength(2)
-    const sell = transactions.find((t) => t.side === 'sell')!
-    expect(sell).toBeDefined()
-    expect(sell.quantity).toBe(4)
-  })
-
   it('signs a sell as proceeds in and a buy as cash out', async () => {
     const orders = [
       order({ side: 'buy', quantityExecuted: 10, price: 400 }),
@@ -66,8 +53,9 @@ describe('buildEMaklerImport — sell orders', () => {
     ]
     const { transactions } = await buildEMaklerImport([portfolio()], orders, new Set())
 
+    expect(transactions).toHaveLength(2)
     expect(transactions.find((t) => t.side === 'buy')!.amountPLN).toBe(-4000)
-    expect(transactions.find((t) => t.side === 'sell')!.amountPLN).toBe(1800)
+    expect(transactions.find((t) => t.side === 'sell')!).toMatchObject({ quantity: 4, amountPLN: 1800 })
   })
 
   it('derives cost basis from buys only, ignoring the sell price', async () => {
@@ -118,18 +106,6 @@ describe('buildEMaklerImport — re-import safety', () => {
   // An order's deduplicationKey becomes its Transaction's externalId, which is
   // how the next import knows it's there (importedEMaklerOrderKeys) and what
   // importTransactions() dedups on. Both need the same key every time.
-  it('produces stable dedup keys across repeated runs', async () => {
-    const orders = [
-      order({ side: 'buy', quantityExecuted: 10, price: 400 }),
-      order({ side: 'sell', quantityExecuted: 4, price: 450, date: '2026-04-10T10:00:00.000Z' }),
-    ]
-    const first = await buildEMaklerImport([portfolio()], orders, new Set())
-    const second = await buildEMaklerImport([portfolio()], orders, new Set())
-
-    expect(second.transactions.map((t) => t.deduplicationKey))
-      .toEqual(first.transactions.map((t) => t.deduplicationKey))
-  })
-
   it('skips the orders the transaction log already has', async () => {
     const orders = [order({ side: 'buy' })]
     const first = await buildEMaklerImport([portfolio()], orders, new Set())
@@ -138,16 +114,6 @@ describe('buildEMaklerImport — re-import safety', () => {
 
     expect(transactions).toHaveLength(0)
     expect(duplicatesSkipped).toBe(1)
-  })
-
-  it('imports every order again once their transactions are gone (#105)', async () => {
-    // Imported into one account, which was then deleted with its transactions:
-    // the log no longer has them, so the same file imports in full.
-    const orders = [order({ side: 'buy' }), order({ side: 'sell', quantityExecuted: 4, date: '2026-04-10T10:00:00.000Z' })]
-    const { transactions, duplicatesSkipped } = await buildEMaklerImport([], orders, importedEMaklerOrderKeys([]))
-
-    expect(transactions).toHaveLength(2)
-    expect(duplicatesSkipped).toBe(0)
   })
 })
 

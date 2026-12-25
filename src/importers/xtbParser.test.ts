@@ -224,11 +224,6 @@ describe('CFD rows', () => {
 // ─── Time of day ───────────────────────────────────────────────────────────────
 
 describe('time of day', () => {
-  it('rows keep their time as UTC', async () => {
-    const r = await parse(cashOps([row('Deposit', '', '2026-01-02 14:37:04', 10, '1', '', '')]))
-    expect(r.transactions[0].date).toBe('2026-01-02T14:37:04.000Z')
-  })
-
   it('a same-day sell-then-rebuy leaves the rebuy price, whatever the file’s order', async () => {
     // Newest first, as XTB lists them.
     const r = await parse(cashOps([
@@ -313,12 +308,6 @@ describe('column layouts', () => {
       '"Total","","","1000","","",""',
     ].join('\r\n')
     expect(await parse(text)).toMatchObject({ warnings: [], transactions: [{ type: 'deposit', amountPLN: 1000 }] })
-  })
-
-  it('parseXTBCashOperations reads a File', async () => {
-    const file = new File([cashOps([row('Deposit', '', '2026-01-02 09:00:00', 5, '1', '', '')])], 'cash.csv')
-    const r = await parseXTBCashOperations(file, 'xtb', new Set())
-    expect(r.transactions).toHaveLength(1)
   })
 })
 

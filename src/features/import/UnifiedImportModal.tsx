@@ -38,20 +38,12 @@ import { Cross, Clipboard, FolderOpenedBold } from '@/generated/icons'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
 
-// ─────────────────────────────────────────
-// Props
-// ─────────────────────────────────────────
-
 export type UnifiedImportModalProps = {
   isOpen: boolean
   onClose: () => void
   preselectedAccountId?: string
   onImportDone?: (message: string) => void
 }
-
-// ─────────────────────────────────────────
-// Types & metadata
-// ─────────────────────────────────────────
 
 type Step = 'upload' | 'account' | 'flow'
 
@@ -79,10 +71,6 @@ const VARIANT_ACCENT: Record<BadgeVariant, string> = {
   negative: 'var(--color-negative-foreground)',
 }
 
-// ─────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────
-
 export function UnifiedImportModal({
   isOpen,
   onClose,
@@ -109,7 +97,7 @@ export function UnifiedImportModal({
   const [csvHeaders, setCsvHeaders] = useState<string[]>([])
   const [csvRows, setCsvRows] = useState<Record<string, string>[]>([])
 
-  // True while the delegated CSV flow shows its full-bleed success card (header hidden).
+  // True while the delegated flow shows its full-bleed success card (header hidden).
   const [flowDone, setFlowDone] = useState(false)
 
   // ─── Derived ───────────────────────────
@@ -456,7 +444,6 @@ export function UnifiedImportModal({
       )
     }
 
-    // eMakler
     if (type === 'emakler_portfolio' || type === 'emakler_order_history') {
       const emaklerFiles = uploadedFiles
         .filter(
@@ -480,7 +467,6 @@ export function UnifiedImportModal({
       )
     }
 
-    // XTB transactions
     if (type === 'xtb_transactions') {
       const file = uploadedFiles.find((uf) => uf.format.type === 'xtb_transactions')?.file
       if (!file) return null
@@ -531,10 +517,6 @@ export function UnifiedImportModal({
     return null
   }
 }
-
-// ─────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────
 
 /** A single uploaded-file row: icon, name, format tag, remove. Unsupported files
  *  get a subtle red gradient wash to flag them at a glance. */

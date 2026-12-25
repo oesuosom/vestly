@@ -133,7 +133,7 @@ function isQuotaError(err: unknown): boolean {
  * Write a value to localStorage as JSON.
  *
  * A failed write must never take the app down: an unhandled QuotaExceededError
- * thrown from a render-phase persist effect unmounts the whole tree. Quota
+ * thrown from a persist effect unmounts the whole tree. Quota
  * failures are rethrown as `StorageQuotaError` so callers can report them;
  * anything else (private-mode restrictions, disabled site data) is swallowed
  * after logging, leaving the in-memory state intact for the session.
@@ -185,32 +185,26 @@ export function getStore(): PortfolioStore {
   }
 }
 
-/** Persist the accounts array to localStorage. */
 export function saveAccounts(accounts: Account[]): void {
   writeKey(KEYS.ACCOUNTS, accounts)
 }
 
-/** Persist the snapshots array to localStorage. */
 export function saveSnapshots(snapshots: Snapshot[]): void {
   writeKey(KEYS.SNAPSHOTS, snapshots)
 }
 
-/** Persist the settings object to localStorage. */
 export function saveSettings(settings: Settings): void {
   writeKey(KEYS.SETTINGS, settings)
 }
 
-/** Persist contribution tracking data to localStorage. */
 export function saveContributions(contributions: ContributionTracking): void {
   writeKey(KEYS.CONTRIBUTIONS, contributions)
 }
 
-/** Persist the transactions array to localStorage. */
 export function saveTransactions(transactions: Transaction[]): void {
   writeKey(KEYS.TRANSACTIONS, transactions)
 }
 
-/** Write the schema version to localStorage. */
 function saveSchemaVersion(version: SchemaVersion): void {
   writeKey(KEYS.VERSION, version)
 }

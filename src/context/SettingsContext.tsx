@@ -115,7 +115,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings])
 
   // Multi-tab sync: adopt settings written by other tabs. The `storage` event
-  // only fires in tabs that did not perform the write, so this cannot loop.
+  // only fires in tabs that did not perform the write; the save effect above
+  // writes what was adopted straight back.
   useEffect(() => {
     function onStorage(e: StorageEvent) {
       if (e.key !== KEYS.SETTINGS || e.newValue === null) return

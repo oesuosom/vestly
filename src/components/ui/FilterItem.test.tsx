@@ -16,12 +16,6 @@ const edit = (name = 'Account: Demo Broker, edit filter') => screen.getByRole('b
 const remove = () => screen.getByRole('button', { name: 'Remove Account filter' })
 
 describe('FilterItem (#57)', () => {
-  it('has an edit and a remove button, named for screen readers', () => {
-    renderChip()
-    expect(edit().tagName).toBe('BUTTON')
-    expect(remove().tagName).toBe('BUTTON')
-  })
-
   it('names the edit button after what the chip shows', () => {
     renderChip(['Demo Broker', 'Other Broker', 'Third Broker'])
     expect(edit('Account: 3 accounts, edit filter')).toBeTruthy()

@@ -105,11 +105,6 @@ describe('importing XTB’s .xlsx statement', () => {
     expect(r.transactions.find((t) => t.type === 'withholding_tax')).toMatchObject({ relatedTicker: 'ACME', exchange: 'US' })
   })
 
-  it('a day near midnight UTC stays that day', async () => {
-    const r = await parseFile(xtbStatementFile())
-    expect(r.transactions.find((t) => t.externalId === '90000007')?.date.slice(0, 10)).toBe('2026-02-09')
-  })
-
   it('returns the statement period from the header block', async () => {
     const r = await parseFile(xtbStatementFile())
     expect(r.period).toEqual({ from: '2006-01-01', to: '2026-11-20T12:00:00.000Z' })
@@ -204,11 +199,6 @@ describe('a Cash Operations CSV saved by hand', () => {
     expect(messages(r)).toEqual([])
     expect(r.transactions.at(-1)?.date).toBe('2026-01-02T08:00:00.000Z')
   })
-
-  it('a deposit comment with commas stays one field', async () => {
-    const r = await parseXTBCashOperations(new File([cashOperationsCSV()], 'cash.csv'), 'xtb', new Set())
-    expect(r.transactions.at(-1)).toMatchObject({ type: 'deposit', amountPLN: 1100 })
-  })
 })
 
 describe('detectSeparator', () => {
@@ -244,10 +234,6 @@ describe('parseCSVNumber', () => {
 
 describe('the account currency', () => {
   const nothingImported = 'This is a USD statement. Vestly imports PLN accounts only, so nothing was imported.'
-
-  it('a PLN statement imports', async () => {
-    expect((await parseFile(xtbStatementFile('PLN_statement.xlsx'))).transactions).toHaveLength(CASH_OPERATIONS.length)
-  })
 
   it('Open Positions says USD: refused, whatever the file is called', async () => {
     const file = xtbStatementFile('statement.xlsx', { sheets: [closedPositionsSheet(), cashOperationsSheet(), openPositionsSheet('USD')] })

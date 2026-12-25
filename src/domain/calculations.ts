@@ -4,7 +4,6 @@ import { walkPosition, type Position } from './position'
 import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
-/** Calculate the current market value of a single holding. */
 export function getHoldingValue(holding: Holding): number {
   return holding.quantity * holding.currentPrice
 }
@@ -18,12 +17,10 @@ export function getHoldingPnL(holding: Holding): { pnl: number; pnlPercent: numb
   return { pnl, pnlPercent }
 }
 
-/** Calculate the total value of an account by summing all its holdings. */
 export function getAccountValue(account: Account): number {
   return account.holdings.reduce((sum, h) => sum + getHoldingValue(h), 0)
 }
 
-/** Calculate a map of account IDs to their total values. */
 export function getAccountValues(accounts: Account[]): { [accountId: string]: number } {
   const result: { [accountId: string]: number } = {}
   for (const account of accounts) {
@@ -32,7 +29,6 @@ export function getAccountValues(accounts: Account[]): { [accountId: string]: nu
   return result
 }
 
-/** Calculate the total portfolio value across all accounts. */
 export function getTotalValue(accounts: Account[]): number {
   return accounts.reduce((sum, a) => sum + getAccountValue(a), 0)
 }
@@ -140,11 +136,6 @@ export function computeAccountCashBalance(
     .reduce((sum, t) => sum + t.amountPLN, 0)
 }
 
-// ─────────────────────────────────────────
-// Transaction-derived calculations
-// ─────────────────────────────────────────
-
-/** Sum amountPLN for all transactions of a given type. */
 function sumByType(transactions: Transaction[], type: TransactionType): number {
   return transactions
     .filter((t) => t.type === type)
@@ -167,7 +158,6 @@ export function resolveTransactionTicker(
   if (t.instrument) {
     const fromLookup = staticLookupInstrument(t.instrument)?.ticker?.toUpperCase()
     if (fromLookup) return fromLookup
-    // Short single-word instrument names are raw ticker symbols (e.g. "XTB", "KGH").
     if (!t.instrument.includes(' ') && t.instrument.length <= 10) return t.instrument.toUpperCase()
   }
   return undefined
@@ -318,7 +308,6 @@ export function getRealizedPnL(transactions: Transaction[], splits: SplitBook = 
   return getPositions(transactions, splits).reduce((sum, p) => sum + p.position.realizedProfitPLN, 0)
 }
 
-/** Sum total unrealized P&L across all accounts. */
 export function getUnrealizedPnL(accounts: Account[]): number {
   return accounts.reduce((sum, account) => {
     return sum + account.holdings.reduce((s, h) => {

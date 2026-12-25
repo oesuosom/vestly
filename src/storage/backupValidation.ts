@@ -409,7 +409,7 @@ function emptyField(field: BackupField): unknown {
  * Each part of the store is written: from the backup when it has that part,
  * otherwise empty (see `emptyField`), so a backup without transactions leaves
  * none behind. Every other `ft_` key — prices, price history, AI insights,
- * dividends, news, eMakler order keys — is removed, since it describes the
+ * dividends, news — is removed, since it describes the
  * data being replaced.
  *
  * localStorage has no transactions, so this snapshots the previous value of

@@ -8,11 +8,6 @@ import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
 import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceMiss, PriceResult } from './types'
 import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } from '@/services/providers'
 
-// ─────────────────────────────────────────
-// CoinGecko spot-price fetcher (all crypto / exchange === 'CC')
-// Free, no API key, returns PLN natively — no rate-limit issues.
-// ─────────────────────────────────────────
-
 async function fetchCryptoPrices(tickers: NormalizedTicker[], settings: ProviderSettings): Promise<PriceResult[]> {
   if (tickers.length === 0) return []
   const now = new Date().toISOString()
@@ -85,10 +80,6 @@ async function fetchStockPrices(
   })
 }
 
-// ─────────────────────────────────────────
-// Cache helpers
-// ─────────────────────────────────────────
-
 // Bump this version whenever a breaking change is made to exchange-code mapping
 // or currency-conversion logic so old cached prices are automatically discarded.
 // v1 → v2: fixed UK→LSE exchange code; added per-exchange EUR/PLN conversion.
@@ -154,10 +145,6 @@ export function forgetPriceMisses(): void {
   if (saved?.misses?.length) writeCache({ entries: saved.entries })
 }
 
-// ─────────────────────────────────────────
-// Fetch result type
-// ─────────────────────────────────────────
-
 export type FetchAllPricesResult = {
   results: PriceResult[]
   warnings: string[]
@@ -168,10 +155,6 @@ export type FetchAllPricesResult = {
    */
   updates?: PriceUpdate[]
 }
-
-// ─────────────────────────────────────────
-// Main orchestrator
-// ─────────────────────────────────────────
 
 /**
  * Fetch prices for all eligible holdings across all accounts.

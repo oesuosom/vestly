@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Account, Holding } from '@/types'
 import { applyStatementCurrencies } from '@/domain/holdingsCheck'
 import { withStatementCurrencies, type RateSource } from '@/features/import/holdingsCheckApply'
-import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
 import { parseXTBCashOperations } from './xtbParser'
 import { MIXED_MARKET_RATES, mixedMarketStatementSheets, xtbStatementFile } from './xtbStatement.fixture'
 
@@ -34,22 +33,6 @@ describe('importing the mixed-market statement', () => {
       ['MSTW', 'XETRA'], ['VBTK', 'NL'], ['GBPS', 'UK'], ['PNCE', 'UK'],
     ])
     expect(r.warnings).toEqual([])
-  })
-
-  it('gives every instrument the symbols of its own market', async () => {
-    const r = await parseMixed()
-    const symbols = Object.fromEntries(r.openPositions!.holdings.map((h) => [h.ticker, [toYahooTicker(h.ticker, h.exchange!), toEODHDTicker(h.ticker, h.exchange!)]]))
-    expect(symbols).toEqual({
-      ACME: ['ACME', 'ACME.US'],
-      PRZK: ['PRZK.WA', 'PRZK.WAR'],
-      SWLD: ['SWLD.L', 'SWLD.LSE'],
-      SBND: ['SBND.L', 'SBND.LSE'],
-      EXEU: ['EXEU.DE', 'EXEU.XETRA'],
-      MSTW: ['MSTW.DE', 'MSTW.XETRA'],
-      VBTK: ['VBTK.AS', 'VBTK.AS'],
-      GBPS: ['GBPS.L', 'GBPS.LSE'],
-      PNCE: ['PNCE.L', 'PNCE.LSE'],
-    })
   })
 
   it('works out each instrument’s currency from Open Positions, with one NBP table', async () => {

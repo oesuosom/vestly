@@ -22,7 +22,7 @@ type TooltipProps = {
   offset?: number
 }
 
-/** Gap between trigger and bubble (matches mb-1.5/mt-1.5), and min distance kept from the viewport edge. */
+/** Default gap between trigger and bubble, and min distance kept from the viewport edge. */
 const GAP = 6
 const EDGE = 8
 
@@ -34,12 +34,11 @@ const BUBBLE_STYLES = {
 } as const
 
 /**
- * Lightweight hover/focus tooltip. The bubble fades in via a named CSS group
- * (`group/tooltip`, so a hovered ancestor `group`, like a table row, doesn't open it)
- * (so it works for keyboard focus too), while a small measurement on open
- * resolves placement: it uses the preferred side, flipping to the opposite
- * side only when the preferred one doesn't fit, and shifts horizontally to
- * stay within the viewport.
+ * Lightweight tooltip for hover and keyboard focus. The bubble fades in via a
+ * named CSS group (`group/tooltip`, so a hovered ancestor `group`, like a table
+ * row, doesn't open it), while a small measurement on open resolves placement:
+ * it uses the preferred side, flipping to the opposite side only when the
+ * preferred one doesn't fit, and shifts horizontally to stay within the viewport.
  *
  * Reuses the chart tooltip's visual style (surface + border + shadow), or the
  * message pill's. The bubble is linked to the trigger with aria-describedby,

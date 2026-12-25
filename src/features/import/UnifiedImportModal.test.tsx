@@ -337,7 +337,7 @@ describe('import window: handing over to the broker’s steps', () => {
     fireEvent.click(continueButton())
     fireEvent.click(continueButton())
 
-    expect(await screen.findByText('Ticker')).toBeTruthy()
+    expect(await screen.findByText('1 data row found in CSV')).toBeTruthy()
   })
 
   it('eMakler files go to the eMakler import', async () => {

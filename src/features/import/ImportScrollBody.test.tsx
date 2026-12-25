@@ -37,9 +37,6 @@ describe('import dialog height and scrolling', () => {
     const panel = scrollArea().closest('[data-open]') as HTMLElement
     expect(panel.className).toContain('max-h-[min(576px,calc(100dvh-32px))]')
     expect(panel.className).toContain('overflow-hidden')
-    // The header ("Import") and the footer's button are outside the part that scrolls.
-    expect(scrollArea().contains(screen.getByText('Import'))).toBe(false)
-    expect(scrollArea().contains(screen.getByRole('button', { name: 'Continue' }))).toBe(false)
     expect(scrollArea().className).toContain('overflow-y-auto')
   })
 

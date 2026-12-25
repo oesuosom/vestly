@@ -66,7 +66,6 @@ export function rowQuantityDelta(t: Transaction): number {
  * recorded quantity when there are none, or when they net below zero.
  */
 function quantityFromRows(holding: Holding, rowsUpToDate: Transaction[]): number {
-  // No matching transactions → use the holding's recorded quantity as-is
   if (rowsUpToDate.length === 0) return holding.quantity
   const qty = rowsUpToDate.reduce((sum, t) => sum + rowQuantityDelta(t), 0)
   // If qty is negative, transaction history is incomplete (e.g. sells imported

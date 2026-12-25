@@ -199,6 +199,7 @@ describe('UnmatchedStep', () => {
 
   it('shows only the tables it has rows for', () => {
     render(step(MATCHED, []))
+    expect(box('PRZK')).toBeTruthy()
     expect(screen.queryByText('Resolved Instruments')).toBeNull()
     expect(screen.queryByText('Unresolved Instruments')).toBeNull()
     expect(screen.queryByRole('checkbox', { name: 'Select all unresolved instruments' })).toBeNull()

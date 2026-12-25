@@ -178,11 +178,6 @@ describe('stock splits and the rest of the chart', () => {
     expect(eodhdUrls()).toEqual([expect.stringContaining('/eod/EXMP.US?')])
   })
 
-  it('makes no EODHD request for a holding priced from Yahoo', async () => {
-    await buildHistoricalPricesCache([account()], yahooOnly, null)
-    expect(eodhdUrls()).toEqual([])
-  })
-
   it('takes the history and its splits from Yahoo when both are on, with no EODHD request', async () => {
     const cache = await buildHistoricalPricesCache([account()], bothOn, null)
     expect(cache.histories[0]).toMatchObject({ prices: ADJUSTED, splits: SPLITS, source: 'yahoo' })

@@ -4,8 +4,6 @@ import { stockKey, toEODHDTicker, toYahooTicker } from '@/services/market-data/t
 
 const CODE_LABELS = { US: 'US', PL: 'PL', UK: 'UK', XETRA: 'XETRA', NL: 'NL' }
 
-// ─── exchangeOptions ──────────────────────────────────────────────────────────
-
 describe('exchangeOptions', () => {
   it('lists blank, every exchange in order, then Other', () => {
     expect(exchangeOptions(CODE_LABELS).map(o => o.value)).toEqual(['', 'US', 'PL', 'UK', 'XETRA', 'NL', 'Other'])

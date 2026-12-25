@@ -61,7 +61,7 @@ describe('Yahoo refusing price history (#126)', () => {
     expect(cache.histories[0]).toMatchObject({ holdingId: 'h', prices: [], refusedBy: 'yahoo' })
   })
 
-  it('doesn’t record a refusal when EODHD is on, since Yahoo was only the backup', async () => {
+  it('doesn’t record a refusal when EODHD is on, since it is asked next', async () => {
     const cache = await buildHistoricalPricesCache(accounts, eodhdOn, null)
 
     expect(cache.histories[0].prices).toEqual([])

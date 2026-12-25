@@ -11,7 +11,7 @@ import { IMPORT_CARD } from './importLayout'
  * with the sale's date and proceeds. Holdings whose history doesn't explain
  * what they hold are listed apart and left alone.
  *
- * Shared by the XTB imports and the Revolut statement import.
+ * Shared by the XTB, eMakler and Revolut statement imports.
  */
 export function HoldingSyncStep({
   rows,

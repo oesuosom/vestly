@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holding, type PortfolioStore, type Transaction } from '@/types'
 import { migrateLegacyExchangeCodes } from './migrations'
 import { initializeStore, KEYS } from './portfolioStore'
@@ -99,9 +99,10 @@ describe('on start (initializeStore)', () => {
   it('writes nothing when there is nothing to migrate', () => {
     const store = migrateLegacyExchangeCodes(legacyStore()).store
     seed(store)
-    const before = localStorage.getItem(KEYS.ACCOUNTS)
+    const setItem = vi.spyOn(localStorage, 'setItem')
     initializeStore()
-    expect(localStorage.getItem(KEYS.ACCOUNTS)).toBe(before)
+    expect(setItem).not.toHaveBeenCalled()
+    setItem.mockRestore()
   })
 })
 

@@ -48,10 +48,6 @@ function Count({ n }: { n: number }) {
     : <span className="block truncate text-xs font-medium leading-4 text-accent text-right">—</span>
 }
 
-// ─────────────────────────────────────────
-// Preview
-// ─────────────────────────────────────────
-
 export function RevolutStatementPreview({
   statement,
   rows,
@@ -260,10 +256,6 @@ export function RevolutStatementPreview({
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Holdings check
-// ─────────────────────────────────────────
 
 const COLS = (
   <colgroup>

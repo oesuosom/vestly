@@ -1,17 +1,9 @@
-// ─────────────────────────────────────────
-// SCHEMA VERSION
-// Drives the migration chain in storage/migrations.ts (currently at 5.0.0).
-// ─────────────────────────────────────────
-
+/** Drives the migration chain in storage/migrations.ts (currently at 5.0.0). */
 export type SchemaVersion = {
   version: string
   createdAt: string
   updatedAt: string
 }
-
-// ─────────────────────────────────────────
-// ACCOUNTS
-// ─────────────────────────────────────────
 
 export type AccountType =
   | 'brokerage'
@@ -38,10 +30,6 @@ export type Account = {
    */
   closedHoldings?: Holding[]
 }
-
-// ─────────────────────────────────────────
-// HOLDINGS
-// ─────────────────────────────────────────
 
 export type AssetCategory =
   | 'stock'
@@ -89,10 +77,6 @@ export type Holding = {
   closedAt?: string       // 'yyyy-MM-dd' — set while the holding is in Account.closedHoldings
 }
 
-// ─────────────────────────────────────────
-// PORTFOLIO SNAPSHOTS
-// ─────────────────────────────────────────
-
 export type Snapshot = {
   id: string
   date: string
@@ -108,10 +92,6 @@ export type Snapshot = {
   }
   createdAt: string
 }
-
-// ─────────────────────────────────────────
-// SETTINGS
-// ─────────────────────────────────────────
 
 /**
  * The fixed four-bucket allocation shape. Still current: it is what
@@ -202,10 +182,6 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
 }
 
-// ─────────────────────────────────────────
-// HISTORICAL PRICE CACHE
-// ─────────────────────────────────────────
-
 export type HoldingPricePoint = {
   date: string      // yyyy-MM-dd
   pricePLN: number
@@ -284,10 +260,6 @@ export type HistoricalPricesCache = {
   providers?: string
 }
 
-// ─────────────────────────────────────────
-// CONTRIBUTION TRACKING
-// ─────────────────────────────────────────
-
 /**
  * A year's IKE/IKZE limit. How much of it is used is worked out from the
  * accounts (domain/contributions.ts), never stored; older data and backups may
@@ -305,10 +277,6 @@ export type ContributionTracking = {
   selfEmployed?: boolean
   updatedAt: string
 }
-
-// ─────────────────────────────────────────
-// TRANSACTIONS
-// ─────────────────────────────────────────
 
 export type TransactionType =
   | 'buy'
@@ -328,7 +296,7 @@ export type Transaction = {
   accountId: string             // which account this belongs to
 
   type: TransactionType
-  date: string                  // full ISO datetime ("2026-02-10T10:59:02.277Z"); XTB rows imported before #29 are date-only
+  date: string                  // full ISO datetime ("2026-02-10T10:59:02.277Z"); sales from Close position and XTB rows imported before #29 are date-only
 
   // Cash impact — always PLN, always signed
   // negative = money out (buy, tax, fee)
@@ -338,7 +306,7 @@ export type Transaction = {
   // Buy/sell fields (undefined for non-trade transactions)
   instrument?: string           // XTB instrument name ("Fortinet", "AGNC Investment")
   ticker?: string               // parsed: "AGNC" from "AGNC.US"
-  exchange?: string             // parsed: "US" | "PL" — stored for future use
+  exchange?: string             // parsed: "US" | "PL"
   quantity?: number             // parsed from Comment ("OPEN BUY 0.1724 @ 79.98" → 0.1724; "CLOSE BUY 6/12 @ 55.00" → 6)
   pricePerUnitPLN?: number      // Math.abs(amountPLN) / quantity — stored for convenience
 
@@ -353,9 +321,8 @@ export type Transaction = {
   // Linking — resolved after import by matching ticker to holdings
   relatedHoldingId?: string     // nullable; set when a matching holding is found
 
-  // Deduplication — XTB's own transaction ID
-  // On import: skip any row whose externalId already exists in ft_transactions
-  externalId: string            // the "ID" column from XTB CSV
+  // Deduplication — an import skips any row whose externalId is already stored
+  externalId: string            // XTB's own ID, or one built by the source (Revolut, eMakler, bonds, Close position)
 
   /**
    * Fee charged on this trade, in PLN (positive), for display only: it is
@@ -368,14 +335,10 @@ export type Transaction = {
    */
   affectsCash?: boolean
 
-  comment?: string              // raw XTB comment, preserved for debugging
+  comment?: string              // raw XTB comment; also read to size partial fills (importers/tradeDedup.ts)
   source: 'xtb_import' | 'xtb_confirmation' | 'manual' | 'revolut_crypto' | 'emakler_import' | 'bond_holding'
   createdAt: string             // ISO datetime — when added to app
 }
-
-// ─────────────────────────────────────────
-// ROOT STORE SHAPE
-// ─────────────────────────────────────────
 
 export type PortfolioStore = {
   version: SchemaVersion
@@ -385,10 +348,6 @@ export type PortfolioStore = {
   contributions: ContributionTracking
   transactions: Transaction[]
 }
-
-// ─────────────────────────────────────────
-// UI TYPES
-// ─────────────────────────────────────────
 
 export const DATE_RANGES = ['1M', '3M', '6M', '1Y', 'ALL'] as const
 export type DateRange = typeof DATE_RANGES[number]

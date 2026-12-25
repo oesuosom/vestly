@@ -5,10 +5,6 @@ import { detectEMaklerFileType } from './eMaklerParser'
 import { extractPDFLayout } from './pdfText'
 import { isRevolutStatementText } from './revolutStatement'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 export type DetectedFormat =
   | { type: 'pko_ike' }
   | { type: 'xtb_transactions' }
@@ -20,10 +16,6 @@ export type DetectedFormat =
   | { type: 'unsupported'; reason: string }
 
 export type DetectedFormatType = DetectedFormat['type']
-
-// ─────────────────────────────────────────
-// Detection
-// ─────────────────────────────────────────
 
 /**
  * Detect the format of an import file by inspecting its contents.

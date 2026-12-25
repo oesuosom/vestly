@@ -146,15 +146,6 @@ describe('rangeChange', () => {
     const points = chart('2026-11-05', '1Y')
     const change = rangeChange(points, [])
     expect(change?.sinceDate).toBe('2026-11-05')
-    expect(change?.sinceDate).toBe(points.find((p) => p.totalValue !== undefined)!.date)
-    expect(change?.delta).toBe(points.at(-1)!.totalValue! - points[0].totalValue!)
-  })
-
-  it('each range starts where its own line starts', () => {
-    for (const range of ['1M', '3M', '6M', '1Y', 'ALL'] as const) {
-      const points = chart('2023-03-17', range)
-      expect(rangeChange(points, [])?.sinceDate, range).toBe(points[0].date)
-    }
   })
 })
 

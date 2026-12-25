@@ -36,10 +36,6 @@ export function cashOperationsHeaderIndex(rows: readonly (readonly Cell[])[], st
   })
 }
 
-// ─────────────────────────────────────────
-// CSV
-// ─────────────────────────────────────────
-
 export type Separator = ',' | ';'
 
 /** Split one CSV line. Fields may be quoted; `""` inside quotes is a quote. */
@@ -96,10 +92,6 @@ export function parseCSVNumber(value: string, separator: Separator): number {
   return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN
 }
 
-// ─────────────────────────────────────────
-// Workbook
-// ─────────────────────────────────────────
-
 const sheetNamed = (wb: Workbook, name: string) =>
   wb.sheets.filter((s) => s.name.trim().toLowerCase() === name)
 
@@ -118,10 +110,6 @@ export function findCashOperationsSheet(wb: Workbook): WorkbookSheet | null {
   const hasHeader = (s: WorkbookSheet) => cashOperationsHeaderIndex(sheetCells(s), true) >= 0
   return sheetNamed(wb, 'cash operations').find(hasHeader) ?? wb.sheets.find(hasHeader) ?? null
 }
-
-// ─────────────────────────────────────────
-// Account currency
-// ─────────────────────────────────────────
 
 /** The currency Vestly keeps amounts in. */
 const HOME_CURRENCY = 'PLN'
@@ -167,10 +155,6 @@ export function assertHomeCurrency(wb: Workbook | null, fileName: string): void 
   const currency = statementCurrency(wb, fileName)
   if (currency && currency !== HOME_CURRENCY) throw new StatementCurrencyError(currency)
 }
-
-// ─────────────────────────────────────────
-// Open Positions
-// ─────────────────────────────────────────
 
 /**
  * Index of the Open Positions header row, or -1: the row that names an

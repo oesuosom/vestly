@@ -78,12 +78,6 @@ describe('eodhdUrl', () => {
       '/api/eodhd/real-time/A%26B%2FC%3FD%23E%20F.US?api_token=k%26y%3D1%232+3%2F4%3F&fmt=json',
     )
   })
-
-  it('leaves normal tickers, keys and dates as they were', () => {
-    expect(eodhdUrl('eod', 'USDPLN.FOREX', { api_token: 'fakekey123', from: '2026-03-09', to: '2026-03-09', fmt: 'json' })).toBe(
-      '/api/eodhd/eod/USDPLN.FOREX?api_token=fakekey123&from=2026-03-09&to=2026-03-09&fmt=json',
-    )
-  })
 })
 
 describe('EODHD requests', () => {

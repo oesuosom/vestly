@@ -1,6 +1,6 @@
 /**
- * XTBTransactionFlow — the parse → preview → import → unmatched → cost-basis
- * steps of the XTB Cash Operations import.
+ * XTBTransactionFlow — the parse → preview → import → reconcile steps of the
+ * XTB Cash Operations import (see useXTBReconcile for the reconcile steps).
  *
  * The file upload and Modal wrapper are handled by UnifiedImportModal.
  */
@@ -29,10 +29,6 @@ import type { HoldingSyncRow } from '@/domain/holdingSync'
 import type { Transaction } from '@/types'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
-
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
 
 export type XTBTransactionFlowProps = {
   accountId: string
@@ -68,10 +64,6 @@ export type XTBTransactionFlowDevState = {
   doneSummary?: HoldingsCheckSummary
 }
 
-// ─────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────
-
 /** "ACME: 0,5 + 2 bought on 5 Jan 2026" — a trade, or the fills of one order. */
 function tradeLabel(rows: Transaction[]): string {
   const first = rows[0]
@@ -83,10 +75,6 @@ function tradeLabel(rows: Transaction[]): string {
 function formatMonthYear(iso: string): string {
   return formatMonth(transactionDay({ date: iso }).slice(0, 7))
 }
-
-// ─────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────
 
 export function XTBTransactionFlow({
   accountId,
@@ -110,11 +98,10 @@ export function XTBTransactionFlow({
   const [parseError, setParseError] = useState<string | null>(null)
   const [parseResult, setParseResult] = useState<ParseResult | null>(devSeed?.state?.parseResult ?? null)
 
-  // Done summary parts
   const [doneParts, setDoneParts] = useState<string[]>(devSeed?.state?.doneParts ?? [])
   const [addedCount, setAddedCount] = useState(0)
 
-  // Unmatched-instruments and cost-basis steps, shared with XTBConfirmationFlow.
+  // The steps after the import, shared with XTBConfirmationFlow.
   const reconcile = useXTBReconcile({
     accountId,
     onFinish: (extraParts) => {
@@ -189,7 +176,6 @@ export function XTBTransactionFlow({
     if (!showing) setStep('done')
   }
 
-  // ── Done ───────────────────────────────
   function handleDone() {
     const msg = doneParts.length > 0 ? doneParts.join('. ') + '.' : 'No changes were made.'
     onComplete(msg)
@@ -197,7 +183,6 @@ export function XTBTransactionFlow({
 
   // ─── Render ────────────────────────────
 
-  // Parsing
   if (step === 'parsing' && !parseError) {
     return (
       <ImportSpinnerCard
@@ -206,7 +191,6 @@ export function XTBTransactionFlow({
     )
   }
 
-  // Parse error
   if (parseError) {
     return (
       <ImportErrorCard
@@ -216,13 +200,12 @@ export function XTBTransactionFlow({
     )
   }
 
-  // Unmatched holdings and cost basis. The hook tracks its own stage, so this
+  // The reconcile steps. The hook tracks its own stage, so this
   // must be checked before the preview branch — after a confirmed import `step`
   // is still 'importing' while reconciliation runs.
   const reconcileUI = reconcile.render()
   if (reconcileUI) return reconcileUI
 
-  // Preview
   if ((step === 'preview' || step === 'importing') && parseResult) {
     return (
       <PreviewStep
@@ -235,7 +218,6 @@ export function XTBTransactionFlow({
     )
   }
 
-  // Done
   if (step === 'done') {
     const done = doneMessage(doneParts, reconcile.holdingsCheckSummary ?? devSeed?.state?.doneSummary ?? null, addedCount, accountName)
     return (
@@ -249,10 +231,6 @@ export function XTBTransactionFlow({
 
   return null
 }
-
-// ─────────────────────────────────────────
-// Preview sub-step
-// ─────────────────────────────────────────
 
 function PreviewStep({
   parseResult,

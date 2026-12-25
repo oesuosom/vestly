@@ -39,10 +39,6 @@ import { buildSplitBook, type SplitBook } from '@/domain/splits'
 import { HISTORICAL_PRICES_UPDATED_EVENT, loadHistoricalPricesCache } from '@/storage/historicalPriceStorage'
 import { loadSplitBook, loadSplitLookups, STOCK_SPLITS_UPDATED_EVENT } from '@/storage/splitStorage'
 
-// ─────────────────────────────────────────
-// Import action types (used by importHoldings)
-// ─────────────────────────────────────────
-
 // No action deletes a holding: an import closes holdings instead (see ImportClose).
 export type ImportAction =
   | {
@@ -69,10 +65,6 @@ export type ImportAction =
 export type ImportClose =
   | { holdingId: string; input: CloseInput; priorSales?: Transaction[] }
   | { holdingId: string; sales: Transaction[] }
-
-// ─────────────────────────────────────────
-// Context types
-// ─────────────────────────────────────────
 
 type PortfolioState = {
   accounts: Account[]
@@ -122,7 +114,7 @@ type PortfolioActions = {
   closeImportedHoldings: (accountId: string, closes: ImportClose[], transactions: Transaction[]) => string[]
   /** Delete a single transaction by id. */
   deleteTransaction: (id: string) => void
-  /** Replace the full transactions array (used after a CSV import). */
+  /** Replace the full transactions array (used by Activity's undo and the XTB reconcile steps). */
   setTransactions: (transactions: Transaction[]) => void
   /**
    * Merge new transactions (from a CSV parse) into the store for a given account,
@@ -223,7 +215,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Initialize on mount
   useEffect(() => {
     try {
       // Validate before `initializeStore`: its migrations re-save keys read
@@ -296,28 +287,24 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }
   }, [persist])
 
-  // Persist accounts to localStorage on change
   useEffect(() => {
     if (!isLoading && !initFailedRef.current) {
       persist(KEYS.ACCOUNTS, () => saveAccounts(accounts))
     }
   }, [accounts, isLoading, persist])
 
-  // Persist snapshots to localStorage on change
   useEffect(() => {
     if (!isLoading && !initFailedRef.current) {
       persist(KEYS.SNAPSHOTS, () => saveSnapshots(snapshots))
     }
   }, [snapshots, isLoading, persist])
 
-  // Persist transactions to localStorage on change
   useEffect(() => {
     if (!isLoading && !initFailedRef.current) {
       persist(KEYS.TRANSACTIONS, () => saveTransactions(transactions))
     }
   }, [transactions, isLoading, persist])
 
-  // Keep refs in sync with state
   useEffect(() => {
     accountsRef.current = accounts
   }, [accounts])
@@ -342,9 +329,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [accounts, splitSources],
   )
 
-  // Multi-tab sync: adopt writes made by other tabs. The `storage` event only
-  // fires in tabs that did NOT perform the write, so this cannot loop — and
-  // without it two open tabs silently overwrite each other (last write wins).
+  // Multi-tab sync: adopt writes made by other tabs. Without it two open tabs
+  // silently overwrite each other (last write wins). The `storage` event only
+  // fires in tabs that did NOT perform the write, but the save effects above
+  // write what was adopted straight back, so the other tab can hear an echo.
   useEffect(() => {
     function onStorage(e: StorageEvent) {
       if (e.newValue === null || initFailedRef.current) return
@@ -360,7 +348,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  /** Helper: upsert current-month snapshot with given accounts and persist. */
+  /** Update today's snapshot from the given accounts. An effect saves it. */
   const refreshSnapshot = useCallback(
     (nextAccounts: Account[]) => {
       setSnapshots((prev) => upsertTodaySnapshot(prev, nextAccounts))
@@ -628,14 +616,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
         const next = [...prev]
 
-        // Find the target account
         const accountIndex = next.findIndex((a) => a.id === accountId)
         if (accountIndex === -1) return prev
 
         const account = { ...next[accountIndex] }
         let holdings = [...account.holdings]
 
-        // 1. Updates
         for (const action of actions) {
           if (action.type !== 'update') continue
           const existing = holdings.find((h) => h.id === action.existingId)
@@ -656,7 +642,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // 2. Then adds (using pre-generated stable IDs)
+        // Adds use pre-generated stable IDs
         let addIndex = 0
         for (const action of actions) {
           if (action.type !== 'add') continue
@@ -816,15 +802,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const toAdd = newTransactions.filter((t) => t.externalId == null || !existingIds.has(t.externalId))
       const added = toAdd.length
 
-      // Compute merged transaction list
       const merged = toAdd.length > 0
         ? [...transactionsRef.current, ...toAdd]
         : transactionsRef.current
 
-      // 1. Resolve dividend links using current accounts
       const linked = resolveDividendLinks(merged, accountsRef.current)
 
-      // 2. Upsert synthetic cash holding
       const nextAccounts = upsertSyntheticCashHolding(accountsRef.current, linked, accountId)
 
       // Commit both atomically — React batches updates inside one handler.

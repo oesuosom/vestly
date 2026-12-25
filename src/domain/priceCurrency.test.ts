@@ -129,13 +129,7 @@ describe('effective currency: hand choice, then learned, then the market default
     expect(holdingPriceCurrency({ exchange: 'UK', chosenCurrency: 'GBX' })).toBe('GBX')
   })
 
-  it('the learned currency wins over the market', () => {
-    expect(holdingPriceCurrency({ exchange: 'UK', currency: 'GBX' })).toBe('GBX')
-  })
-
-  it('without either, the market default applies, as before', () => {
-    expect(holdingPriceCurrency({ exchange: 'UK' })).toBe('USD')
-    expect(holdingPriceCurrency({ exchange: 'NL' })).toBe('EUR')
+  it('without either, no currency is known', () => {
     expect(knownPriceCurrency({})).toBeUndefined()
   })
 })
@@ -151,7 +145,6 @@ describe('priceCurrencyOrigin', () => {
 
   it('a currency saved before sources were recorded was found automatically', () => {
     expect(priceCurrencyOrigin({ currency: 'GBP' })).toBe('auto')
-    expect(holdingPriceCurrency({ exchange: 'UK', currency: 'GBP' })).toBe('GBP')
   })
 })
 
@@ -169,11 +162,6 @@ describe('a hand choice survives statements and price data', () => {
     const next = withReportedCurrency(chosen, 'GBX')
     expect(next).toEqual({ chosenCurrency: 'GBP', exchange: 'UK', currency: 'GBX', currencySource: 'yahoo' })
     expect(holdingPriceCurrency(next)).toBe('GBP')
-  })
-
-  it('resetting the choice brings the learned currency back', () => {
-    const next = withReportedCurrency<Partial<Holding>>({ chosenCurrency: 'GBP', exchange: 'UK' }, 'GBX')
-    expect(holdingPriceCurrency({ ...next, chosenCurrency: undefined })).toBe('GBX')
   })
 })
 

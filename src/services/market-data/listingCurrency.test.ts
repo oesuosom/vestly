@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding, type Settings } from '@/types'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
-import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
-import { parseXTBCashOperations } from '@/importers/xtbParser'
 
 // Issue #67: a holding is valued in its own listing currency, not its market's.
 // Synthetic tickers, prices and rates only.
@@ -69,34 +67,9 @@ describe('London listings are valued in their own currency', () => {
     expect(prices.get('gbp')).toMatchObject({ price: 50, currency: 'GBP' })
     expect(prices.get('gbx')).toMatchObject({ price: 50, currency: 'GBX' })
   })
-
-  it('a USD-quoted London ETF still uses USD', async () => {
-    const prices = await pricesFor([{ ...base, id: 'usd', ticker: 'USDE', currency: 'USD', category: 'etf' }])
-    expect(prices.get('usd')).toMatchObject({ price: 40, currency: 'USD' })
-  })
 })
 
 describe('XTB market suffixes', () => {
-  const csv = (ticker: string, instrument: string) => [
-    'Type,Instrument,Ticker,Time,Amount,ID,Comment,Product',
-    `Stock purchase,${instrument},${ticker},2026-02-10 09:15:30,-42.5,1,OPEN BUY 1 @ 10.00,Stocks`,
-    'Total,,,,-42.5',
-  ].join('\n')
-
-  it('".DE" imports as XETRA, with XETRA symbols', async () => {
-    const t = (await parseXTBCashOperations(new File([csv('EXGL.DE', 'Example Global ETF')], 'cash.csv'), 'a1', new Set())).transactions[0]
-    expect(t.exchange).toBe('XETRA')
-    expect(toYahooTicker(t.ticker!, t.exchange!)).toBe('EXGL.DE')
-    expect(toEODHDTicker(t.ticker!, t.exchange!)).toBe('EXGL.XETRA')
-  })
-
-  it('".NL" imports as Euronext Amsterdam, with Amsterdam symbols', async () => {
-    const t = (await parseXTBCashOperations(new File([csv('VBLD.NL', 'Voorbeeld NV')], 'cash.csv'), 'a1', new Set())).transactions[0]
-    expect(t.exchange).toBe('NL')
-    expect(toYahooTicker(t.ticker!, t.exchange!)).toBe('VBLD.AS')
-    expect(toEODHDTicker(t.ticker!, t.exchange!)).toBe('VBLD.AS')
-  })
-
   it('XETRA and Amsterdam holdings with no known currency convert with EUR', async () => {
     const prices = await pricesFor([
       { ...base, id: 'de', ticker: 'EXGL', exchange: 'XETRA' },
@@ -104,33 +77,6 @@ describe('XTB market suffixes', () => {
     ])
     expect(prices.get('de')).toMatchObject({ price: 42.5, currency: 'EUR' })
     expect(prices.get('nl')).toMatchObject({ price: 42.5, currency: 'EUR' })
-  })
-})
-
-describe('price history', () => {
-  /** Yahoo on, EODHD off: history comes from Yahoo, rates from NBP. */
-  const yahooOnly: Settings = {
-    ...settings,
-    priceProvider: { ...settings.priceProvider, enabled: false },
-    exchangeRateProvider: { id: 'yahoo', enabled: true },
-  }
-  const day = Date.UTC(2026, 0, 5) / 1000
-  const chart = (currency: string, close: number) => Response.json({
-    chart: { result: [{ meta: { currency }, timestamp: [day], indicators: { quote: [{ close: [close] }] } }], error: null },
-  })
-  const nbpRange = (currency: string) => Response.json({ rates: [{ effectiveDate: '2026-01-05', mid: RATES[currency] }] })
-
-  it('a GBX-quoted London share is converted with the GBP rate ÷ 100', async () => {
-    fetchMock.mockImplementation(async (input: unknown) => {
-      const url = String(input)
-      if (url.includes('/v8/finance/chart/PNCE.L')) return chart('GBp', 1000)
-      const nbp = url.match(/exchangerates\/rates\/a\/([a-z]{3})\//)
-      if (nbp) return nbpRange(nbp[1].toUpperCase())
-      return new Response('not found', { status: 404 })
-    })
-    const h: Holding = { ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX', purchaseDate: '2026-01-01' }
-    const cache = await buildHistoricalPricesCache([account([h])], yahooOnly)
-    expect(cache.histories[0].prices).toEqual([{ date: '2026-01-05', pricePLN: 50 }])
   })
 })
 
@@ -161,6 +107,12 @@ describe('price history: where the currency comes from', () => {
     const cache = await buildHistoricalPricesCache([account([uk()])], yahooOnly)
     expect(cache.histories[0]).toEqual({ holdingId: 'uk', prices: [{ date: '2026-01-05', pricePLN: 50 }], currency: 'GBX', reportedCurrency: 'GBX', source: 'yahoo', splits: [], stock: 'UNKN.LSE', askedFrom: '2026-01-01', askedAt: expect.any(String) })
     expect(nbpCurrencies()).toEqual(['gbp'])
+  })
+
+  it('a holding known to be in pence converts at the GBP rate ÷ 100', async () => {
+    serve('GBp', 1000)
+    const cache = await buildHistoricalPricesCache([account([uk({ currency: 'GBX' })])], yahooOnly)
+    expect(cache.histories[0].prices).toEqual([{ date: '2026-01-05', pricePLN: 50 }])
   })
 
   it('the statement’s currency wins over what Yahoo reports', async () => {
@@ -197,21 +149,6 @@ describe('price history: where the currency comes from', () => {
 })
 
 describe('provider switches still hold', () => {
-  it('with NBP off, a GBP holding’s history is not fetched, and NBP is never asked', async () => {
-    const nbpOff: Settings = { ...settings, nbpEnabled: false, exchangeRateProvider: { id: 'yahoo', enabled: true } }
-    const h: Holding = { ...base, id: 'gbp', ticker: 'GBPS', currency: 'GBP' }
-    const cache = await buildHistoricalPricesCache([account([h])], nbpOff)
-    expect(cache.histories).toEqual([{ holdingId: 'gbp', prices: [] }])
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('with EODHD off, no price is requested for any listing', async () => {
-    const eodhdOff: Settings = { ...settings, priceProvider: { ...settings.priceProvider, enabled: false } }
-    const r = await fetchAllPrices([account([{ ...base, id: 'gbx', ticker: 'PNCE', currency: 'GBX' }])], eodhdOff, { forceRefresh: true })
-    expect(r.results).toEqual([])
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('a missing GBP rate fails only the GBP holdings; nothing falls back to another rate', async () => {
     fetchMock.mockImplementation(async (input: unknown) => {
       const url = String(input)

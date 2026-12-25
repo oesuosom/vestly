@@ -1,9 +1,5 @@
 import type { ExchangeCode } from '@/domain/exchanges'
 
-// ─────────────────────────────────────────
-// Ticker format helpers for each provider
-// ─────────────────────────────────────────
-
 /** Maps our internal exchange codes to Yahoo Finance ticker suffixes. */
 const EXCHANGE_TO_YAHOO: Record<string, string> = {
   US:    '',

@@ -20,10 +20,6 @@ import type { Transaction } from '@/types'
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { isCloseSale } from '@/domain/closePosition'
 
-// ─────────────────────────────────────────
-// Tolerances
-// ─────────────────────────────────────────
-
 /** Quantity equality tolerance — fractional shares carry 4 decimals. */
 const QTY_EPSILON = 1e-6
 
@@ -38,19 +34,11 @@ const AMOUNT_EPSILON = 0.01
  */
 const DATE_TOLERANCE_MS = 24 * 60 * 60 * 1000
 
-// ─────────────────────────────────────────
-// Matching
-// ─────────────────────────────────────────
-
 /** Trade types this matcher applies to; other types have no quantity to compare. */
 function isTrade(t: Transaction): boolean {
   return t.type === 'buy' || t.type === 'sell'
 }
 
-// ─────────────────────────────────────────
-// Orders: fills and their commission
-// ─────────────────────────────────────────
-//
 // The two documents don't always cut a trade the same way:
 //
 //   • A confirmation line is one whole order (the parser keeps one line per
@@ -249,10 +237,6 @@ export function findDuplicateTrades(
   }
   return matches
 }
-
-// ─────────────────────────────────────────
-// Sales already recorded with Close position
-// ─────────────────────────────────────────
 
 /** Whole days between two stored dates, by the day each is stored on. */
 function dayGap(a: string, b: string): number {

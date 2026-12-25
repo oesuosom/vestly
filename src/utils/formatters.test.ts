@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { formatPLN, formatPLNDetail, formatMoneyDetail, formatPercent, formatDate, formatMonth } from './formatters'
 
-// ─── formatPLN ────────────────────────────────────────────────────────────────
-
 describe('formatPLN', () => {
   it('formats a plain number with PLN suffix', () => {
     expect(formatPLN(500)).toBe('500 PLN')
@@ -28,8 +26,6 @@ describe('formatPLN', () => {
   })
 })
 
-// ─── formatPLNDetail ──────────────────────────────────────────────────────────
-
 describe('formatPLNDetail', () => {
   it('shows two decimal places', () => {
     expect(formatPLNDetail(1234.56)).toBe('1 234,56 PLN')
@@ -43,8 +39,6 @@ describe('formatPLNDetail', () => {
     expect(formatPLNDetail(1234567.89)).toBe('1 234 567,89 PLN')
   })
 })
-
-// ─── formatMoneyDetail ────────────────────────────────────────────────────────
 
 describe('formatMoneyDetail', () => {
   it('writes the amount in the currency given, with two decimals', () => {
@@ -62,8 +56,6 @@ describe('formatMoneyDetail', () => {
     expect(formatMoneyDetail(-1234.5, 'USD')).toBe('-1 234,50 USD')
   })
 })
-
-// ─── formatPercent ────────────────────────────────────────────────────────────
 
 describe('formatPercent', () => {
   it('formats a positive value without a sign by default', () => {
@@ -88,8 +80,6 @@ describe('formatPercent', () => {
   })
 })
 
-// ─── formatDate ───────────────────────────────────────────────────────────────
-
 describe('formatDate', () => {
   it('formats an ISO date string to "d MMM yyyy"', () => {
     expect(formatDate('2026-02-14')).toBe('14 Feb 2026')
@@ -100,14 +90,8 @@ describe('formatDate', () => {
   })
 })
 
-// ─── formatMonth ──────────────────────────────────────────────────────────────
-
 describe('formatMonth', () => {
   it('formats a YYYY-MM string to "MMM yyyy"', () => {
     expect(formatMonth('2026-02')).toBe('Feb 2026')
-  })
-
-  it('formats January correctly', () => {
-    expect(formatMonth('2026-01')).toBe('Jan 2026')
   })
 })

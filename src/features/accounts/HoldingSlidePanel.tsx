@@ -31,19 +31,11 @@ import { useScrollLock } from '@/hooks/useScrollLock'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { focusOpener, useFocusTrap } from '@/hooks/useFocusTrap'
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 type HoldingSlidePanelProps = {
   holding: Holding | null
   isOpen: boolean
   onClose: () => void
 }
-
-// ─────────────────────────────────────────
-// Purchase lot helpers
-// ─────────────────────────────────────────
 
 type BuyLot = {
   id: string
@@ -75,10 +67,6 @@ function buildBuyLots(transactions: Transaction[], ticker: string, accountId: st
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-// ─────────────────────────────────────────
-// Dividend history helpers
-// ─────────────────────────────────────────
-
 type DividendRow = {
   id: string
   date: string
@@ -108,10 +96,6 @@ function buildDividendRows(transactions: Transaction[], holdingId: string): Divi
     .sort((a, b) => b.date.localeCompare(a.date))
 }
 
-// ─────────────────────────────────────────
-// Stat cell — reusable within this panel
-// ─────────────────────────────────────────
-
 function StatCell({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={`bg-muted rounded-lg p-3 flex flex-col gap-1 items-start ${wide ? 'col-span-2' : ''}`}>
@@ -120,10 +104,6 @@ function StatCell({ label, children, wide = false }: { label: string; children: 
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Closed holding — read-only details
-// ─────────────────────────────────────────
 
 const TYPE_LABELS: Record<TransactionType, string> = {
   buy: 'Buy',
@@ -262,10 +242,6 @@ function PriceNotUpdatedNote({ providers }: { providers: ProviderId[] }) {
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Main component
-// ─────────────────────────────────────────
 
 export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: HoldingSlidePanelProps) {
   const { accounts, transactions, updateHolding, applyPrices, reopenPosition } = usePortfolio()
@@ -679,7 +655,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
                       </tr>
                     ))}
                   </tbody>
-                  {/* Totals row */}
                   <tfoot>
                     <tr className="border-t border-borderLight bg-muted">
                       <td className="px-3 py-2 text-xs font-semibold text-accent">
@@ -754,7 +729,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         </div>
       </div>
 
-      {/* Edit holding modal */}
       <Modal
         isOpen={editOpen}
         onClose={() => setEditOpen(false)}
@@ -781,7 +755,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         />
       </Modal>
 
-      {/* Close position modal */}
       <ClosePositionDialog
         holding={isClosed ? null : holding}
         isOpen={closeOpen}
@@ -789,7 +762,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         onClosed={onClose}
       />
 
-      {/* Delete confirmation modal */}
       <DeleteHoldingDialog
         holding={holding}
         isOpen={deleteConfirmOpen}

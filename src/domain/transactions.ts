@@ -1,17 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { Account, Holding, Transaction } from '@/types'
 
-/**
- * Link dividend and withholding_tax transactions to their corresponding holdings
- * by matching relatedTicker to the ticker field on holdings.
- *
- * Run after import and after a holding is manually created/edited — in case the
- * holding didn't exist yet when transactions were first imported.
- *
- * Already-linked transactions are re-evaluated so ticker corrections propagate.
- * Transactions with no relatedTicker, or whose ticker has no matching holding,
- * are returned as-is (relatedHoldingId remains undefined).
- */
 /** Build a synthetic buy transaction that backs a bond holding on the Activity page. */
 export function buildBondBuyTransaction(holding: Holding): Transaction {
   return {
@@ -57,6 +46,17 @@ export function upsertBondBuyTransaction(
     : [...transactions, updated]
 }
 
+/**
+ * Link dividend and interest transactions, and their taxes, to their holdings
+ * by matching relatedTicker to the ticker field on holdings.
+ *
+ * Run after import and after a holding is manually created/edited — in case the
+ * holding didn't exist yet when transactions were first imported.
+ *
+ * Already-linked transactions are re-evaluated so ticker corrections propagate.
+ * Transactions with no relatedTicker, or whose ticker has no matching holding,
+ * are returned as-is, keeping any link they have.
+ */
 export function resolveDividendLinks(
   transactions: Transaction[],
   accounts: Account[]

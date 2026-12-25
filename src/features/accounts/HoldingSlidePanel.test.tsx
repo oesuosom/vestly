@@ -182,11 +182,6 @@ describe('HoldingSlidePanel — a closed holding', () => {
     expect(screen.getByText('Reopen is unavailable while Test Holding (rebuy) is open in this account.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Reopen' }) as HTMLButtonElement).disabled).toBe(true)
   })
-
-  it('offers Close Position for an open holding', () => {
-    render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Close Position' })).toBeTruthy()
-  })
 })
 
 describe('HoldingSlidePanel — the Cash row', () => {

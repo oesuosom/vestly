@@ -12,10 +12,6 @@ import { assertProviderOn, type ProviderSettings } from '@/services/providers'
 const CG_BASE = '/api/coingecko/api/v3'
 const CG_PRO_BASE = '/api/coingeckopro/api/v3'
 
-// ─────────────────────────────────────────
-// Ticker → CoinGecko ID mapping
-// ─────────────────────────────────────────
-
 const COINGECKO_IDS: Record<string, string> = {
   BTC:   'bitcoin',
   ETH:   'ethereum',
@@ -63,10 +59,6 @@ export function getCoinGeckoId(ticker: string): string | null {
   return COINGECKO_IDS[base] ?? null
 }
 
-// ─────────────────────────────────────────
-// Spot prices
-// ─────────────────────────────────────────
-
 /**
  * Fetch current PLN prices for a list of tickers via CoinGecko's simple/price endpoint.
  * Returns a map of ticker → PLN price. Tickers with no CoinGecko ID are omitted.
@@ -110,16 +102,11 @@ export async function fetchCoinGeckoSpotPrices(
   return result
 }
 
-// ─────────────────────────────────────────
-// Historical prices
-// ─────────────────────────────────────────
-
 export type CoinGeckoPricePoint = { date: string; pricePLN: number }
 
 /**
- * Fetch full PLN price history for a crypto ticker via CoinGecko's market_chart endpoint.
- * Returns one data point per calendar month (first observation in each month).
- * Free tier returns daily granularity for ranges > 90 days — we down-sample to monthly.
+ * Fetch full PLN price history for a crypto ticker via CoinGecko's market_chart endpoint:
+ * one point per day for the last 365 days, one per calendar month before that.
  */
 export async function fetchCoinGeckoHistory(ticker: string, settings: ProviderSettings): Promise<CoinGeckoPricePoint[]> {
   assertProviderOn(settings, 'coingecko')

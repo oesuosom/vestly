@@ -32,10 +32,6 @@
  * summary can't be read takes its closing amount from Portfolio breakdown.
  */
 
-// ─────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────
-
 /** The trade types the import records. */
 export type StatementRowType = 'buy' | 'sell' | 'send' | 'receive'
 
@@ -106,10 +102,6 @@ export type RevolutStatement = {
   warnings: StatementWarning[]
 }
 
-// ─────────────────────────────────────────
-// Recognising the document
-// ─────────────────────────────────────────
-
 const TITLE = /Crypto Account Statement/i
 const TRANSACTIONS_HEADER = /^Symbol\s+Type\s+Quantity\s+Price\s+Value\s+Fees?\s+Date$/i
 
@@ -117,10 +109,6 @@ const TRANSACTIONS_HEADER = /^Symbol\s+Type\s+Quantity\s+Price\s+Value\s+Fees?\s
 export function isRevolutStatementText(lines: string[]): boolean {
   return lines.some((l) => TITLE.test(l)) && lines.some((l) => TRANSACTIONS_HEADER.test(normalise(l)))
 }
-
-// ─────────────────────────────────────────
-// Small readers
-// ─────────────────────────────────────────
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const MONTH = '(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?'
@@ -235,10 +223,6 @@ function readNumbers(tokens: string[]): Money[] | null {
 
 const fmtPLN = (n: number) => `${n.toFixed(2).replace('.', ',')} PLN`
 
-// ─────────────────────────────────────────
-// Sections
-// ─────────────────────────────────────────
-
 type Section = 'none' | 'summary' | 'breakdown' | 'transactions' | 'staking'
 
 /** Lines Revolut repeats at the top and bottom of every page. */
@@ -337,10 +321,6 @@ function readCoinLine(line: string): CoinLine | null {
   if (coinAmounts.length === 0 && plnAmounts.length === 0) return null
   return { symbol, name: nameWords.join(' ').replace(/[,:]$/, ''), coinAmounts, plnAmounts }
 }
-
-// ─────────────────────────────────────────
-// Parser
-// ─────────────────────────────────────────
 
 /**
  * Read a statement from its pages, each a list of text lines in reading order.

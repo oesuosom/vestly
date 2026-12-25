@@ -62,10 +62,7 @@ import {
 // That `declare module` is global, so this file's columns get the same typing
 // without re-declaring it — re-declaring would be a duplicate-identifier error.
 
-// ─────────────────────────────────────────
-// Inline stat block used in Card 2 bottom strip
-// ─────────────────────────────────────────
-
+/** One figure in the strip under the AI insight. */
 function StatStrip({ label, valuePLN }: { label: string; valuePLN: number }) {
   const parts = formatPLN(valuePLN).split(' ')
   const amount = parts.slice(0, -1).join(' ')
@@ -82,10 +79,6 @@ function StatStrip({ label, valuePLN }: { label: string; valuePLN: number }) {
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Per-row "more" menu
-// ─────────────────────────────────────────
 
 function HoldingMenuCell({
   holdingName,
@@ -143,10 +136,6 @@ function HoldingMenuCell({
     </div>
   )
 }
-
-// ─────────────────────────────────────────
-// Main page
-// ─────────────────────────────────────────
 
 // Only sorting, for the fixed "biggest value first" order.
 const features = tableFeatures({
@@ -501,7 +490,6 @@ export function AccountDetail() {
   // ── Render ─────────────────────────────
   return (
     <div className="space-y-8 mx-auto max-w-[896px] w-full">
-      {/* PageHeader */}
       <PageHeader
         title={account.name}
         parent={{ name: 'Overview', to: '/' }}
@@ -564,7 +552,6 @@ export function AccountDetail() {
       <div className="flex gap-4">
         {/* Card 1: Value + Chart */}
         <div className="bg-surface border border-borderLight rounded-xl w-[440px] h-[360px] flex flex-col overflow-hidden shrink-0">
-          {/* Header */}
           <div className="flex items-start gap-2 p-6 shrink-0">
             <div className="flex-1 min-w-0 flex flex-col gap-1.5 leading-none">
               <p className="text-[20px] font-bold text-foreground">
@@ -631,7 +618,6 @@ export function AccountDetail() {
 
         {/* Card 2: AI Insight + Stats */}
         <div className="bg-surface border border-borderLight rounded-xl w-[440px] h-[360px] flex flex-col overflow-hidden shrink-0">
-          {/* Insight text */}
           <div className="flex-1 p-6 overflow-y-auto min-h-0">
             <AccountInsightPanel
               availability={aiAvailability}
@@ -643,7 +629,6 @@ export function AccountDetail() {
             />
           </div>
 
-          {/* Stats strip */}
           <div className="border-t border-borderLight flex shrink-0">
             <StatStrip label="Total return" valuePLN={totalReturnPLN} />
             <div className="self-stretch border-l border-borderLight" />
@@ -731,7 +716,6 @@ export function AccountDetail() {
         />
       )}
 
-      {/* Modals */}
       <AccountFormModal
         isOpen={editAccountOpen}
         onClose={() => setEditAccountOpen(false)}

@@ -36,12 +36,10 @@ export function upsertTodaySnapshot(
   const existingIndex = snapshots.findIndex((s) => s.date === today)
 
   if (existingIndex !== -1) {
-    // Replace in-place, keep original id
     const updated = [...snapshots]
     updated[existingIndex] = { ...fresh, id: snapshots[existingIndex].id }
     return updated
   }
 
-  // Append new snapshot
   return [...snapshots, { ...fresh, id: uuidv4() }]
 }

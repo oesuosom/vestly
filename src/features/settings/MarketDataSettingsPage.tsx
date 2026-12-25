@@ -232,7 +232,6 @@ export function MarketDataSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6 h-full overflow-y-auto scrollbar-none p-6 bg-surface rounded-lg shadow-[0px_8px_16px_-4px_rgba(10,10,10,0.05)]">
-      {/* Header */}
       <div className="flex flex-col gap-0 shrink-0">
         <div className="flex items-center h-9 gap-2">
           <h2 className="flex-1 text-[18px] font-medium text-foreground tracking-[-0.45px] leading-none">
@@ -254,7 +253,6 @@ export function MarketDataSettingsPage() {
         </p>
       </div>
 
-      {/* Stocks & ETFs */}
       <div className="flex flex-col gap-4 shrink-0">
         <h3 className="text-sm font-medium text-foreground tracking-[-0.35px] leading-none">
           Stocks &amp; ETFs
@@ -299,7 +297,6 @@ export function MarketDataSettingsPage() {
         </div>
       </div>
 
-      {/* Crypto */}
       <div className="flex flex-col gap-4 shrink-0">
         <h3 className="text-sm font-medium text-foreground tracking-[-0.35px] leading-none">
           Crypto
@@ -331,7 +328,6 @@ export function MarketDataSettingsPage() {
         </div>
       </div>
 
-      {/* Rebuild history */}
       <div className="flex flex-col gap-4 shrink-0">
         <h3 className="text-sm font-medium text-foreground tracking-[-0.35px] leading-none">
           Rebuild history

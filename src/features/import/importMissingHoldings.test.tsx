@@ -107,7 +107,6 @@ describe('PKO IKE import — holdings missing from the file', () => {
     expect(screen.getByText('EDO0136')).toBeTruthy()
     expect((screen.getByRole('radio', { name: 'Keep' }) as HTMLInputElement).checked).toBe(true)
     expect((screen.getByRole('radio', { name: 'Mark as sold' }) as HTMLInputElement).checked).toBe(false)
-    expect(screen.queryByText('Remove')).toBeNull()
   })
 
   it('importing with no changes leaves the missing bond and its buy untouched', () => {

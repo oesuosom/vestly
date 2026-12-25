@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MissingHistoryPill, NoPriceHistory } from './HistoryNotices'
+import { MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed } from './HistoryNotices'
 
 afterEach(cleanup)
 
@@ -33,8 +33,7 @@ describe('MissingHistoryPill', () => {
 })
 
 describe('PriceHistoryLoadFailed', () => {
-  it('says history couldn’t be loaded and offers Try again', async () => {
-    const { PriceHistoryLoadFailed } = await import('./HistoryNotices')
+  it('says history couldn’t be loaded and offers Try again', () => {
     const onRetry = vi.fn()
     render(<PriceHistoryLoadFailed onRetry={onRetry} />)
     expect(screen.getByText("Couldn't load price history")).toBeTruthy()

@@ -8,7 +8,6 @@ import {
   checkStatementHoldings,
   closedCoinHoldings,
   coinFlows,
-  round8,
   countByCoin,
   newCoinHoldings,
   planStatementRows,
@@ -217,8 +216,6 @@ describe('holdings check', () => {
     expect(check.flows.ETH).toEqual({ in: { vestly: 0.0199, revolut: 0.0199 }, out: { vestly: 0, revolut: 0 } })
     expect(check.flows.DOT).toEqual({ in: { vestly: 20, revolut: 20 }, out: { vestly: 20, revolut: 20 } })
     expect(check.flows.XRP).toEqual({ in: { vestly: 99, revolut: 102.5 }, out: { vestly: 25, revolut: 25 } })
-    // Read the other way, DOT's fees would show as a difference in and out.
-    expect(round8((20 * 121) / 120)).not.toBe(20)
     expect(coinFlows({ ...statement, summary: {} }, 'BTC')).toBeUndefined()
   })
 

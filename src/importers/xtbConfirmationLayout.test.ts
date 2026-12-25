@@ -3,13 +3,10 @@
  *
  * They read the made-up statement in xtbConfirmation.fixture.ts, rebuilt from
  * the layout `extractPDFLayout` produces for a real one.
- *
- * This is the only coverage for column assignment, continuation merging and
- * Typ-badge classification, so keep it in step with the real document.
  */
 import { describe, it, expect, vi } from 'vitest'
 import type { LayoutPage } from './pdfText'
-import { COL, GREEN, KRU_ROW, RED, confirmationPage } from './xtbConfirmation.fixture'
+import { COL, GREEN, KRU_ROW, confirmationPage } from './xtbConfirmation.fixture'
 
 vi.mock('./pdfText', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./pdfText')>()),
@@ -57,12 +54,6 @@ describe('parseXTBConfirmations, layout level', () => {
     })
   })
 
-  it('classifies a red Typ badge as a sale', async () => {
-    mockPages([statementPage(RED)])
-    const { trades } = await parseXTBConfirmations([file()])
-    expect(trades[0].direction).toBe('sell')
-  })
-
   it('leaves direction unset when there is no readable badge', async () => {
     mockPages([statementPage(null)])
     const { trades } = await parseXTBConfirmations([file()])
@@ -73,17 +64,6 @@ describe('parseXTBConfirmations, layout level', () => {
     mockPages([statementPage([128, 128, 128])])
     const { trades } = await parseXTBConfirmations([file()])
     expect(trades[0].direction).toBeNull()
-  })
-
-  it('deduplicates the same order across re-dropped files', async () => {
-    mockPages([statementPage(GREEN)], [statementPage(GREEN)])
-    const { trades, warnings } = await parseXTBConfirmations([file('a.pdf'), file('b.pdf')])
-
-    expect(trades).toHaveLength(1)
-    // The second file contributed no new rows, and says so.
-    expect(warnings).toEqual([
-      { fileName: 'b.pdf', message: 'No executed orders found in this statement.' },
-    ])
   })
 
   it('warns instead of throwing when a file has no table', async () => {

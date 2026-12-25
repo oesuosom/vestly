@@ -2,11 +2,6 @@
  * One row per import format, holding everything the import UI needs to know
  * about it.
  *
- * This used to be five parallel lists spread across two files (display label,
- * file badge, holding-type badge, suggested accounts, transactions-or-holdings).
- * Adding a format meant remembering all five, and two of them were shaped so
- * that forgetting one failed silently rather than at compile time.
- *
  * `Record<DetectedFormatType, FormatSpec>` is exhaustive, so a new member of
  * DetectedFormatType is a type error until it is described here.
  */
