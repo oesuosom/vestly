@@ -78,14 +78,7 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
   const alreadyHeld = !!heldTickers?.has(ticker.trim().toUpperCase())
 
   function handleFormSubmit(data: HoldingFormValues) {
-    onSubmit({
-      ...data,
-      ticker: data.ticker.trim().toUpperCase(),
-      exchange: data.exchange.trim() || '',
-      quantity: Number(data.quantity),
-      purchasePrice: Number(data.purchasePrice),
-      currentPrice: Number(data.currentPrice),
-    })
+    onSubmit({ ...data, ticker: data.ticker.trim().toUpperCase() })
   }
 
   return (

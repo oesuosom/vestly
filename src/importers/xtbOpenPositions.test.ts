@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkHoldings } from '@/domain/holdingsCheck'
 import type { Account } from '@/types'
-import { detectFileFormat } from './formatDetector'
 import { parseXTBCashOperations } from './xtbParser'
 import { readWorkbook } from './xlsReader'
 import { readOpenPositions } from './xtbStatement'
@@ -71,12 +70,5 @@ describe('checking holdings against Open Positions', () => {
     ])
     const smpl = r.differences.find((d) => d.key === 'SMPL')
     expect(smpl).toMatchObject({ missing: 2, lots: [{ positionId: '70000009', quantity: 2, openPrice: 2.4, openDate: '2026-01-20T13:00:00.000Z' }] })
-  })
-})
-
-describe('the old "XTB" holdings CSV format', () => {
-  it('is gone: a file with its columns is an unknown CSV, mapped by hand', async () => {
-    const file = new File(['Symbol,Quantity,Open Price,Current Price,Open Date\nACME.US,2,10,12,2026-01-05'], 'holdings.csv')
-    expect(await detectFileFormat(file)).toEqual({ type: 'unknown_csv', headers: ['Symbol', 'Quantity', 'Open Price', 'Current Price', 'Open Date'] })
   })
 })

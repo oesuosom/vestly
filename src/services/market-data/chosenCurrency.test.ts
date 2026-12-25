@@ -117,4 +117,9 @@ describe('changing the currency reaches the cached history', () => {
   it('a holding without a currency keeps its series in the market default, as before', () => {
     expect(seriesCurrencyIsStale({ ...base }, cached('USD').histories[0])).toBe(false)
   })
+
+  it('is stale without a currency: the straight line of a holding that just got its ticker', () => {
+    const line = { holdingId: base.id, prices: [{ date: '2026-01-05', pricePLN: 100 }] }
+    expect(seriesCurrencyIsStale({ ...base, exchange: 'US' }, line)).toBe(true)
+  })
 })

@@ -3,7 +3,6 @@ import type { Holding } from '@/types'
 import {
   currencyCode,
   currencyFromStatement,
-  currencyFromYahoo,
   holdingPriceCurrency,
   knownPriceCurrency,
   priceCurrencyOrigin,
@@ -56,23 +55,7 @@ describe('conversion', () => {
   })
 })
 
-describe('currencyFromYahoo', () => {
-  it('reads GBp as pence, and ISO codes as they are', () => {
-    expect(currencyFromYahoo('GBp')).toBe('GBX')
-    expect(currencyFromYahoo('GBP')).toBe('GBP')
-    expect(currencyFromYahoo('USD')).toBe('USD')
-    expect(currencyFromYahoo('EUR')).toBe('EUR')
-  })
-
-  it('knows nothing else, so the market default applies', () => {
-    expect(currencyFromYahoo('ZAc')).toBeUndefined()
-    expect(currencyFromYahoo('')).toBeUndefined()
-    expect(currencyFromYahoo(null)).toBeUndefined()
-    expect(currencyFromYahoo(undefined)).toBeUndefined()
-  })
-})
-
-describe('currencyCode (a file’s currency column)', () => {
+describe('currencyCode', () => {
   it('reads ISO codes and pence, trimmed', () => {
     expect(currencyCode(' EUR ')).toBe('EUR')
     expect(currencyCode('GBX')).toBe('GBX')
@@ -82,7 +65,9 @@ describe('currencyCode (a file’s currency column)', () => {
   it('guesses nothing else', () => {
     expect(currencyCode('eur')).toBeUndefined()
     expect(currencyCode('Euro')).toBeUndefined()
+    expect(currencyCode('ZAc')).toBeUndefined()
     expect(currencyCode('')).toBeUndefined()
+    expect(currencyCode(null)).toBeUndefined()
   })
 })
 

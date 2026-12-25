@@ -825,7 +825,7 @@ export function DevShowcase() {
       {/* ------------------------------------------------------------------ */}
       <Section title="Import — Revolut crypto statement">
         <CardFlowFrame label="Preview (scrolls; per-coin counts, received coins’ cost, warnings)">
-          <RevolutStatementFlow accountId="dev" file={DEMO_PDF} timeZone="Europe/Warsaw" onComplete={noop} onBack={noop} devSeed={revolutStatementSeed.preview} />
+          <RevolutStatementFlow accountId="dev" file={DEMO_PDF} onComplete={noop} onBack={noop} devSeed={revolutStatementSeed.preview} />
         </CardFlowFrame>
         <CardFlowFrame label="Holdings check">
           <RevolutStatementFlow accountId="dev" file={DEMO_PDF} onComplete={noop} onBack={noop} devSeed={revolutStatementSeed.holdingsCheck} />

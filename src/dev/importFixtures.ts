@@ -11,10 +11,8 @@ import type {
   CSVImportFlowDevState,
   CSVPreviewRow,
 } from '@/features/import/CSVImportFlow'
-import type {
-  EMaklerImportFlowDevState,
-  EMaklerPreviewRow,
-} from '@/features/import/EMaklerImportFlow'
+import type { EMaklerImportFlowDevState } from '@/features/import/EMaklerImportFlow'
+import type { EMaklerPreviewRow } from '@/features/import/eMaklerPreview'
 import type { XTBTransactionFlowDevState } from '@/features/import/XTBTransactionFlow'
 import type { RevolutStatementFlowDevState } from '@/features/import/RevolutStatementFlow'
 import { parseRevolutStatement } from '@/importers/revolutStatement'

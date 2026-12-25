@@ -61,7 +61,6 @@ function RangeShape({ end = false }: { end?: boolean }) {
 
 function CustomDayButton({ day, modifiers, onClick, onKeyDown, tabIndex, 'aria-label': ariaLabel }: DayButtonProps) {
   const isOutside  = !!modifiers.outside
-  const isDisabled = !!modifiers.disabled
   const isToday    = !!modifiers.today
   const isStart    = !!modifiers.range_start
   const isEnd      = !!modifiers.range_end
@@ -73,7 +72,6 @@ function CustomDayButton({ day, modifiers, onClick, onKeyDown, tabIndex, 'aria-l
       onKeyDown={onKeyDown}
       tabIndex={tabIndex}
       aria-label={ariaLabel}
-      disabled={isDisabled}
       className="relative flex size-8 cursor-pointer items-center justify-center text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
     >
       <span className={isOutside ? 'text-accent' : 'text-foreground'}>
@@ -99,7 +97,6 @@ function CustomDay({ day, modifiers, children }: DayProps) {
   const isMiddle   = !!modifiers.range_middle
   const isRange    = isStart || isEnd || isMiddle
   const isSingle   = !!modifiers.selected && !isRange
-  const isDisabled = !!modifiers.disabled
 
   // Round the left edge of any range cell that begins a week row (Monday)
   // or is the range start. Round the right edge for Sunday or range end.
@@ -114,8 +111,7 @@ function CustomDay({ day, modifiers, children }: DayProps) {
     roundLeft  && roundRight && 'rounded-lg',
     roundLeft  && !roundRight && 'rounded-tl-lg rounded-bl-lg',
     roundRight && !roundLeft  && 'rounded-tr-lg rounded-br-lg',
-    isDisabled && 'pointer-events-none opacity-50',
-    !isRange && !isSingle && !isDisabled && 'hover:rounded-lg hover:bg-muted',
+    !isRange && !isSingle && 'hover:rounded-lg hover:bg-muted',
   ].filter(Boolean).join(' ')
 
   return <div className={classes}>{children}</div>
@@ -160,40 +156,13 @@ function CustomMonthCaption({ calendarMonth, displayIndex }: MonthCaptionProps) 
   )
 }
 
-type CalendarProps =
-  | {
-      mode?: 'range'
-      selected?: DateRange
-      onSelect?: (value: DateRange | undefined) => void
-      showPanel?: boolean
-      numberOfMonths?: 1 | 2
-      className?: string
-    }
-  | {
-      mode: 'single'
-      selected?: Date
-      onSelect?: (value: Date | undefined) => void
-      showPanel?: boolean
-      numberOfMonths?: 1 | 2
-      className?: string
-    }
+type CalendarProps = {
+  selected?: DateRange
+  onSelect: (value: DateRange | undefined) => void
+  showPanel?: boolean
+}
 
-// The CalendarProps union makes `onSelect` uncallable as-is (incompatible
-// signatures), so calls go through this runtime-honest widened type instead.
-type SelectHandler = (value: DateRange | Date | undefined) => void
-
-export function Calendar(props: CalendarProps) {
-  const {
-    mode = 'range',
-    selected,
-    onSelect,
-    showPanel = false,
-    numberOfMonths,
-    className,
-  } = props
-
-  const months = numberOfMonths ?? (mode === 'range' ? 2 : 1)
-
+export function Calendar({ selected, onSelect, showPanel = false }: CalendarProps) {
   const [activePreset, setActivePreset] = useState<Preset>('allTime')
 
   // When selection clears externally, revert panel to "All time". Only on a
@@ -209,19 +178,16 @@ export function Calendar(props: CalendarProps) {
     // "Custom" just enters manual-pick mode: keep the panel open and any
     // existing range intact, then wait for the user to select days.
     if (preset === 'custom') return
-    const range = getPresetRange(preset)
-    ;(onSelect as SelectHandler | undefined)?.(range)
+    onSelect(getPresetRange(preset))
   }
 
-  function handleSelect(value: DateRange | Date | undefined) {
+  function handleSelect(value: DateRange | undefined) {
     setActivePreset('custom')
-    ;(onSelect as SelectHandler | undefined)?.(value)
+    onSelect(value)
   }
 
   return (
-    <div
-      className={`flex overflow-clip rounded-xl border border-borderLight bg-surface shadow-sm${className ? ` ${className}` : ''}`}
-    >
+    <div className="flex overflow-clip rounded-xl border border-borderLight bg-surface shadow-sm">
       {showPanel && (
         <div className="flex w-32 shrink-0 flex-col gap-0.5 border-r border-borderLight p-2">
           {PRESETS.map(preset => (
@@ -242,11 +208,11 @@ export function Calendar(props: CalendarProps) {
       )}
 
       <DayPicker
-        mode={mode as 'range'}
-        selected={selected as DateRange}
+        mode="range"
+        selected={selected}
         onSelect={handleSelect}
         resetOnSelect
-        numberOfMonths={months}
+        numberOfMonths={2}
         weekStartsOn={1}
         showOutsideDays
         formatters={{ formatWeekdayName: d => format(d, 'EEEEE') }}

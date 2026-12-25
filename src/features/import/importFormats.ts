@@ -12,7 +12,7 @@ import type { AccountType } from '@/types'
 export type BadgeVariant =
   | 'blue' | 'teal' | 'purple' | 'orange' | 'neutral' | 'warning' | 'negative'
 
-export type FormatSpec = {
+type FormatSpec = {
   /** Full name, shown on the account step ("XTB Cash Operations"). */
   label: string
   /** Concise tag beside each uploaded file's name ("Cash Operations"). */

@@ -145,23 +145,16 @@ const STATIC_INSTRUMENT_LOOKUP: Record<string, StaticInstrumentInfo> = {
 export function staticLookupInstrument(name: string): StaticInstrumentInfo | undefined {
   const normalized = name.toLowerCase().trim()
 
-  // 1. Exact match (O(1))
   const exact = STATIC_INSTRUMENT_LOOKUP[normalized]
   if (exact) return exact
 
-  // 2. Substring match: any registered key that is contained within the name.
-  //    Use ≥ 8 chars minimum and prefer the longest matching key.
-  if (normalized.length >= 8) {
-    let bestMatch: StaticInstrumentInfo | undefined
-    let bestKeyLen = 0
-    for (const [key, info] of Object.entries(STATIC_INSTRUMENT_LOOKUP)) {
-      if (key.length >= 8 && normalized.includes(key) && key.length > bestKeyLen) {
-        bestMatch = info
-        bestKeyLen = key.length
-      }
+  let bestMatch: StaticInstrumentInfo | undefined
+  let bestKeyLen = 0
+  for (const [key, info] of Object.entries(STATIC_INSTRUMENT_LOOKUP)) {
+    if (key.length >= 8 && normalized.includes(key) && key.length > bestKeyLen) {
+      bestMatch = info
+      bestKeyLen = key.length
     }
-    if (bestMatch) return bestMatch
   }
-
-  return undefined
+  return bestMatch
 }

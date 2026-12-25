@@ -6,28 +6,14 @@ import {
   Tooltip,
   YAxis,
 } from 'recharts'
-import type { Account, HistoricalPricesCache, Snapshot, Transaction } from '@/types'
-import type { HistoryCoverage } from '@/domain/historyCoverage'
-import type { DateRange } from '@/types'
 import { ChartTooltip } from './ChartTooltip'
-import { buildChartData, emptyChartMessage, splitEstimated, type ChartPoint } from './chartData'
+import { emptyChartMessage, splitEstimated, type ChartPoint } from './chartData'
 import { colors } from '@/utils/tokens'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 type PortfolioAreaChartProps = {
-  snapshots: Snapshot[]
-  accounts: Account[]
-  transactions: Transaction[]
-  dateRange: DateRange
-  historicalPrices?: HistoricalPricesCache
-  /**
-   * Which holdings have price history (getHistoryCoverage). Holdings in
-   * `coverage.missing` are left out of the line rather than drawn as a straight
-   * line from purchase to today, and series from providers that are off aren't used.
-   */
-  coverage?: HistoryCoverage
-  /** Points already built with buildChartData from the same inputs, when the caller needs them too. */
-  chartData?: ChartPoint[]
+  /** Points built with buildChartData. */
+  chartData: ChartPoint[]
   minimal?: boolean
 }
 
@@ -133,21 +119,7 @@ function lineAreas({
   ]
 }
 
-export function PortfolioAreaChart({
-  snapshots,
-  accounts,
-  transactions,
-  dateRange,
-  historicalPrices,
-  coverage,
-  chartData: precomputed,
-  minimal = false,
-}: PortfolioAreaChartProps) {
-  const chartData = useMemo(
-    () => precomputed ?? buildChartData({ snapshots, accounts, transactions, dateRange, historicalPrices, coverage }),
-    [precomputed, snapshots, accounts, transactions, dateRange, historicalPrices, coverage],
-  )
-
+export function PortfolioAreaChart({ chartData, minimal = false }: PortfolioAreaChartProps) {
   const hasEstimates = useMemo(() => chartData.some((p) => p.estimated && p.totalValue !== undefined), [chartData])
   const seriesData = useMemo(() => (hasEstimates ? splitEstimated(chartData) : chartData), [hasEstimates, chartData])
 

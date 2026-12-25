@@ -49,11 +49,10 @@ export function findMissingHoldings(
   matchedIds: ReadonlySet<string>,
   fileHasRows: boolean,
 ): MissingHoldings {
-  const open = existing.filter((h) => !h.isSynthetic)
-  if (fileHasRows && open.length > 0 && !open.some((h) => matchedIds.has(h.id))) {
+  if (fileHasRows && existing.length > 0 && !existing.some((h) => matchedIds.has(h.id))) {
     return { missing: [], noOverlap: true }
   }
-  return { missing: open.filter((h) => !matchedIds.has(h.id)), noOverlap: false }
+  return { missing: existing.filter((h) => !matchedIds.has(h.id)), noOverlap: false }
 }
 
 /** What "Mark as sold" fills in: the last known value of what is left, today. */

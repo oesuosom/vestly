@@ -214,21 +214,13 @@ function saveSchemaVersion(version: SchemaVersion): void {
 
 /**
  * Drop empty snapshots (totalValue === 0 AND accountValues is empty).
- * Writes back only if there were any.
+ * Writes back only if there were any. Unreadable snapshots are refused before this runs.
  */
 export function migrateSnapshots(): void {
   const raw = localStorage.getItem(KEYS.SNAPSHOTS)
   if (!raw) return
 
-  let snapshots: Snapshot[]
-  try {
-    snapshots = JSON.parse(raw) as Snapshot[]
-  } catch {
-    return
-  }
-
-  if (!Array.isArray(snapshots) || snapshots.length === 0) return
-
+  const snapshots = JSON.parse(raw) as Snapshot[]
   const kept = snapshots.filter((s) => s.totalValue !== 0 || Object.keys(s.accountValues ?? {}).length > 0)
   if (kept.length !== snapshots.length) saveSnapshots(kept)
 }

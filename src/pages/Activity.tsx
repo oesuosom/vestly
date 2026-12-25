@@ -394,11 +394,7 @@ export function Activity() {
     return map
   }, [accounts])
 
-  const typeStackItems = useMemo(() =>
-    [...typeFilter].map(t => (
-      <ColorDot key={t} variant={TYPE_META[t].variant} size={12} />
-    )),
-  [typeFilter])
+  const typeStackItems = [...typeFilter].map((t) => <ColorDot key={t} variant={TYPE_META[t].variant} size={12} />)
 
   const instrumentStackItems = useMemo(() =>
     [...instrumentFilter].map(key => {

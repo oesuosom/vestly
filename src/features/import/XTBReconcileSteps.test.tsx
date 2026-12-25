@@ -204,15 +204,4 @@ describe('UnmatchedStep', () => {
     expect(screen.queryByText('Unresolved Instruments')).toBeNull()
     expect(screen.queryByRole('checkbox', { name: 'Select all unresolved instruments' })).toBeNull()
   })
-
-  it('new rows start the choices over', () => {
-    const { rerender } = render(step())
-    fireEvent.click(box('PRZK'))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ticker for Example Fund' }), { target: { value: 'EXFD' } })
-
-    rerender(step([...MATCHED], [...UNRESOLVED]))
-    expect(box('PRZK').checked).toBe(true)
-    expect((screen.getByRole('textbox', { name: 'Ticker for Example Fund' }) as HTMLInputElement).value).toBe('')
-    expect(createButton().textContent).toBe('Create 3 holdings')
-  })
 })

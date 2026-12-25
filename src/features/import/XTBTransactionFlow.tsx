@@ -87,10 +87,7 @@ export function XTBTransactionFlow({
   const settings = useSettings()
   const { instrumentAliases } = settings
 
-  const accountName = useMemo(
-    () => accounts.find((a) => a.id === accountId)?.name ?? 'Account',
-    [accounts, accountId],
-  )
+  const accountName = accounts.find((a) => a.id === accountId)?.name ?? 'Account'
 
   // ── Wizard state ───────────────────────
   const [step, setStep] = useState<Step>(devSeed?.step ?? 'parsing')

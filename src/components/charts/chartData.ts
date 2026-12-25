@@ -37,7 +37,11 @@ export type ChartDataInput = {
   transactions: Transaction[]
   dateRange: DateRange
   historicalPrices?: HistoricalPricesCache
-  /** See PortfolioAreaChart's `coverage` prop. */
+  /**
+   * Which holdings have price history (getHistoryCoverage). Holdings in
+   * `coverage.missing` are left out of the line rather than drawn as a straight
+   * line from purchase to today, and series from providers that are off aren't used.
+   */
   coverage?: HistoryCoverage
 }
 

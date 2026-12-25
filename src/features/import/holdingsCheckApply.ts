@@ -114,7 +114,7 @@ export function initiallyChecked(differences: HoldingDifference[]): Set<string> 
   return new Set(differences.filter((d) => d.kind === 'free_shares').map((d) => d.key))
 }
 
-export type HoldingsCheckApplied = {
+type HoldingsCheckApplied = {
   accounts: Account[]
   transactions: Transaction[]
   /** Holdings the person chose to close: the Close position dialog opens for each. */

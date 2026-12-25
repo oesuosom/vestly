@@ -102,19 +102,9 @@ export function priceToPLN(price: number, currency: string, rateToPLN: number): 
 }
 
 /**
- * Our code for a currency as Yahoo's chart response reports it
- * (`chart.result[0].meta.currency`): "GBp" (pence) → GBX, three-letter ISO
- * codes as they are. Undefined for anything else (other minor units such as
- * "ZAc" or "ILA"), so the market default applies rather than a guess.
- */
-export function currencyFromYahoo(reported: string | null | undefined): string | undefined {
-  return currencyCode(reported)
-}
-
-/**
  * A currency as a source writes it, as our code: "GBp" or "GBX" (pence) → GBX,
- * three-letter upper-case ISO codes as they are. Undefined for anything else,
- * so nothing is guessed.
+ * three-letter upper-case ISO codes as they are. Undefined for anything else
+ * (Yahoo's other minor units, "ZAc" and "ILA", included), so nothing is guessed.
  */
 export function currencyCode(raw: string | null | undefined): string | undefined {
   const value = raw?.trim()

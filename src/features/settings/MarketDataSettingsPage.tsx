@@ -6,11 +6,6 @@ import coinGeckoIcon from '@/assets/providers/coin-gecko.png'
 import { Synchronize, ChevronTopSmall, Eye, Loader, Nut } from '@/generated/icons'
 import { Button } from '@/components/ui/Button'
 import { Toast } from '@/components/ui/Toast'
-
-/** Spinning variant of the Synchronize icon, for Button's `icon` prop while a refresh runs. */
-function SynchronizeSpinning({ size, className }: { size?: number; className?: string }) {
-  return <Synchronize size={size} className={`${className ?? ''} animate-spin`} />
-}
 import { Toggle } from '@/components/ui/Toggle'
 import { useSettings } from '@/context/SettingsContext'
 import { usePortfolio } from '@/context/PortfolioContext'
@@ -239,9 +234,9 @@ export function MarketDataSettingsPage() {
           </h2>
           <Button
             variant="secondary"
-            className="shrink-0"
+            className={`shrink-0 ${isUpdating ? '[&_svg]:animate-spin' : ''}`}
             iconPosition="left"
-            icon={isUpdating ? SynchronizeSpinning : Synchronize}
+            icon={Synchronize}
             onClick={handleUpdate}
             disabled={isUpdating}
           >

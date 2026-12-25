@@ -22,37 +22,17 @@ export type TradeFees = ReadonlyMap<string, number>
  * (`revolut-btc-…`, `revolut-eth-…`) are no longer paired: their fees stay in
  * the log and in Cash, but are not added to the trade's cost.
  */
-const FEE_ID_RULES: {
-  type: 'buy' | 'sell'
-  tradeId: RegExp
-  feeId: (match: RegExpMatchArray) => string
-}[] = [
-  {
-    type: 'buy',
-    tradeId: /^(revolut-stmt-[^-]+-buy-.+)$/,
-    feeId: (m) => `${m[1]}-fee`,
-  },
-  {
-    type: 'sell',
-    tradeId: /^(revolut-stmt-[^-]+-sell-.+)$/,
-    feeId: (m) => `${m[1]}-fee`,
-  },
-]
+const TRADE_ID = /^revolut-stmt-[^-]+-(buy|sell)-./
 
 /** The `externalId` the fee row of this trade would have, if it is a Revolut trade. */
 function expectedFeeId(trade: Transaction): string | undefined {
-  for (const rule of FEE_ID_RULES) {
-    if (trade.type !== rule.type) continue
-    const match = trade.externalId.match(rule.tradeId)
-    if (match) return rule.feeId(match)
-  }
-  return undefined
+  return trade.externalId.match(TRADE_ID)?.[1] === trade.type ? `${trade.externalId}-fee` : undefined
 }
 
 /**
  * Pair every separately stored trade fee with the trade it was charged on.
  *
- * Only Revolut crypto imports store fees this way (see {@link FEE_ID_RULES});
+ * Only Revolut crypto imports store fees this way (see {@link TRADE_ID});
  * every other source either has no trade fees or already includes them in the
  * trade's amount (XTB confirmations), so its trades get no entry here.
  *
