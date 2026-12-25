@@ -72,9 +72,9 @@ The sidebar exposes three destinations — Overview (`O`), Portfolio (`P`), Acti
 
 Owns accounts, snapshots, and transactions. Each slice persists to localStorage through its own `useEffect`, written on every change without debouncing.
 
-State: `accounts`, `snapshots`, `transactions`, `isLoading` and `error`.
+State: `accounts`, `snapshots`, `transactions` and `saveError`.
 
-Actions: account and holding CRUD, `importHoldings` (diff-based bulk import), `importTransactions` (merge plus post-processing), `deleteTransaction`, `setTransactions`, `replaceAccounts` (after cost-basis recalculation), `relinkDividends`, `importSnapshot`.
+Actions: account and holding CRUD, `importHoldings` (diff-based bulk import), `importTransactions` (merge plus post-processing), `deleteTransaction`, `setTransactions`, `replaceAccounts` (after cost-basis recalculation).
 
 **On mount:** `upsertTodaySnapshot`, `resolveDividendLinks`, plus two unversioned migrations — old `"yyyy-MM"` snapshot dates become `"yyyy-MM-01"`, and `receive` transactions stored with a negative `amountPLN` are sign-corrected.
 
@@ -182,8 +182,8 @@ The Overview insight waits until the page's numbers are final (price history bui
 - **Values and P&L** — `getHoldingValue`, `getHoldingPnL`, `getAccountValue(s)`, `getTotalValue`, `getTotalCostBasis`, `getUnrealizedPnL`, `getRealizedPnL`, `getTotalReturn`, `getAllTimeSummary`
 - **Allocation** — `getCurrentAllocation`, `getCategoryAllocation`, `getGroupDrift`, `needsRebalancing`
 - **Positions** — `walkPosition` (`position.ts`): one account's transactions for one ticker, walked in date order with the average-cost method. The single definition of quantity held, its cost and the profit realized on its sales. `getPositions` walks every account and ticker; `pairTradeFees` (`tradeFees.ts`) matches Revolut's separately stored fees to their trades
-- **Transactions** — `resolveTransactionTicker`, `calculateAverageCostBasis`, `calculateNetCryptoQuantity`, `computeAccountCashBalance`, `resolveDividendLinks`, `getDividendIncomeForHolding`, `getIncomeSummary`, `recalculateCostBases`
-- **Time series** — `quantityAtDate`, `computePortfolioAt`, `buildHistoriesMap`
+- **Transactions** — `resolveTransactionTicker`, `calculateAverageCostBasis`, `computeAccountCashBalance`, `resolveDividendLinks`, `getDividendIncomeForHolding`, `recalculateCostBases`
+- **Time series** — `accountQuantitiesAtDate`, `portfolioDayValue`, `buildHistoriesMap`
 - **Snapshots and holdings** — `upsertTodaySnapshot`, `upsertSyntheticCashHolding`, `upsertBondBuyTransaction`, `buildBondBuyTransaction`
 
 `calculations.test.ts`, `position.test.ts` and `tradeFees.test.ts` cover this layer; `csvParser`, `tradeDedup`, `xtbConfirmationParser`, and `formatters` have their own suites.

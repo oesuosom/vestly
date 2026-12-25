@@ -130,7 +130,6 @@ describe('PortfolioProvider — failed saves', () => {
     const setItem = failWritesTo([KEYS.ACCOUNTS])
     act(() => ctx.addAccount({ name: 'Lost', type: 'brokerage' }))
 
-    expect(ctx.loadError).toBeNull()
     expect(ctx.saveError).toMatch(/Browser storage is full/)
     expect(screen.getByRole('alert').textContent).toMatch(/Browser storage is full — could not save "ft_accounts"/)
     // The snapshot write succeeded, but the accounts write is still failing.
@@ -152,7 +151,6 @@ describe('PortfolioProvider — failed saves', () => {
     renderProvider()
 
     expect(screen.getByText('portfolio children')).toBeTruthy()
-    expect(ctx.loadError).toBeNull()
     expect(ctx.saveError).toMatch(/Browser storage is full/)
     expect(screen.getByRole('alert')).toBeTruthy()
   })

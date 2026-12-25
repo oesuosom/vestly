@@ -98,7 +98,6 @@ export function needsRebalancing(
   return driftItems.some((d) => Math.abs(d.drift) > threshold)
 }
 
-
 /**
  * Whether a transaction moves its account's Cash row.
  *
@@ -209,25 +208,6 @@ export function calculateAverageCostBasis(
 }
 
 /**
- * Net crypto quantity after all inflows (buy, receive) and outflows (sell, send).
- * Used for holdings where the quantity cannot be derived from buys alone,
- * e.g. BTC which may also have sells, sends, and receives.
- */
-export function calculateNetCryptoQuantity(
-  transactions: Transaction[],
-  ticker: string,
-): number {
-  const upper = ticker.toUpperCase()
-  return transactions
-    .filter((t) => resolveTransactionTicker(t) === upper)
-    .reduce((net, t) => {
-      if (t.type === 'buy' || t.type === 'receive') return net + (t.quantity ?? 0)
-      if (t.type === 'sell' || t.type === 'send') return net - (t.quantity ?? 0)
-      return net
-    }, 0)
-}
-
-/**
  * Total dividends received for a holding, gross and net of withholding tax.
  * withholdingTax is already negative in the transaction log.
  */
@@ -260,29 +240,6 @@ export function getTotalReturn(
   const totalPLN = pnl + income.net
   const totalPercent = cost > 0 ? (totalPLN / cost) * 100 : 0
   return { totalPLN, totalPercent }
-}
-
-export type IncomeSummary = {
-  dividendsGross: number
-  withholdingTax: number   // negative
-  dividendsNet: number
-  interest: number
-  interestTax: number      // negative
-  interestNet: number
-  totalNet: number
-}
-
-/**
- * Aggregate income and tax transactions for a given calendar year.
- * All amounts are in PLN; tax fields are negative.
- */
-export function getIncomeSummary(
-  transactions: Transaction[],
-  year: number
-): IncomeSummary {
-  // Dates are stored either date-only ("2026-02-10") or as a full ISO datetime,
-  // so compare the year prefix rather than constructing a Date per row.
-  return getAllTimeSummary(transactions.filter((t) => t.date.slice(0, 4) === String(year)))
 }
 
 /** Transaction types that move units in or out of a position. */
@@ -371,20 +328,11 @@ export function getUnrealizedPnL(accounts: Account[]): number {
   }, 0)
 }
 
-/** All-time income summary (no year filter). */
-export function getAllTimeSummary(transactions: Transaction[]): IncomeSummary {
-  const dividendsGross = sumByType(transactions, 'dividend')
-  const withholdingTax = sumByType(transactions, 'withholding_tax')
-  const interest       = sumByType(transactions, 'interest')
-  const interestTax    = sumByType(transactions, 'interest_tax')
+/** All dividends and interest ever received, each after tax. */
+export function getAllTimeSummary(transactions: Transaction[]): { dividendsNet: number; interestNet: number } {
   return {
-    dividendsGross,
-    withholdingTax,
-    dividendsNet:  dividendsGross + withholdingTax,
-    interest,
-    interestTax,
-    interestNet:   interest + interestTax,
-    totalNet:      dividendsGross + withholdingTax + interest + interestTax,
+    dividendsNet: sumByType(transactions, 'dividend') + sumByType(transactions, 'withholding_tax'),
+    interestNet: sumByType(transactions, 'interest') + sumByType(transactions, 'interest_tax'),
   }
 }
 

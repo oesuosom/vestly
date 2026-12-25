@@ -255,7 +255,7 @@ After every transaction import the account's cash balance is recomputed and writ
 
 `resolveDividendLinks` in [`src/domain/transactions.ts`](../src/domain/transactions.ts) builds a ticker→holdingId map from all holdings and sets `relatedHoldingId` on unlinked dividend and withholding-tax transactions, skipping any already linked.
 
-It runs after every import, on app mount (a holding may not have existed when the transactions were imported), and whenever a holding is added or edited, via the `relinkDividends` action.
+It runs after every import, on app mount (a holding may not have existed when the transactions were imported), and whenever a holding is added or edited.
 
 ---
 

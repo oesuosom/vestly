@@ -88,16 +88,6 @@ export function formatMonth(yearMonth: string): string {
   return format(parseISO(`${yearMonth}-01`), 'MMM yyyy')
 }
 
-/**
- * Format a YYYY-MM-DD snapshot date for chart X-axis labels.
- * Short ranges (≤ 6 months): "15 Mar"
- * Long ranges (> 6 months): "Mar 2026"
- */
-export function formatChartDate(dateStr: string, shortRange: boolean): string {
-  const parsed = parseISO(dateStr)
-  return shortRange ? format(parsed, 'd MMM') : format(parsed, 'MMM yyyy')
-}
-
 /** Return the human-readable date range label for the chart controls, e.g. "Apr 2025 to Apr 2026". */
 export function getDateRangeLabel(dateRange: DateRange, earliestDate?: string): string {
   const now = new Date()

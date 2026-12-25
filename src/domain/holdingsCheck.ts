@@ -141,7 +141,7 @@ const FREE_PRICE = 0.005
 const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 
 /** Weighted-average open price of some lots, in their currency. */
-export function averageOpenPrice(lots: StatementLot[]): number {
+function averageOpenPrice(lots: StatementLot[]): number {
   const quantity = lots.reduce((s, l) => s + l.quantity, 0)
   return quantity > 0 ? lots.reduce((s, l) => s + l.quantity * l.openPrice, 0) / quantity : 0
 }

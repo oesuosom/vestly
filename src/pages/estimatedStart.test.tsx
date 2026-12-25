@@ -32,7 +32,7 @@ function daily(start: string, from: number, to: number): HoldingPricePoint[] {
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
-    accounts: [account], snapshots: [], transactions: [], isLoading: false,
+    accounts: [account], snapshots: [], transactions: [],
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
     addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),

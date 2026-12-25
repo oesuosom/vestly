@@ -2,7 +2,7 @@ import type { Transaction, TransactionType } from '@/types'
 import { affectsCash, computeAccountCashBalance } from './calculations'
 
 /** The kinds the Cash panel's "How it adds up" table lists, in display order. */
-export const CASH_LEDGER_KINDS = [
+const CASH_LEDGER_KINDS = [
   { kind: 'deposits', label: 'Deposits', types: ['deposit'] },
   { kind: 'withdrawals', label: 'Withdrawals', types: ['withdrawal'] },
   { kind: 'buys', label: 'Buys', types: ['buy'] },

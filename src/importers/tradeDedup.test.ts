@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findClosedByHandSales, findDuplicateTrade, findDuplicateTradeGroups, findDuplicateTrades } from './tradeDedup'
+import { findClosedByHandSales, findDuplicateTradeGroups, findDuplicateTrades } from './tradeDedup'
 import type { Transaction } from '@/types'
 
 function tx(overrides: Partial<Transaction> = {}): Transaction {
@@ -18,7 +18,7 @@ function tx(overrides: Partial<Transaction> = {}): Transaction {
   }
 }
 
-describe('findDuplicateTrade', () => {
+describe('findDuplicateTrades', () => {
   it('matches the same trade arriving from the other document type', () => {
     // Same purchase, but from the Cash Operations export: different ID space,
     // settlement timestamp a few hours later, sub-grosz rounding.
@@ -29,43 +29,41 @@ describe('findDuplicateTrade', () => {
       date: '2026-09-08T17:30:00.000Z',
       amountPLN: -99.13,
     })
-    expect(findDuplicateTrade(tx(), [fromCashOps])).toBe(fromCashOps)
+    expect(findDuplicateTrades([tx()], [fromCashOps]).get('id-1')).toBe(fromCashOps)
   })
 
   it('tolerates a settlement date one day later', () => {
     const next = tx({ id: 'id-2', externalId: 'x', date: '2026-09-09T08:00:00.000Z' })
-    expect(findDuplicateTrade(tx(), [next])).toBe(next)
+    expect(findDuplicateTrades([tx()], [next]).get('id-1')).toBe(next)
   })
 
   it('does not match across a two-day gap', () => {
     const later = tx({ id: 'id-2', externalId: 'x', date: '2026-09-10T09:02:54.000Z' })
-    expect(findDuplicateTrade(tx(), [later])).toBeNull()
+    expect(findDuplicateTrades([tx()], [later]).size).toBe(0)
   })
 
   it('does not match a different quantity, ticker, account or direction', () => {
-    expect(findDuplicateTrade(tx(), [tx({ id: '2', externalId: 'x', quantity: 0.5 })])).toBeNull()
-    expect(findDuplicateTrade(tx(), [tx({ id: '2', externalId: 'x', ticker: 'CDR' })])).toBeNull()
-    expect(findDuplicateTrade(tx(), [tx({ id: '2', externalId: 'x', accountId: 'acc-2' })])).toBeNull()
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', quantity: 0.5 })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', ticker: 'CDR' })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', accountId: 'acc-2' })]).size).toBe(0)
     expect(
-      findDuplicateTrade(tx(), [tx({ id: '2', externalId: 'x', type: 'sell', amountPLN: 99.125 })]),
-    ).toBeNull()
+      findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', type: 'sell', amountPLN: 99.125 })]).size,
+    ).toBe(0)
   })
 
   it('does not match a materially different amount', () => {
-    expect(findDuplicateTrade(tx(), [tx({ id: '2', externalId: 'x', amountPLN: -105 })])).toBeNull()
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', amountPLN: -105 })]).size).toBe(0)
   })
 
   it('ignores rows sharing the candidate externalId — those are exact-ID dupes', () => {
-    expect(findDuplicateTrade(tx(), [tx({ id: 'id-2' })])).toBeNull()
+    expect(findDuplicateTrades([tx()], [tx({ id: 'id-2' })]).size).toBe(0)
   })
 
   it('ignores non-trade types and trades with no ticker', () => {
-    expect(findDuplicateTrade(tx({ type: 'dividend' }), [tx()])).toBeNull()
-    expect(findDuplicateTrade(tx({ ticker: undefined }), [tx()])).toBeNull()
+    expect(findDuplicateTrades([tx({ type: 'dividend' })], [tx()]).size).toBe(0)
+    expect(findDuplicateTrades([tx({ ticker: undefined })], [tx()]).size).toBe(0)
   })
-})
 
-describe('findDuplicateTrades', () => {
   it('never matches two candidates onto the same existing transaction', () => {
     // A partially-filled order: two identical executions on the same day, but
     // only one of them is already in the store.
@@ -89,7 +87,7 @@ describe('sales', () => {
 
   it('a sale never matches a buy', () => {
     const buy = tx({ id: 'co', type: 'buy', amountPLN: 600, quantity: 5, ticker: 'ACME', externalId: '7' })
-    expect(findDuplicateTrade(buy, [pdfSale])).toBeNull()
+    expect(findDuplicateTrades([buy], [pdfSale]).size).toBe(0)
   })
 })
 

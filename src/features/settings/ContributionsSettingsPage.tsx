@@ -46,14 +46,12 @@ type ContributionRowProps = {
   year: number
   contributed: number
   limit: YearLimit | undefined
-  /** Whether there's an official limit to go back to. */
-  officialKnown: boolean
   status: OfficialLimitsState['status']
   /** 0 clears the typed limit, so the official one applies. */
   onLimitChange: (value: number) => void
 }
 
-function ContributionRow({ label, year, contributed, limit, officialKnown, status, onLimitChange }: ContributionRowProps) {
+function ContributionRow({ label, year, contributed, limit, status, onLimitChange }: ContributionRowProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   // What is being typed; null while nothing has been changed.
   const [draft, setDraft] = useState<string | null>(null)
@@ -84,7 +82,7 @@ function ContributionRow({ label, year, contributed, limit, officialKnown, statu
           <p className="text-xs text-accent tracking-[-0.3px]">
             {limit?.source === 'official' && 'Official limit'}
             {limit?.source === 'own' && 'Your limit'}
-            {limit?.source === 'own' && officialKnown && (
+            {limit?.source === 'own' && status === 'known' && (
               <>
                 {' · '}
                 <button
@@ -158,13 +156,7 @@ export function ContributionsSettingsPage() {
   const ikzeContributed = contributedThisYear(accounts, transactions, 'ikze')
   const note = purchasesNote(accounts, transactions)
 
-  const [contributions, setContributions] = useState<ContributionTracking>(() => {
-    try {
-      return getStore().contributions
-    } catch {
-      return { ikze: [], ike: [], updatedAt: new Date().toISOString() }
-    }
-  })
+  const [contributions, setContributions] = useState<ContributionTracking>(() => getStore().contributions)
 
   const { limits: official, status } = useOfficialLimits(currentYear)
 
@@ -204,7 +196,6 @@ export function ContributionsSettingsPage() {
       year={currentYear}
       contributed={contributed}
       limit={yearLimit(contributions, type, official, currentYear)}
-      officialKnown={official !== undefined}
       status={status}
       onLimitChange={(value) => saveLimit(type, value)}
     />

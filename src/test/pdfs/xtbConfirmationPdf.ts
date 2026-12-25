@@ -42,7 +42,7 @@ export type Orientation = 'upright' | 'sideways'
  * The orders on every test PDF, page by page: a green KRU buy and a red PKN
  * sale in PLN, then a green AAPL buy in USD.
  */
-export const TEST_PDF_PAGES: ConfirmationRow[][] = [[KRU_ROW, PKN_SALE], [AAPL_USD_BUY]]
+const TEST_PDF_PAGES: ConfirmationRow[][] = [[KRU_ROW, PKN_SALE], [AAPL_USD_BUY]]
 
 export const TEST_PDF_NAMES: Record<Orientation, string> = {
   upright: 'xtb-confirmation-upright.pdf',

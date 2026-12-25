@@ -175,7 +175,7 @@ const ROW_TIME = new RegExp(
  * A local date and time as a UTC ISO timestamp, using the runtime's time zone
  * (the browser's: the person's own, which is the zone Revolut shows times in).
  */
-export function localToUTC(year: number, month: number, day: number, hour: number, minute: number, second: number): string {
+function localToUTC(year: number, month: number, day: number, hour: number, minute: number, second: number): string {
   return new Date(year, month, day, hour, minute, second).toISOString()
 }
 
@@ -292,7 +292,7 @@ const SUMMARY_TOLERANCE = 1e-8 + 1e-12
  * line. With one amount above, it is the one that agrees with
  * opening − out + in = closing. Null when they can't be told apart.
  */
-export function readSummaryAmounts(above: number[], own: number[]): SummaryAmounts | null {
+function readSummaryAmounts(above: number[], own: number[]): SummaryAmounts | null {
   if (own.length >= 4) return { opening: own[0], out: own[1], in: own[2], closing: own[own.length - 1] }
   if (own.length !== 2 || above.length > 2) return null
   const [out, inn] = own

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import type { Transaction } from '@/types'
 import { detectFileFormat } from './formatDetector'
-import { parseXTBCashOperations, parseXTBCashOperationsText, type ParseResult } from './xtbParser'
+import { parseXTBCashOperations, type ParseResult } from './xtbParser'
 import { detectSeparator, parseCSVNumber, StatementCurrencyError } from './xtbStatement'
 import {
   CASH_OPERATIONS,
@@ -144,7 +144,7 @@ describe('importing XTB’s .xlsx statement', () => {
   it('the account number never reaches the result', async () => {
     const r = await parseFile(xtbStatementFile())
     expect(JSON.stringify(r)).not.toContain(FAKE_ACCOUNT_NUMBER)
-    const csv = parseXTBCashOperationsText(cashOperationsCSV(), 'xtb', new Set())
+    const csv = await parseXTBCashOperations(new File([cashOperationsCSV()], 'cash.csv'), 'xtb', new Set())
     expect(JSON.stringify(csv)).not.toContain(FAKE_ACCOUNT_NUMBER)
   })
 })
@@ -198,15 +198,15 @@ describe('a Cash Operations CSV saved by hand', () => {
     expect(r.transactions).toMatchObject([{ instrument: 'Spółka Przykład SA', ticker: 'SPRZ', amountPLN: -50 }])
   })
 
-  it('with times shown without seconds', () => {
+  it('with times shown without seconds', async () => {
     const text = cashOperationsCSV().replace('2026-01-02 08:00:00', '2026-01-02 8:00')
-    const r = parseXTBCashOperationsText(text, 'xtb', new Set())
+    const r = await parseXTBCashOperations(new File([text], 'cash.csv'), 'xtb', new Set())
     expect(messages(r)).toEqual([])
     expect(r.transactions.at(-1)?.date).toBe('2026-01-02T08:00:00.000Z')
   })
 
-  it('a deposit comment with commas stays one field', () => {
-    const r = parseXTBCashOperationsText(cashOperationsCSV(), 'xtb', new Set())
+  it('a deposit comment with commas stays one field', async () => {
+    const r = await parseXTBCashOperations(new File([cashOperationsCSV()], 'cash.csv'), 'xtb', new Set())
     expect(r.transactions.at(-1)).toMatchObject({ type: 'deposit', amountPLN: 1100 })
   })
 })

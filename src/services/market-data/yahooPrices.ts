@@ -52,14 +52,6 @@ async function fetchQuote(symbol: string): Promise<Quote> {
 const pause = () => new Promise((r) => setTimeout(r, SPACING_MS))
 
 export const yahooProvider: PriceProvider = {
-  id: 'yahoo',
-  name: 'Yahoo Finance',
-  supported: {
-    polishStocks: true,
-    exchangeRates: true,
-    crypto: false,
-  },
-
   /** `from` in `to`, e.g. USD → PLN from `USDPLN=X`. Throws when Yahoo has no rate. */
   async fetchExchangeRate(from: string, to: string, settings: ProviderSettings): Promise<number> {
     assertProviderOn(settings, 'yahoo')

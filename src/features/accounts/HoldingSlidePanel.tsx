@@ -437,7 +437,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // mouse, and the hidden controls would otherwise stay keyboard-focusable.
   return createPortal(
     <>
-      {/* Backdrop — sits above account panel (z-panel) */}
+      {/* Backdrop */}
       <div
         className={`fixed inset-0 bg-black/10 dark:bg-black/60 z-panel-nested-backdrop transition-opacity duration-200 ${
           isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'

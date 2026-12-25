@@ -11,11 +11,10 @@ import {
   getGroupDrift,
   needsRebalancing,
   calculateAverageCostBasis,
-  calculateNetCryptoQuantity,
   recalculateCostBases,
   getDividendIncomeForHolding,
   getTotalReturn,
-  getIncomeSummary,
+  getAllTimeSummary,
   getPositions,
   getRealizedPnL,
   affectsCash,
@@ -214,7 +213,6 @@ describe('getGroupDrift', () => {
   })
 })
 
-
 // ─── needsRebalancing ─────────────────────────────────────────────────────────
 
 describe('needsRebalancing', () => {
@@ -404,33 +402,6 @@ describe('recalculateCostBases', () => {
   })
 })
 
-// ─── calculateNetCryptoQuantity ───────────────────────────────────────────────
-
-describe('calculateNetCryptoQuantity', () => {
-  it('adds buys and receives, subtracts sells and sends', () => {
-    const transactions = [
-      makeTransaction({ id: 't1', type: 'buy',     ticker: 'BTC', quantity: 1.0 }),
-      makeTransaction({ id: 't2', type: 'receive', ticker: 'BTC', quantity: 0.5 }),
-      makeTransaction({ id: 't3', type: 'sell',    ticker: 'BTC', quantity: 0.2 }),
-      makeTransaction({ id: 't4', type: 'send',    ticker: 'BTC', quantity: 0.1 }),
-    ]
-    // 1.0 + 0.5 - 0.2 - 0.1 = 1.2
-    expect(calculateNetCryptoQuantity(transactions, 'BTC')).toBeCloseTo(1.2)
-  })
-
-  it('ignores transactions for other tickers', () => {
-    const transactions = [
-      makeTransaction({ id: 't1', type: 'buy', ticker: 'BTC', quantity: 1.0 }),
-      makeTransaction({ id: 't2', type: 'buy', ticker: 'ETH', quantity: 5.0 }),
-    ]
-    expect(calculateNetCryptoQuantity(transactions, 'BTC')).toBe(1.0)
-  })
-
-  it('returns zero for an empty transaction list', () => {
-    expect(calculateNetCryptoQuantity([], 'BTC')).toBe(0)
-  })
-})
-
 // ─── getDividendIncomeForHolding ──────────────────────────────────────────────
 
 describe('getDividendIncomeForHolding', () => {
@@ -484,32 +455,17 @@ describe('getTotalReturn', () => {
   })
 })
 
-// ─── getIncomeSummary ─────────────────────────────────────────────────────────
+// ─── getAllTimeSummary ─────────────────────────────────────────────────────────
 
-describe('getIncomeSummary', () => {
-  it('aggregates income correctly for a given year', () => {
+describe('getAllTimeSummary', () => {
+  it('adds up dividends and interest, net of tax', () => {
     const transactions = [
-      // 2025 transactions — should be included
       makeTransaction({ id: 't1', type: 'dividend',        date: '2025-03-01T00:00:00.000Z', amountPLN: 200 }),
       makeTransaction({ id: 't2', type: 'withholding_tax', date: '2025-03-01T00:00:00.000Z', amountPLN: -30 }),
       makeTransaction({ id: 't3', type: 'interest',        date: '2025-06-01T00:00:00.000Z', amountPLN: 100 }),
       makeTransaction({ id: 't4', type: 'interest_tax',    date: '2025-06-01T00:00:00.000Z', amountPLN: -19 }),
-      // 2024 transaction — should be excluded
-      makeTransaction({ id: 't5', type: 'dividend',        date: '2024-12-31T00:00:00.000Z', amountPLN: 999 }),
     ]
-    const summary = getIncomeSummary(transactions, 2025)
-    expect(summary.dividendsGross).toBe(200)
-    expect(summary.withholdingTax).toBe(-30)
-    expect(summary.dividendsNet).toBe(170)
-    expect(summary.interest).toBe(100)
-    expect(summary.interestTax).toBe(-19)
-    expect(summary.interestNet).toBe(81)
-    expect(summary.totalNet).toBe(251) // 170 + 81
-  })
-
-  it('returns all zeroes for a year with no transactions', () => {
-    const summary = getIncomeSummary([], 2025)
-    expect(summary.totalNet).toBe(0)
+    expect(getAllTimeSummary(transactions)).toEqual({ dividendsNet: 170, interestNet: 81 })
   })
 })
 

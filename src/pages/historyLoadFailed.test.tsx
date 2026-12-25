@@ -23,7 +23,7 @@ const account: Account = { id: 'a1', name: 'Test Broker', type: 'brokerage', cre
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
   usePortfolio: () => ({
-    accounts: [account], snapshots: [], transactions: [], isLoading: false,
+    accounts: [account], snapshots: [], transactions: [],
     replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
     addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
   }),

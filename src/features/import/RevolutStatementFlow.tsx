@@ -54,7 +54,6 @@ type Step = 'parsing' | 'preview' | 'importing' | 'holdings_check' | 'sync' | 'd
 export type RevolutStatementFlowDevState = {
   statement: RevolutStatement
   check: StatementHoldingsCheck
-  syncRows: HoldingSyncRow[]
   outcome: StatementOutcome
 }
 
@@ -84,7 +83,7 @@ export function RevolutStatementFlow({
   const [statement, setStatement] = useState<RevolutStatement | null>(devSeed?.state?.statement ?? null)
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [check, setCheck] = useState<StatementHoldingsCheck | null>(devSeed?.state?.check ?? null)
-  const [syncRows, setSyncRows] = useState<HoldingSyncRow[]>(devSeed?.state?.syncRows ?? [])
+  const [syncRows, setSyncRows] = useState<HoldingSyncRow[]>([])
   const [outcome, setOutcome] = useState<StatementOutcome | null>(devSeed?.state?.outcome ?? null)
   /** The log and accounts as the import left them, and the rows it added, for the later steps. */
   const [snapshot, setSnapshot] = useState<{ transactions: Transaction[]; accounts: Account[]; imported: Transaction[] } | null>(null)

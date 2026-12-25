@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import type { Account, Holding } from '@/types'
 import { localDateOf, todayISO } from '@/utils/today'
 import { buildEMaklerImport } from '@/importers/eMaklerImport'
@@ -21,18 +21,13 @@ export type MidnightCase = {
   utcDate: string
 }
 
-export function runMidnightCases(c: MidnightCase, originalTZ: string | undefined): void {
+export function runMidnightCases(c: MidnightCase): void {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(c.now))
   })
   afterEach(() => {
     vi.useRealTimers()
-  })
-  afterAll(() => {
-    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
-    if (originalTZ === undefined) delete env.TZ
-    else env.TZ = originalTZ
   })
 
   describe(`"today" in ${c.zone} at ${c.now}`, () => {

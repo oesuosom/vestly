@@ -179,7 +179,6 @@ export function useAccountInsight({
       .sort((a, b) => b.valuePLN - a.valuePLN)
 
     const insightInput: AccountInsightInput = {
-      accountName: account.name,
       accountType: account.type,
       totalValuePLN: currentValuePLN,
       costBasisPLN,

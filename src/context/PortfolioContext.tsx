@@ -78,13 +78,6 @@ type PortfolioState = {
   accounts: Account[]
   snapshots: Snapshot[]
   transactions: Transaction[]
-  isLoading: boolean
-  /**
-   * Stored portfolio data could not be read. Fatal: the provider renders the
-   * recovery screen in place of its children, so nothing can show an empty
-   * portfolio or accept edits that would never be saved.
-   */
-  loadError: string | null
   /**
    * The latest failed save (today only a full quota). Cleared once every key
    * that failed has been written successfully again.
@@ -119,7 +112,6 @@ type PortfolioActions = {
    * count in today's share count.
    */
   splits: SplitBook
-  importSnapshot: (snapshot: Snapshot) => void
   importHoldings: (accountId: string, actions: ImportAction[]) => { updated: number; added: number }
   /**
    * Close the holdings an import marked as sold or found sold in the upload,
@@ -154,12 +146,6 @@ type PortfolioActions = {
    * the accounts may have changed while it ran.
    */
   applyPrices: (updates: PriceUpdate[]) => void
-  /**
-   * Re-run resolveDividendLinks against current accounts and transactions,
-   * then persist the result. Call this after any holding is created or edited
-   * so that dividend transactions link to the new holding immediately.
-   */
-  relinkDividends: () => void
 }
 
 type PortfolioContextValue = PortfolioState & PortfolioActions
@@ -874,21 +860,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [refreshSnapshot]
   )
 
-  const relinkDividends = useCallback(() => {
-    const linked = resolveDividendLinks(transactionsRef.current, accountsRef.current)
-    setTransactionsState(linked)
-  }, [])
-
-  const importSnapshot = useCallback((snapshot: Snapshot) => {
-    setSnapshots((prev) => {
-      const exists = prev.some((s) => s.date === snapshot.date)
-      if (exists) {
-        return prev.map((s) => (s.date === snapshot.date ? snapshot : s))
-      }
-      return [...prev, snapshot]
-    })
-  }, [])
-
   // Unreadable data: show only the recovery screen. Children are also held
   // back while loading, so nothing in the tree mounts, renders an empty
   // portfolio or writes to storage before the data is known to be readable.
@@ -908,8 +879,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         accounts,
         snapshots,
         transactions,
-        isLoading,
-        loadError,
         saveError,
         addAccount,
         updateAccount,
@@ -920,7 +889,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         closePosition,
         reopenPosition,
         splits,
-        importSnapshot,
         importHoldings,
         closeImportedHoldings,
         deleteTransaction,
@@ -928,7 +896,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         importTransactions,
         replaceAccounts,
         applyPrices,
-        relinkDividends,
       }}
     >
       {isLoading ? null : children}

@@ -101,7 +101,6 @@ export type AccountInsightHolding = {
 }
 
 export type AccountInsightInput = {
-  accountName: string
   accountType: string
   totalValuePLN: number
   costBasisPLN: number

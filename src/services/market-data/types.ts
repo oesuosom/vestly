@@ -25,16 +25,7 @@ export type PriceResult = {
   noPrice?: boolean
 }
 
-export type PriceProviderSupport = {
-  polishStocks: boolean
-  exchangeRates: boolean
-  crypto: boolean         // whether the provider supports exchange === 'CC' tickers
-}
-
 export interface PriceProvider {
-  id: string
-  name: string
-  supported: PriceProviderSupport
   /** Throws ProviderOffError when the provider is switched off. */
   fetchPrices(tickers: NormalizedTicker[], settings: ProviderSettings): Promise<PriceResult[]>
   fetchExchangeRate?(from: string, to: string, settings: ProviderSettings): Promise<number>

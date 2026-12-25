@@ -27,7 +27,6 @@ import { DATE_RANGES } from '@/types'
 import type { DateRange } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { AccountCard } from '@/features/dashboard/AccountCard'
 import { PortfolioInsightCard } from '@/features/dashboard/PortfolioInsightCard'
 import { PortfolioAreaChart } from '@/components/charts/PortfolioAreaChart'
@@ -38,7 +37,6 @@ import { ProgressiveBlur } from '@/components/ui/ProgressiveBlur'
 import type { AccountType } from '@/types'
 import { Plus, ArrowDownSquare, Elements, BanknoteStack, ChartBarsWide, History } from '@/generated/icons'
 
-
 function getGreeting(name?: string): string {
   const displayName = name?.split(' ')[0] ?? 'there'
   const hour = new Date().getHours()
@@ -48,7 +46,7 @@ function getGreeting(name?: string): string {
 }
 
 export function Overview() {
-  const { accounts, snapshots, transactions, isLoading, replaceAccounts, applyPrices, addAccount, splits } = usePortfolio()
+  const { accounts, snapshots, transactions, replaceAccounts, applyPrices, addAccount, splits } = usePortfolio()
   const settings = useSettings()
   const navigate = useNavigate()
   const [dateRange, setDateRange] = useState<DateRange>('1Y')
@@ -67,7 +65,7 @@ export function Overview() {
   const [autoFetchSettled, setAutoFetchSettled] = useState(false)
   const pricesRefreshing = stockPricesOn && !autoFetchSettled
   useEffect(() => {
-    if (isLoading || autoFetchDoneRef.current) return
+    if (autoFetchDoneRef.current) return
     if (!stockPricesOn) return
     autoFetchDoneRef.current = true
     void fetchAllPrices(accounts, settings)
@@ -75,7 +73,7 @@ export function Overview() {
         if (result.updates) applyPrices(result.updates)
       })
       .finally(() => setAutoFetchSettled(true))
-  }, [isLoading, stockPricesOn]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stockPricesOn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { historicalPrices, retry: retryHistory, isRetrying, isBuilding: historyBuilding } = useHistoricalPrices(accounts, settings, replaceAccounts)
   const openSettings = useOpenSettings()
@@ -200,10 +198,6 @@ export function Overview() {
   const isNeutral = delta === 0
   const deltaColor = delta > 0 ? 'text-positive' : 'text-negative'
 
-  if (isLoading) {
-    return <LoadingSpinner size="page" />
-  }
-
   if (accounts.length === 0) {
     return (
       <div className="mx-auto max-w-[896px] w-full space-y-8">
@@ -284,7 +278,6 @@ export function Overview() {
               historicalPrices={historicalPrices ?? undefined}
               coverage={coverage}
               chartData={chartData}
-              simplified
             />
             {missingMessage && (
               <MissingHistoryPill message={missingMessage} surface="background" className="absolute inset-x-0 bottom-0" />

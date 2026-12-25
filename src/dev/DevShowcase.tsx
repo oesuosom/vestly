@@ -219,9 +219,7 @@ const STUB_HOLDINGS: Holding[] = [
   { id: '1', accountId: 'a', name: 'NVIDIA',      ticker: 'NVDA', exchange: 'US', category: 'stock', quantity: 1, purchasePrice: 0, currentPrice: 0, purchaseDate: '', createdAt: '', updatedAt: '' },
   { id: '2', accountId: 'a', name: 'XTB',         ticker: 'XTB',  exchange: 'PL', category: 'stock', quantity: 1, purchasePrice: 0, currentPrice: 0, purchaseDate: '', createdAt: '', updatedAt: '' },
   { id: '3', accountId: 'a', name: 'Apple',        ticker: 'AAPL', exchange: 'US', category: 'stock', quantity: 1, purchasePrice: 0, currentPrice: 0, purchaseDate: '', createdAt: '', updatedAt: '' },
-  { id: '4', accountId: 'a', name: 'VanEck Morningstar ETF', ticker: 'TDIV', exchange: 'US', category: 'etf',   quantity: 1, purchasePrice: 0, currentPrice: 0, purchaseDate: '', createdAt: '', updatedAt: '' },
 ]
-
 
 export function DevShowcase() {
   const [toggle1, setToggle1] = useState(false)
@@ -506,7 +504,6 @@ export function DevShowcase() {
           <SegmentedControl options={DATE_RANGES} value={dateRange} onChange={setDateRange} />
         </Row>
       </Section>
-
 
       {/* ------------------------------------------------------------------ */}
       <Section title="DatePickerInput">
@@ -805,19 +802,6 @@ export function DevShowcase() {
           const uiEntries = Object.entries(CustomIcons)
           // Logos live in their own @/generated/logos namespace; key is 'TICKER.EXCHANGE' or brand name.
           const logoEntries = Object.entries(LOGO_REGISTRY)
-          const allEntries = uiEntries
-
-          if (allEntries.length === 0) {
-            return (
-              <div className="border border-dashed border-border rounded-lg px-6 py-10 text-center">
-                <p className="text-sm font-medium text-foreground">No custom icons yet</p>
-                <p className="text-xs text-accent mt-1">
-                  Drop SVG files into <code className="font-mono bg-border px-1 rounded">src/icons/raw/</code> and run{' '}
-                  <code className="font-mono bg-border px-1 rounded">npm run icons</code>
-                </p>
-              </div>
-            )
-          }
 
           const boldFamilies = new Set(
             uiEntries.filter(([n]) => n.endsWith('Bold')).map(([n]) => n.slice(0, -4))
@@ -955,7 +939,6 @@ export function DevShowcase() {
         <Row label="All wired to the shared ConfirmDialog component">
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setDevConfirm('deleteHolding')}>Delete Holding</Button>
-            <Button variant="secondary" onClick={() => setDevConfirm('deleteAccountPanel')}>Delete Account (panel)</Button>
             <Button variant="secondary" onClick={() => setDevConfirm('deleteAccountDetail')}>Delete Account (detail)</Button>
             <Button variant="secondary" onClick={() => setDevConfirm('importBackup')}>Import Backup</Button>
             <Button variant="secondary" onClick={() => setDevConfirm('clearStep1')}>Clear All Data (1)</Button>
@@ -1062,14 +1045,6 @@ export function DevShowcase() {
         onConfirm={() => setDevConfirm(null)}
         title="Delete Holding"
         message={<>Are you sure you want to delete <span className="font-medium text-foreground">NVIDIA</span>? This also deletes <span className="font-medium text-foreground">3 transactions (2 buys, 1 dividend)</span>. This cannot be undone.</>}
-        confirmLabel="Delete"
-      />
-      <ConfirmDialog
-        isOpen={devConfirm === 'deleteAccountPanel'}
-        onClose={() => setDevConfirm(null)}
-        onConfirm={() => setDevConfirm(null)}
-        title="Delete Account"
-        message={<>Are you sure you want to delete <span className="font-medium text-foreground">XTB</span>? This cannot be undone. All holdings will be permanently removed.</>}
         confirmLabel="Delete"
       />
       <ConfirmDialog

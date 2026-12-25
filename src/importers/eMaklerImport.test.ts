@@ -21,7 +21,6 @@ function order(o: Partial<EMaklerOrderRow> = {}): EMaklerOrderRow {
     name: 'KRUK',
     exchange: 'PL',
     side: 'buy' as const,
-    quantityOrdered: 10,
     quantityExecuted: 10,
     price: 400,
     currency: 'PLN',

@@ -5,7 +5,7 @@ import { pricedAs, priceBasis, type PriceUpdate } from '@/domain/priceUpdates'
 import { eodhdProvider } from './eodhd'
 import { yahooProvider } from './yahooPrices'
 import { fetchCoinGeckoSpotPrices, getCoinGeckoId } from './coinGecko'
-import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceMiss, PriceProvider, PriceResult } from './types'
+import type { NormalizedTicker, PriceCache, PriceCacheEntry, PriceMiss, PriceResult } from './types'
 import { describeOff, isProviderOn, type ProviderId, type ProviderSettings } from '@/services/providers'
 
 // ─────────────────────────────────────────
@@ -51,14 +51,6 @@ async function fetchCryptoPrices(tickers: NormalizedTicker[], settings: Provider
   }
 }
 
-// ─────────────────────────────────────────
-// Provider registry
-// ─────────────────────────────────────────
-
-const PROVIDERS: Record<string, PriceProvider> = {
-  eodhd: eodhdProvider,
-}
-
 /**
  * Stocks and ETFs: Yahoo first, since it's free and has no daily limit, then
  * EODHD for each one Yahoo couldn't price (its free plan has 20 requests a
@@ -68,19 +60,18 @@ const PROVIDERS: Record<string, PriceProvider> = {
 async function fetchStockPrices(
   tickers: NormalizedTicker[],
   settings: ProviderSettings,
-  eodhd: PriceProvider | undefined,
 ): Promise<PriceResult[]> {
   if (tickers.length === 0) return []
   const yahooOn = isProviderOn(settings, 'yahoo')
-  const eodhdOn = eodhd !== undefined && isProviderOn(settings, 'eodhd')
-  if (!yahooOn) return eodhdOn ? eodhd.fetchPrices(tickers, settings) : []
+  const eodhdOn = isProviderOn(settings, 'eodhd')
+  if (!yahooOn) return eodhdOn ? eodhdProvider.fetchPrices(tickers, settings) : []
 
   const fromYahoo = await yahooProvider.fetchPrices(tickers, settings)
   const missing = fromYahoo.filter((r) => r.error)
   if (!eodhdOn || missing.length === 0) return fromYahoo
 
   const missingIds = new Set(missing.map((r) => r.holdingId))
-  const fromEodhd = new Map((await eodhd.fetchPrices(tickers.filter((t) => missingIds.has(t.holdingId)), settings))
+  const fromEodhd = new Map((await eodhdProvider.fetchPrices(tickers.filter((t) => missingIds.has(t.holdingId)), settings))
     .map((r) => [r.holdingId, r]))
   return fromYahoo.map((yahoo) => {
     const other = yahoo.error ? fromEodhd.get(yahoo.holdingId) : undefined
@@ -170,8 +161,6 @@ export function forgetPriceMisses(): void {
 export type FetchAllPricesResult = {
   results: PriceResult[]
   warnings: string[]
-  /** Nothing was asked for: every price is saved and recent, or waiting to be tried again. */
-  fromCache: boolean
   /**
    * The new prices, for `applyPriceUpdates` (`domain/priceUpdates`). Undefined when results came from
    * cache. Nothing is saved here: the request takes time, and the accounts it
@@ -201,20 +190,6 @@ export async function fetchAllPrices(
   settings: Settings,
   options: { forceRefresh?: boolean } = {}
 ): Promise<FetchAllPricesResult> {
-  const warnings: string[] = []
-
-  // Resolve active provider. Keyed by string, not PriceProviderId, so a corrupted
-  // or out-of-date localStorage value falls through to the warning below.
-  const providerId: string = settings.priceProvider?.id ?? 'eodhd'
-  const provider = PROVIDERS[providerId]
-  if (!provider) {
-    return {
-      results: [],
-      warnings: [`Unknown price provider: "${providerId}"`],
-      fromCache: false,
-    }
-  }
-
   // Build list of eligible tickers
   const tickers: NormalizedTicker[] = []
   const basisByHolding = new Map<string, string>()
@@ -241,17 +216,7 @@ export async function fetchAllPrices(
     return {
       results: [],
       warnings: ['No holdings with ticker and exchange set. Add exchange info to holdings to enable price fetching.'],
-      fromCache: false,
     }
-  }
-
-  // Warn if provider doesn't support Polish stocks but user has Polish holdings
-  const polishTickers = tickers.filter((t) => t.exchange === 'PL')
-  if (polishTickers.length > 0 && !provider.supported.polishStocks) {
-    warnings.push(
-      `Provider "${provider.name}" does not support Polish stocks. ` +
-      `${polishTickers.length} holding(s) on Warsaw Stock Exchange will be skipped.`
-    )
   }
 
   // Separate crypto (CC) tickers — Yahoo and EODHD aren't asked for them; they
@@ -278,20 +243,14 @@ export async function fetchAllPrices(
     if (cryptoTickers.length + nonCryptoTickers.length === 0) {
       return {
         results: saved.map(({ holdingId, price, currency, fetchedAt }) => ({ holdingId, price, currency, fetchedAt })),
-        warnings,
-        fromCache: true,
+        warnings: [],
       }
     }
   }
 
-  // Filter non-crypto tickers by what provider supports (e.g. Polish stocks)
-  const supportedTickers = provider.supported.polishStocks
-    ? nonCryptoTickers
-    : nonCryptoTickers.filter((t) => t.exchange !== 'PL')
-
   // Stocks (Yahoo, then EODHD) and crypto (CoinGecko) in parallel
   const [stockResults, cryptoResults] = await Promise.all([
-    fetchStockPrices(supportedTickers, settings, provider),
+    fetchStockPrices(nonCryptoTickers, settings),
     fetchCryptoPrices(cryptoTickers, settings),
   ])
 
@@ -303,13 +262,7 @@ export async function fetchAllPrices(
     if (!coinGeckoOn && tickers.some((t) => t.exchange === 'CC')) off.push('coingecko')
     return {
       results: [],
-      warnings: [
-        ...warnings,
-        off.length > 0
-          ? `${describeOff(off)}, so no prices were updated. Switch ${off.length > 1 ? 'them' : 'it'} on in Settings › Market Data.`
-          : 'No supported holdings for this provider after filtering.',
-      ],
-      fromCache: false,
+      warnings: [`${describeOff(off)}, so no prices were updated. Switch ${off.length > 1 ? 'them' : 'it'} on in Settings › Market Data.`],
     }
   }
 
@@ -324,8 +277,7 @@ export async function fetchAllPrices(
 
   return {
     results,
-    warnings,
-    fromCache: false,
+    warnings: [],
     updates,
   }
 }

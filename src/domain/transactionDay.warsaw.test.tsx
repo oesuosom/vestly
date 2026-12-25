@@ -5,11 +5,9 @@ import { runTransactionDayCases, type MockPortfolio } from '@/domain/transaction
 // Pin the zone before anything in this file creates a Date (vi.hoisted runs
 // ahead of the imports). Restored after the file's tests.
 // The app's tsconfig has no Node types, so reach `process` through globalThis.
-const originalTZ = vi.hoisted(() => {
+vi.hoisted(() => {
   const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
-  const previous = env.TZ
   env.TZ = 'Europe/Warsaw'
-  return previous
 })
 
 const portfolio = vi.hoisted((): MockPortfolio => ({
@@ -24,4 +22,4 @@ runTransactionDayCases({
   offsetMinutes: -60,
   date: '2026-11-10T23:30:00.000Z',
   localDay: '2026-11-11',
-}, portfolio, originalTZ)
+}, portfolio)

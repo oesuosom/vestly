@@ -14,7 +14,6 @@ type ConfirmDialogProps = {
   /** 'destructive' (default) for deletes, 'primary' for neutral confirmations. */
   confirmVariant?: 'destructive' | 'primary'
   confirmDisabled?: boolean
-  cancelLabel?: string
   /** Optional extra content between the message and the footer (e.g. a "type DELETE" input). */
   children?: ReactNode
 }
@@ -35,7 +34,6 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'destructive',
   confirmDisabled = false,
-  cancelLabel = 'Cancel',
   children,
 }: ConfirmDialogProps) {
   return (
@@ -46,7 +44,7 @@ export function ConfirmDialog({
           {children}
         </div>
         <div className="border-t border-borderLight p-5 flex items-center justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} className="w-20">{cancelLabel}</Button>
+          <Button variant="secondary" onClick={onClose} className="w-20">Cancel</Button>
           <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>

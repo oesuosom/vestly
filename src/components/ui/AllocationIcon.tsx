@@ -11,14 +11,13 @@ const TYPE_CONFIG: Record<AllocationType, { bg: string; icon: string }> = {
 
 type AllocationIconProps = {
   type: AllocationType
-  className?: string
 }
 
-export function AllocationIcon({ type, className }: AllocationIconProps) {
+export function AllocationIcon({ type }: AllocationIconProps) {
   const { bg, icon } = TYPE_CONFIG[type]
   return (
     <div
-      className={`p-1.5 rounded-lg border border-black/8 shrink-0${className ? ` ${className}` : ''}`}
+      className="p-1.5 rounded-lg border border-black/8 shrink-0"
       style={{ background: bg, color: icon }}
     >
       <TagBold size={20} />

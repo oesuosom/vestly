@@ -53,14 +53,6 @@ type EODHDQuote = {
 // ─────────────────────────────────────────
 
 export const eodhdProvider: PriceProvider = {
-  id: 'eodhd',
-  name: 'EODHD',
-  supported: {
-    polishStocks: true,
-    exchangeRates: true,
-    crypto: false,   // EODHD crypto endpoint requires a paid plan; handled via Yahoo Finance
-  },
-
   async fetchExchangeRate(from: string, to: string, settings: ProviderSettings): Promise<number> {
     assertProviderOn(settings, 'eodhd')
     const apiKey = settings.priceProvider.apiKey

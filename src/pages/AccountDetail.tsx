@@ -266,14 +266,6 @@ export function AccountDetail() {
       : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage), chartInput.historicalPrices))),
     [chartData, coverage, chartInput],
   )
-  // Keep the range picker while another range has a line, so you can switch to it.
-  const otherRangeHasChart = useMemo(
-    () => emptyChart !== null && DATE_RANGES.some(
-      (range) => range !== dateRange && emptyChartMessage(buildChartData({ ...chartInput, dateRange: range })) === null,
-    ),
-    [emptyChart, chartInput, dateRange],
-  )
-
   // IKE / IKZE: this year's limit, the official one unless another is typed in
   // (#232), and how much of it is used, worked out from all accounts of that
   // type, as Settings → Contributions shows it (#117).
@@ -575,10 +567,7 @@ export function AccountDetail() {
           {/* Header */}
           <div className="flex items-start gap-2 p-6 shrink-0">
             <div className="flex-1 min-w-0 flex flex-col gap-1.5 leading-none">
-              <p
-                className="text-[20px] font-bold text-foreground"
-                style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
-              >
+              <p className="text-[20px] font-bold text-foreground">
                 {formatPLN(currentValuePLN)}
               </p>
               {change && (
@@ -604,8 +593,8 @@ export function AccountDetail() {
             </button>
           </div>
 
-          {coverage.noHistory || coverage.allFailed || (emptyChart && !otherRangeHasChart) ? (
-            // Nothing to draw in any range: the message takes the chart's and range picker's place.
+          {coverage.noHistory || coverage.allFailed || emptyChart ? (
+            // Nothing to draw, in this range or any other: the message takes the chart's and range picker's place.
             <div className="flex-1 min-h-0 flex items-center justify-center px-6 pb-4">
               {coverage.noHistory
                 ? <NoPriceHistory off={coverage.offProviders} onOpenMarketData={() => openSettings('market-data')} />
@@ -617,25 +606,18 @@ export function AccountDetail() {
             </div>
           ) : (
             <>
-              {/* Chart, or its message when only this range is empty */}
               <div className="relative h-[180px] shrink-0">
-                {emptyChart ? (
-                  <div className="h-full flex items-center justify-center px-6">
-                    <ChartMessage title={emptyChart.title} body={emptyChart.body} />
-                  </div>
-                ) : (
-                  <PortfolioAreaChart
-                    snapshots={accountSnapshots}
-                    accounts={[account]}
-                    transactions={accountTransactions}
-                    dateRange={dateRange}
-                    historicalPrices={historicalPrices ?? undefined}
-                    coverage={coverage}
-                    chartData={chartData}
-                    minimal
-                  />
-                )}
-                {!emptyChart && missingMessage && (
+                <PortfolioAreaChart
+                  snapshots={accountSnapshots}
+                  accounts={[account]}
+                  transactions={accountTransactions}
+                  dateRange={dateRange}
+                  historicalPrices={historicalPrices ?? undefined}
+                  coverage={coverage}
+                  chartData={chartData}
+                  minimal
+                />
+                {missingMessage && (
                   <MissingHistoryPill message={missingMessage} className="absolute inset-x-0 bottom-0" />
                 )}
               </div>

@@ -6,7 +6,6 @@
  * `.t-panel-slide` in index.css. Falls back to 350ms if unavailable.
  */
 export function readCloseDuration() {
-  if (typeof window === 'undefined') return 350
   const raw = getComputedStyle(document.documentElement)
     .getPropertyValue('--panel-close-dur')
     .trim()

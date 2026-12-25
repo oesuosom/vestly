@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
-import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds, unexplainedHoldingFlows } from '@/components/charts/chartData'
+import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds } from '@/components/charts/chartData'
 import { buildBondBuyTransaction } from '@/domain/transactions'
 import { moveToClosed, planClose } from '@/domain/closePosition'
 import { computeAccountCashBalance } from '@/domain/calculations'
-import { ADJUSTMENT_ID_PREFIX } from '@/importers/revolutStatementImport'
 
 // Synthetic data only. "Today" is fixed so the ranges don't depend on the real date.
 const TODAY = '2026-11-25'
@@ -202,19 +201,20 @@ describe('rangeChange in an account with a Cash row: holdings that came in witho
 describe('rangeFlows: holdings no row explains', () => {
   it('a holding added by hand comes in on its purchase date by purchase price × quantity', () => {
     const stock = demoStock({ quantity: 4, purchasePrice: 250 })
-    expect(unexplainedHoldingFlows(stock, 'a1', [])).toEqual([{ date: ADDED, amountPLN: 1000 }])
+    expect(rangeFlows([cashAccount([stock], [])], [])).toEqual([{ date: ADDED, amountPLN: 1000 }])
     // Closed with no rows left: its value leaves on the close date at its last price.
-    expect(unexplainedHoldingFlows({ ...stock, currentPrice: 300, closedAt: '2026-01-01' }, 'a1', [])).toEqual([
+    expect(rangeFlows([cashAccount([], [], { closedHoldings: [{ ...stock, currentPrice: 300, closedAt: '2026-01-01' }] })], [])).toEqual([
       { date: ADDED, amountPLN: 1000 },
       { date: '2026-01-01', amountPLN: -1200 },
     ])
   })
 
-  it('a holding whose rows explain its units adds nothing', () => {
+  it('a holding whose rows explain its units adds only what was paid for it', () => {
     const bond = demoBond()
-    expect(unexplainedHoldingFlows(bond, 'a1', [buildBondBuyTransaction(bond)])).toEqual([])
+    const bondBuy = buildBondBuyTransaction(bond)
+    expect(rangeFlows([cashAccount([bond], [])], [bondBuy])).toEqual([{ date: bondBuy.date, amountPLN: -bondBuy.amountPLN }])
     const emakler = row('buy', `${ADDED}T09:00:00.000Z`, -1000, { ticker: 'DEMO', quantity: 10, source: 'emakler_import' })
-    expect(unexplainedHoldingFlows(demoStock(), 'a1', [emakler])).toEqual([])
+    expect(rangeFlows([cashAccount([demoStock()], [])], [emakler])).toEqual([{ date: emakler.date, amountPLN: 1000 }])
   })
 
   it('a holding from a file without its cost is valued at its current price', () => {
@@ -222,7 +222,7 @@ describe('rangeFlows: holdings no row explains', () => {
     const stock = demoStock({ purchasePrice: 0, currentPrice: 90, purchaseDate: TODAY })
     const txs = [deposit(OPENED)]
     const accounts = [cashAccount([stock], txs)]
-    expect(unexplainedHoldingFlows(stock, 'a1', [])).toEqual([{ date: TODAY, amountPLN: 900 }])
+    expect(rangeFlows([cashAccount([stock], [])], [])).toEqual([{ date: TODAY, amountPLN: 900 }])
     expect(deltas(accounts, txs, { stock: [] })).toEqual(zero)
   })
 
@@ -240,11 +240,6 @@ describe('rangeFlows: holdings no row explains', () => {
     const coin = holding('btc', { accountId: 'crypto', name: 'Bitcoin', ticker: 'BTC', category: 'crypto', quantity: 1, purchasePrice: 1000, currentPrice: 1000 })
     const wallet: Account = { id: 'crypto', name: 'Demo Wallet', type: 'crypto', createdAt: now, lastUpdated: now, holdings: [coin] }
     expect(deltas([wallet], [], { btc: dailyPrices(ADDED, 1000) })).toEqual(zero)
-  })
-
-  it('statement adjustments still aren’t flows in an account with a Cash row', () => {
-    const adjustment = row('buy', '2026-11-10', 0, { externalId: `${ADJUSTMENT_ID_PREFIX}1`, quantity: 1 })
-    expect(rangeFlows([cashAccount([], [])], [adjustment])).toEqual([])
   })
 })
 

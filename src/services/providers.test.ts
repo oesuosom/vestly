@@ -71,7 +71,7 @@ const insightInput: InsightInput = {
   unrealizedPnL: 100, realizedPnL: 0, topHoldings: [], upcomingDividends: [], newsHeadlines: [],
 }
 const accountInsightInput: AccountInsightInput = {
-  accountName: 'Test Broker', accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
+  accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
   totalReturnPLN: 100, totalReturnPercent: 11, holdings: [],
 }
 
@@ -176,7 +176,7 @@ describe('NBP', () => {
   it('gets no rate request during an eMakler import while off; EODHD is the fallback when on', async () => {
     const order: EMaklerOrderRow = {
       deduplicationKey: 'k1', date: '2026-01-02T10:00:00', name: 'EXAMPLE CORP', exchange: 'NASDAQ',
-      side: 'buy', quantityOrdered: 1, quantityExecuted: 1, price: 10, currency: 'USD',
+      side: 'buy', quantityExecuted: 1, price: 10, currency: 'USD',
     }
     await buildEMaklerImport([], [order], new Set(), allOff)
     expect(urls()).toEqual([])

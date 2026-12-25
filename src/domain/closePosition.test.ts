@@ -14,7 +14,7 @@ import {
   removeCloseTransactions,
 } from './closePosition'
 import { buildBondBuyTransaction } from './transactions'
-import { quantityAtDate } from './historicalQuantity'
+import { accountQuantitiesAtDate } from './historicalQuantity'
 import { pairTradeFees } from './tradeFees'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -131,9 +131,8 @@ describe('Close position — two lots of the same bond series', () => {
 
   it('leaves the other lot untouched, on the chart too', () => {
     const { after } = close(lotA, acc, log, 1100, 0)
-    expect(quantityAtDate(lotB, TEST_ACCOUNT_ID, after, '2026-04-01')).toBe(10)
-    expect(quantityAtDate(lotA, TEST_ACCOUNT_ID, after, '2026-03-09')).toBe(10)
-    expect(quantityAtDate(lotA, TEST_ACCOUNT_ID, after, '2026-03-10')).toBe(0)
+    expect(accountQuantitiesAtDate(acc, after, '2026-03-09')).toEqual(new Map([['lot-a', 10], ['lot-b', 10]]))
+    expect(accountQuantitiesAtDate(acc, after, '2026-03-10')).toEqual(new Map([['lot-a', 0], ['lot-b', 10]]))
   })
 })
 

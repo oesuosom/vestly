@@ -23,7 +23,7 @@ export function serial(time: string): number {
   return (ms + micros / 1000) / 86_400_000 + 25_569
 }
 
-export const CASH_OPERATIONS_HEADER = [
+const CASH_OPERATIONS_HEADER = [
   'Type', 'Instrument', 'Ticker', 'Category', 'Time', 'Amount', 'ID', 'Comment', 'Product', 'Position ID',
 ] as const
 
@@ -57,14 +57,14 @@ export const CASH_OPERATIONS: CashOpRow[] = [
 
 export const PERIOD = { from: '2006-01-01 00:00:00', to: '2026-11-20 12:00:00' }
 
-export const CLOSED_POSITIONS_HEADER = [
+const CLOSED_POSITIONS_HEADER = [
   'Instrument', 'Ticker', 'Category', 'Type', 'Volume', 'Open Price', 'Open Time (UTC)', 'Close Price',
   'Close Time (UTC)', 'Product', 'Profit/Loss', 'Gross Profit', 'Purchase Value', 'Sale Value', 'Stop Loss',
   'Take Profit', 'Commission', 'Margin', 'Swap', 'Rollover', 'Open Conversion Rate', 'Close Conversion Rate',
   'Close Origin', 'Position ID', 'Comment',
 ]
 
-export const OPEN_POSITIONS_HEADER = [
+const OPEN_POSITIONS_HEADER = [
   'Product', 'Instrument/Position', 'Ticker', 'Category', 'Type', 'Volume', 'Value', 'Current price',
   'Open price', 'Open time (UTC)', 'Stop Loss', 'Take Profit', 'Net Profit %', 'Net Profit', 'Gross Profit',
   'Margin', 'Open Commission', 'Swap', 'Rollover',
@@ -154,7 +154,7 @@ export type OpenPosition = {
  * everything matches. ACME's two purchases were merged by XTB into one position
  * at their weighted-average open price, as it does; per ticker it still adds up.
  */
-export const MATCHING_POSITIONS: OpenPosition[] = [
+const MATCHING_POSITIONS: OpenPosition[] = [
   { instrument: 'Acme Corp', ticker: 'ACME.US', category: 'STOCK', currentPrice: 12, rate: 4,
     lots: [{ id: '70000002', volume: 7, openPrice: 10, openTime: '2026-01-05 14:37:04.277391' }] },
   { instrument: 'Example Global ETF', ticker: 'EXGL.DE', category: 'ETF', currentPrice: 410, rate: 4.25,
@@ -169,7 +169,7 @@ export const MATCHING_POSITIONS: OpenPosition[] = [
 ]
 
 /** Purchases of two more instruments, for the statement whose holdings differ. */
-export const DIFFERENCES_CASH_OPERATIONS: CashOpRow[] = [
+const DIFFERENCES_CASH_OPERATIONS: CashOpRow[] = [
   op('Stock purchase', 'Foo Industries', 'FOOI.US', 'STOCK', '2026-02-12 14:00:00', -200, '90000015', 'OPEN BUY 5 @ 10.00', '70000011'),
   op('Stock purchase', 'Muster AG', 'MUST.DE', 'STOCK', '2026-02-11 09:30:00', -255, '90000014', 'OPEN BUY 5 @ 12.00', '70000010'),
   ...CASH_OPERATIONS,
@@ -183,7 +183,7 @@ export const DIFFERENCES_CASH_OPERATIONS: CashOpRow[] = [
  *   - MUST.DE: XTB holds 2 fewer (a sale the file doesn't have).
  *   - FOOI.US: bought in the file, gone at XTB.
  */
-export const DIFFERENCES_POSITIONS: OpenPosition[] = [
+const DIFFERENCES_POSITIONS: OpenPosition[] = [
   ...MATCHING_POSITIONS.filter((p) => p.ticker !== 'SMPL.UK'),
   { instrument: 'Sample Holdings', ticker: 'SMPL.UK', category: 'STOCK', currentPrice: 2.6, rate: 4,
     lots: [
@@ -202,7 +202,7 @@ export const DIFFERENCES_POSITIONS: OpenPosition[] = [
  * instruments in EUR, a ".NL" one in USD, plus a London share quoted in pounds
  * and one quoted in pence, next to US and Warsaw shares.
  */
-export const MIXED_MARKET_CASH_OPERATIONS: CashOpRow[] = [
+const MIXED_MARKET_CASH_OPERATIONS: CashOpRow[] = [
   op('Stock purchase', 'Pence Example plc', 'PNCE.UK', 'STOCK', '2026-02-18 10:00:00', -125, '90000108', 'OPEN BUY 10 @ 250.00', '70000108'),
   op('Stock purchase', 'Pound Example plc', 'GBPS.UK', 'STOCK', '2026-02-17 10:00:00', -125, '90000107', 'OPEN BUY 10 @ 2.50', '70000107'),
   op('Stock purchase', 'Voorbeeld Tech NV', 'VBTK.NL', 'STOCK', '2026-02-16 10:00:00', -80, '90000106', 'OPEN BUY 1 @ 20.00', '70000106'),
@@ -219,7 +219,7 @@ export const MIXED_MARKET_CASH_OPERATIONS: CashOpRow[] = [
 export const MIXED_MARKET_RATES = { USD: 4, EUR: 4.25, GBP: 5 } as const
 
 /** What XTB holds for {@link MIXED_MARKET_CASH_OPERATIONS}: everything still open. */
-export const MIXED_MARKET_POSITIONS: OpenPosition[] = [
+const MIXED_MARKET_POSITIONS: OpenPosition[] = [
   { instrument: 'Acme Corp', ticker: 'ACME.US', category: 'STOCK', currentPrice: 11, rate: 4,
     lots: [{ id: '70000100', volume: 2, openPrice: 10, openTime: '2026-01-05 10:00:00' }] },
   { instrument: 'Przyklad SA', ticker: 'PRZK.PL', category: 'STOCK', currentPrice: 11, rate: 1,
@@ -331,7 +331,7 @@ export function xtbStatementFile(name = 'PLN_statement.xlsx', opts: StatementOpt
  * sizes. That matches what SheetJS reports reading XTB's export ("Bad
  * uncompressed size: N != 0", logged with console.error; the data still reads).
  */
-export function withDataDescriptors(zip: Uint8Array): Uint8Array<ArrayBuffer> {
+function withDataDescriptors(zip: Uint8Array): Uint8Array<ArrayBuffer> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
   let eocd = zip.length - 22
   while (view.getUint32(eocd, true) !== 0x06054b50) eocd--

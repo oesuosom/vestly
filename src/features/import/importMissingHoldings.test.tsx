@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
@@ -195,6 +195,8 @@ function renderEMakler(files: { file: File; type: 'portfolio' | 'order_history' 
 async function confirmEMakler() {
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
   await waitFor(() => expect(screen.queryByRole('button', { name: /^(Confirm Import|Importing…)$/ })).toBeNull())
+  // The screen changes just before Capture's effect runs: let it, so `portfolio` is current.
+  await act(async () => {})
 }
 
 describe('eMakler import — holdings missing from the files', () => {

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, type Account, type Holding, type Settings } from '@/t
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
 import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
-import { parseXTBCashOperationsText } from '@/importers/xtbParser'
+import { parseXTBCashOperations } from '@/importers/xtbParser'
 
 // Issue #67: a holding is valued in its own listing currency, not its market's.
 // Synthetic tickers, prices and rates only.
@@ -83,15 +83,15 @@ describe('XTB market suffixes', () => {
     'Total,,,,-42.5',
   ].join('\n')
 
-  it('".DE" imports as XETRA, with XETRA symbols', () => {
-    const t = parseXTBCashOperationsText(csv('EXGL.DE', 'Example Global ETF'), 'a1', new Set()).transactions[0]
+  it('".DE" imports as XETRA, with XETRA symbols', async () => {
+    const t = (await parseXTBCashOperations(new File([csv('EXGL.DE', 'Example Global ETF')], 'cash.csv'), 'a1', new Set())).transactions[0]
     expect(t.exchange).toBe('XETRA')
     expect(toYahooTicker(t.ticker!, t.exchange!)).toBe('EXGL.DE')
     expect(toEODHDTicker(t.ticker!, t.exchange!)).toBe('EXGL.XETRA')
   })
 
-  it('".NL" imports as Euronext Amsterdam, with Amsterdam symbols', () => {
-    const t = parseXTBCashOperationsText(csv('VBLD.NL', 'Voorbeeld NV'), 'a1', new Set()).transactions[0]
+  it('".NL" imports as Euronext Amsterdam, with Amsterdam symbols', async () => {
+    const t = (await parseXTBCashOperations(new File([csv('VBLD.NL', 'Voorbeeld NV')], 'cash.csv'), 'a1', new Set())).transactions[0]
     expect(t.exchange).toBe('NL')
     expect(toYahooTicker(t.ticker!, t.exchange!)).toBe('VBLD.AS')
     expect(toEODHDTicker(t.ticker!, t.exchange!)).toBe('VBLD.AS')

@@ -29,7 +29,7 @@ import { Badge } from '@/components/ui/Badge'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
-import type { AccountType, AssetCategory, Holding, Transaction } from '@/types'
+import type { AssetCategory, Holding, Transaction } from '@/types'
 import { Coins, ComponentsBold, Filter, PercentCircle, ProjectsBold, Wallet2Bold } from '@/generated/icons'
 import { IconSwap } from '@/components/ui/IconSwap'
 
@@ -63,7 +63,6 @@ const FALLBACK_GROUP_COLOR = colors.chartGroupCash
 
 type FlatHolding = Holding & {
   accountName: string
-  accountType: AccountType
 }
 
 // ─────────────────────────────────────────
@@ -118,7 +117,6 @@ function buildColumns(transactions: Transaction[]) {
         return (
           <span
             className="text-sm tracking-tight text-foregroundMuted tabular-nums lining-nums"
-            style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
           >
             {formatQuantity(qty, 3)}
           </span>
@@ -134,17 +132,9 @@ function buildColumns(transactions: Transaction[]) {
         meta: { width: 'w-32', align: 'right' },
         cell: (info) => {
           const value = info.getValue()
-          if (value === 0) {
-            return (
-              <div className="opacity-50">
-                <span className="text-sm tracking-tight text-accent">—</span>
-              </div>
-            )
-          }
           return (
             <span
               className="text-sm font-medium tracking-tight tabular-nums lining-nums text-foreground"
-              style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
             >
               {formatPLN(value)}
             </span>
@@ -174,7 +164,6 @@ function buildColumns(transactions: Transaction[]) {
           return (
             <span
               className={`text-sm font-medium tracking-tight tabular-nums lining-nums ${colorClass}`}
-              style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
             >
               {sign}{formatPLN(totalPLN)}
             </span>
@@ -463,7 +452,6 @@ export function Portfolio() {
         result.push({
           ...holding,
           accountName: account.name,
-          accountType: account.type,
         })
       }
     }

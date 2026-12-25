@@ -7,7 +7,7 @@ import { loadHistoricalPricesCache } from './historicalPriceStorage'
  * in an import before it has a price history, or a closed holding, which
  * never fetches one. A cache: anything lost is looked up again.
  */
-export const STOCK_SPLITS_STORAGE_KEY = 'ft_stock_splits'
+const STOCK_SPLITS_STORAGE_KEY = 'ft_stock_splits'
 
 /** Fired after the lookups are written, so the split book is built again. */
 export const STOCK_SPLITS_UPDATED_EVENT = 'ft:stock-splits-updated'

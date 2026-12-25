@@ -17,7 +17,6 @@ import type { HistoricalPricesCache, HoldingPriceHistory } from '@/types'
  */
 export const HISTORICAL_PRICES_STORAGE_KEY = 'ft_historical_prices_v7'
 const KEY_FAMILY = 'ft_historical_prices'
-const TTL_DAYS = 7
 
 // Fired after the cache is written so mounted consumers (e.g. the chart hook) can pick up
 // writes made from elsewhere in the tree — like the "Rebuild" button in the settings overlay
@@ -45,7 +44,7 @@ export function roundPrice(price: number): number {
   return Math.abs(price) >= 1 ? Math.round(price * 1e4) / 1e4 : Number(price.toPrecision(6))
 }
 
-export function toStored(cache: HistoricalPricesCache): StoredCache {
+function toStored(cache: HistoricalPricesCache): StoredCache {
   return {
     ...cache,
     histories: cache.histories.map(({ prices, ...rest }) => {
@@ -61,7 +60,7 @@ export function toStored(cache: HistoricalPricesCache): StoredCache {
 }
 
 /** The cache as the app uses it, or null when the stored value isn't in the expected form. */
-export function fromStored(stored: StoredCache): HistoricalPricesCache | null {
+function fromStored(stored: StoredCache): HistoricalPricesCache | null {
   if (!stored || !Array.isArray(stored.histories)) return null
   const histories: HoldingPriceHistory[] = []
   for (const { from, gaps, prices, ...rest } of stored.histories) {
@@ -130,5 +129,3 @@ export function expireHistoricalPricesCache(): void {
   const cache = loadHistoricalPricesCache()
   if (cache) saveHistoricalPricesCache({ ...cache, expiresAt: new Date(0).toISOString() })
 }
-
-export { TTL_DAYS }

@@ -57,7 +57,6 @@ const TYPE_META: Record<TransactionType, TypeMeta> = {
   receive:         { label: 'Receive',  variant: 'positive'  },
 }
 
-
 /** A holdings-check adjustment (a 0 PLN receive or send), whatever its type. */
 const ADJUSTMENT_META: TypeMeta = { label: 'Adjustment', variant: 'neutral' }
 
@@ -85,7 +84,6 @@ function formatAmountRaw(amount: number): string {
   const sign = amount > 0 ? '+' : ''
   return `${sign}${formatPLNDetail(amount).replace(/\s?PLN$/, '')}`
 }
-
 
 // ─────────────────────────────────────────
 // Activity stat card (simple: label + icon + value + optional PLN)
@@ -127,7 +125,6 @@ function ActivityStatCard({ label, value, icon, showUnit = true, showSign = fals
     </div>
   )
 }
-
 
 // ─────────────────────────────────────────
 // Activity filter panel
@@ -305,29 +302,25 @@ function ActivityFilterPanel({
         )}
 
         {view === 'account' && (
-          <>
-            <DropdownMenuGroup>
-              {accountOptions
-                .filter(o => o.value !== 'all')
-                .filter(o => !search || o.label.toLowerCase().includes(search.toLowerCase()))
-                .map(o => (
-                  <DropdownItem
-                    key={o.value}
-                    type="radio"
-                    label={o.label}
-                    checked={accountFilter === o.value}
-                    onChange={() => onAccountChange(accountFilter === o.value ? 'all' : o.value)}
-                  />
-                ))}
-            </DropdownMenuGroup>
-          </>
+          <DropdownMenuGroup>
+            {accountOptions
+              .filter(o => o.value !== 'all')
+              .map(o => (
+                <DropdownItem
+                  key={o.value}
+                  type="radio"
+                  label={o.label}
+                  checked={accountFilter === o.value}
+                  onChange={() => onAccountChange(accountFilter === o.value ? 'all' : o.value)}
+                />
+              ))}
+          </DropdownMenuGroup>
         )}
       </DropdownMenu>
     </div>,
     document.body,
   )
 }
-
 
 // ─────────────────────────────────────────
 // Activity Page
@@ -727,14 +720,12 @@ export function Activity() {
                     <td className="pl-4 pr-0 py-2 text-right whitespace-nowrap">
                       <span
                         className={`text-sm font-medium tracking-tight tabular-nums lining-nums ${amountColor}`}
-                        style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
                       >
                         {formatAmountRaw(t.amountPLN)} PLN
                       </span>
                       {t.feePLN ? (
                         <span
                           className="block text-xs leading-none mt-1 text-accent tabular-nums lining-nums"
-                          style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}
                         >
                           after {formatPLNDetail(t.feePLN)} fee
                         </span>

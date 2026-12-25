@@ -83,7 +83,7 @@ export function migrateIfNeeded(store: PortfolioStore): PortfolioStore {
  * writing XETRA for "DEU-XETRA". The exchange is read from the end, so a name
  * containing "|" can't shift it. Returns the key itself when nothing changes.
  */
-export function migrateEMaklerOrderKey(key: string): string {
+function migrateEMaklerOrderKey(key: string): string {
   const parts = key.split('|')
   if (parts.length < 5) return key
   const at = parts.length - 4

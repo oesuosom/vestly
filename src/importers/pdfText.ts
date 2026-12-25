@@ -250,7 +250,6 @@ export function meanInkColour(img: RawTextItem): [number, number, number] | null
   const pixels = imagePixels(img)
   if (!pixels) return null
   const { width, height, data } = pixels
-  if (!width || !height) return null
 
   const components = data.length / (width * height)
   if (components !== 3 && components !== 4) return null

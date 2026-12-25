@@ -10,7 +10,6 @@ type SegmentedControlProps<T extends string> = {
 export function SegmentedControl<T extends string>({ options, value, onChange }: SegmentedControlProps<T>) {
   const [hovered, setHovered] = useState<T | null>(null)
   const [pressed, setPressed] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
   const buttonRefs = useRef<Map<T, HTMLButtonElement>>(new Map())
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
 
@@ -24,7 +23,6 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
 
   return (
     <motion.div
-      ref={containerRef}
       animate={{ scale: pressed ? 0.95 : 1 }}
       transition={{ type: 'spring', stiffness: 400, damping: 15 }}
       className="relative flex gap-0.5"

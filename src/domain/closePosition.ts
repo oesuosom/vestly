@@ -94,7 +94,7 @@ function positionRows(transactions: Transaction[], accountId: string, key: strin
  * fee is only recorded. Everywhere else the amount is gross and the fee comes
  * off it, the way XTB confirmations store trades.
  */
-export function closeProceeds(holding: Holding, input: CloseInput): number {
+function closeProceeds(holding: Holding, input: CloseInput): number {
   return holding.category === 'bond' ? input.saleAmountPLN : input.saleAmountPLN - input.feePLN
 }
 
@@ -147,7 +147,7 @@ export function latestCloseDate(earliest: string, today: string): string {
  * to be filled in. Bonds, eMakler holdings, crypto and holdings entered by
  * hand — even inside an XTB account — leave Cash unchanged.
  */
-export function closeAddsToCash(account: Account, positionInflows: Transaction[], filledInBuy: boolean): boolean {
+function closeAddsToCash(account: Account, positionInflows: Transaction[], filledInBuy: boolean): boolean {
   if (account.type === 'crypto' || filledInBuy) return false
   return positionInflows.length > 0 && positionInflows.every(affectsCash)
 }
@@ -239,7 +239,7 @@ export function planClose(
  * {@link planCloseFromSales}) — the position's last sale on or before the
  * close date.
  */
-export function findCloseSale(holding: Holding, transactions: Transaction[]): Transaction | undefined {
+function findCloseSale(holding: Holding, transactions: Transaction[]): Transaction | undefined {
   const externalId = saleExternalId(holding.id)
   const recorded = transactions.find((t) => t.externalId === externalId && t.accountId === holding.accountId)
   if (recorded || !holding.closedAt) return recorded

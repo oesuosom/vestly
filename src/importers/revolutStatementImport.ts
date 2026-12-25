@@ -45,11 +45,11 @@ import type { RevolutStatement, StatementRow, StatementRowType } from './revolut
 // ─────────────────────────────────────────
 
 /** Every row this import stores has an `externalId` with this prefix. */
-export const STATEMENT_ID_PREFIX = 'revolut-stmt-'
+const STATEMENT_ID_PREFIX = 'revolut-stmt-'
 /** The holdings check's adjustment rows. */
-export const ADJUSTMENT_ID_PREFIX = 'revolut-stmt-adjust-'
+const ADJUSTMENT_ID_PREFIX = 'revolut-stmt-adjust-'
 /** A trade's fee row has its trade's id plus this suffix (see `domain/tradeFees.ts`). */
-export const FEE_ID_SUFFIX = '-fee'
+const FEE_ID_SUFFIX = '-fee'
 
 /** The note Activity shows on an adjustment row. */
 export const ADJUSTMENT_NOTE = 'Adjustment to match Revolut statement'
@@ -61,7 +61,7 @@ export const ADJUSTMENT_NOTE = 'Adjustment to match Revolut statement'
  * practically unique, and the occurrence keeps two identical rows apart.
  * Re-importing an overlapping statement gives the same ids, so adds nothing.
  */
-export function statementRowId(row: Pick<StatementRow, 'symbol' | 'type' | 'date' | 'quantity'>, occurrence: number): string {
+function statementRowId(row: Pick<StatementRow, 'symbol' | 'type' | 'date' | 'quantity'>, occurrence: number): string {
   return `${STATEMENT_ID_PREFIX}${row.symbol}-${row.type}-${row.date}-${row.quantity}-${occurrence}`
 }
 
@@ -180,14 +180,14 @@ const isOutflow = (type: StatementRowType) => type === 'sell' || type === 'send'
  * 1e-8 per row, plus a grosz per buy or sell in coins (the statement's fee is
  * a grosz below the one charged).
  */
-export function coinTolerance(statement: Pick<RevolutStatement, 'rows'>, symbol: string): number {
+function coinTolerance(statement: Pick<RevolutStatement, 'rows'>, symbol: string): number {
   const rows = statement.rows.filter((r) => r.symbol === symbol)
   const trades = rows.filter((r) => r.type === 'buy' || r.type === 'sell')
   return 1e-8 * (rows.length + 1) + trades.reduce((t, r) => t + (r.value > 0 ? (0.01 * r.quantity) / r.value : 0), 0)
 }
 
 /** Why a coin's rows can't be expected to add up to the statement: the real gaps. */
-export function realGaps(statement: RevolutStatement, symbol: string): {
+function realGaps(statement: RevolutStatement, symbol: string): {
   unreadable: boolean
   stakingUnknown: boolean
   feeUnclear: boolean
@@ -218,7 +218,7 @@ export function realGaps(statement: RevolutStatement, symbol: string): {
  * rewards without amounts, a fee method that couldn't be worked out), and
  * PLN amounts never move.
  */
-export function foldRounding(statement: RevolutStatement, methods: (FeeMethod | undefined)[]): number[] {
+function foldRounding(statement: RevolutStatement, methods: (FeeMethod | undefined)[]): number[] {
   const out = statement.rows.map((r, i) => storedQuantity(r, methods[i]))
   for (const symbol of new Set(statement.rows.map((r) => r.symbol))) {
     const gaps = realGaps(statement, symbol)
@@ -349,7 +349,7 @@ export function countByCoin(rows: PlannedRow[]): { symbol: string; counts: CoinC
 // ─────────────────────────────────────────
 
 /** Below this many coins the walk and the statement agree (one satoshi is 1e-8). */
-export const CRYPTO_TOLERANCE = 1e-8 + 1e-12
+const CRYPTO_TOLERANCE = 1e-8 + 1e-12
 
 export type CoinDifference = {
   symbol: string
@@ -440,7 +440,7 @@ function flowReasons(flows: CoinFlows | undefined): string[] {
  * statement's last row if it falls later (a row late in the evening west of
  * UTC is stored under the next UTC day).
  */
-export function statementCutoff(asOf: string, rows: Pick<StatementRow, 'date'>[]): string {
+function statementCutoff(asOf: string, rows: Pick<StatementRow, 'date'>[]): string {
   const endOfDay = `${asOf}T23:59:59.999Z`
   return rows.reduce((latest, r) => (r.date > latest ? r.date : latest), endOfDay)
 }

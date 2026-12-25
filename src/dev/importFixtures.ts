@@ -347,7 +347,6 @@ const confirmationParseResult: ConfirmationParseResult = {
 }
 
 export const xtbConfirmationSeed = {
-  parsing: { step: 'parsing' } as const,
   preview: {
     step: 'preview',
     state: { parseResult: confirmationParseResult } satisfies Partial<XTBConfirmationFlowDevState>,

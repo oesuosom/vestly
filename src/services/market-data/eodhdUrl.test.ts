@@ -52,7 +52,7 @@ async function callEveryEodhdRequest(ticker: string, apiKey: string, orderDay: s
   const account: Account = { id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [holding] }
   await buildHistoricalPricesCache([account], settings, null)
   const order: EMaklerOrderRow = {
-    name: 'SAMPLE CORP', exchange: 'US', side: 'buy', quantityOrdered: 1, quantityExecuted: 1,
+    name: 'SAMPLE CORP', exchange: 'US', side: 'buy', quantityExecuted: 1,
     price: 10, currency: 'USD', date: `${orderDay}T10:00:00.000Z`,
     deduplicationKey: `SAMPLE CORP|US|${orderDay}T10:00:00.000Z|1|10`,
   }
