@@ -143,7 +143,8 @@ realizedPnL = Σ position.realizedProfitPLN over every account and ticker (getPo
 // Close position (domain/closePosition.ts) — whole holding, one sale
 sale.amountPLN = saleAmount − fee          // fee also kept in sale.feePLN, for display only
 sale.amountPLN = amountReceived            // bonds: PKO pays out after the fee; the fee is recorded only
-filledInBuy    = holding.quantity − units the log holds at the sale date, at purchasePrice,
+filledInBuy    = holding.quantity − units the log holds at the sale date
+                 + units sold since purchaseDate that the log can't explain, at purchasePrice,
                  dated purchaseDate, affectsCash: false     // only when the log is short
 sale.affectsCash = account is not crypto ∧ no buy was filled in
                  ∧ every buy/receive of the position up to the sale has affectsCash
@@ -151,7 +152,7 @@ closedRow.profit = the sale's own entry in the position walk (walkSales) — the
                    it adds to realizedPnL; closedRow.% = profit / cost of the units it removed
 
 // Closed by an import's sales (planCloseFromSales) — no sale of its own
-filledInBuy    = units the walk can't explain (unexplainedQuantity), at purchasePrice
+filledInBuy    = units the walk can't explain since the buy's day (unexplainedQuantity), at purchasePrice
 closes only if  units held before the first upload sale ≥ holding.quantity
                 ∧ nothing is held after the last one
 closedAt       = day of the last upload sale

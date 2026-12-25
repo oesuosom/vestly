@@ -39,7 +39,7 @@ export type ClosePlan = {
   sale: Transaction
   /**
    * A buy for the units the log never recorded coming in (a holding entered by
-   * hand), dated on the holding's purchase date at its average cost. Without
+   * hand, and any of it sold since), dated on the holding's purchase date at its average cost. Without
    * it the walk has nothing to sell from and realized profit skips the sale.
    */
   filledInBuy: Transaction | null
@@ -191,8 +191,15 @@ export function planClose(
     quantity = accounted.remaining
   } else {
     const upToSale = rows.filter((t) => t.date.slice(0, 10) <= input.date)
-    const missing = holding.quantity - walkPosition(upToSale, tradeFees, stockSplits).quantity
-    filledInBuy = missing > QUANTITY_EPSILON ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate, now, stockSplits) : null
+    const held = walkPosition(upToSale, tradeFees, stockSplits)
+    const missing = holding.quantity - held.quantity
+    // Sales after the purchase date that the log can't explain took units too.
+    // Without them in the buy, they'd use up units meant for this sale.
+    const before = upToSale.filter((t) => t.date.slice(0, 10) < holding.purchaseDate)
+    const soldSince = held.unexplainedQuantity - walkPosition(before, tradeFees, stockSplits).unexplainedQuantity
+    filledInBuy = missing > QUANTITY_EPSILON
+      ? filledInBuyRow(holding, account.id, missing + soldSince, holding.purchaseDate, now, stockSplits)
+      : null
   }
 
   const inflows = rows.filter((t) => t.date.slice(0, 10) <= input.date && (t.type === 'buy' || t.type === 'receive'))
@@ -360,12 +367,17 @@ export function accountForUploadSales(
   // Short of the holding before the sales, or of what the sales sold: the
   // holding was there all along, so fill in the larger gap — never more than it.
   const stockSplits = splitsOf(splits, key)
+  const buyDay = holding.purchaseDate < firstDay ? holding.purchaseDate : firstDay
+  const unexplainedIn = (some: Transaction[]) => walkPosition(some, tradeFees, stockSplits).unexplainedQuantity
+  const beforeBuy = unexplainedIn(rows.filter((t) => t.date.slice(0, 10) < buyDay))
+  // Units earlier sales took that the log can't explain: on top of the holding, as in planClose.
+  const soldSince = unexplainedIn(beforeSales) - beforeBuy
   const shortBefore = holding.quantity - walkPosition(beforeSales, tradeFees, stockSplits).quantity
-  const unexplained = walkPosition(rows, tradeFees, stockSplits).unexplainedQuantity
-  const missing = Math.min(holding.quantity, Math.max(shortBefore, unexplained))
+  const unexplained = unexplainedIn(rows) - beforeBuy
+  const missing = Math.min(holding.quantity + soldSince, Math.max(shortBefore + soldSince, unexplained))
 
   const filledInBuy = missing > QUANTITY_EPSILON
-    ? filledInBuyRow(holding, account.id, missing, holding.purchaseDate < firstDay ? holding.purchaseDate : firstDay, now, stockSplits)
+    ? filledInBuyRow(holding, account.id, missing, buyDay, now, stockSplits)
     : null
   const remaining = walkPosition(filledInBuy ? [...rows, filledInBuy] : rows, tradeFees, stockSplits).quantity
   return {

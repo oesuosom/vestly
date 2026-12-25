@@ -445,3 +445,34 @@ describe('closedPositionResult — a closed holding whose sale is gone', () => {
     expect(closedPositionResult(closedAccount.closedHoldings![0], [oldBuy, oldSale, buy])).toBeNull()
   })
 })
+
+describe('Close position — an earlier sale whose buys the log never recorded', () => {
+  // 10 were bought at 100 before the log starts; 3 were sold for 390 in January. 7 are left.
+  const cdr = holding({ id: 'cdr', name: 'CD Projekt', ticker: 'CDR', quantity: 7, purchasePrice: 100, purchaseDate: '2025-06-02' })
+  const acc = account('brokerage', [cdr])
+  const january = makeTransaction({ type: 'sell', date: '2026-01-10', amountPLN: 390, quantity: 3, ticker: 'CDR', source: 'xtb_import' })
+
+  it('fills in the units that sale took too, so both sales get their own profit', () => {
+    const { plan, after, closedHolding } = close(cdr, acc, [january], 1400, 0)
+    expect(plan.filledInBuy).toMatchObject({ quantity: 10, amountPLN: -1000, date: '2025-06-02' })
+    // 7 × 200 − 7 × 100 = 700, and January's 390 − 300 = 90.
+    expect(plan.result).toEqual({ proceedsPLN: 1400, costPLN: 700, profitPLN: 700 })
+    expect(closedPositionResult(closedHolding, after)!.result.profitPLN).toBe(700)
+    expect(getRealizedPnL(after)).toBe(790)
+  })
+
+  it('leaves out a sale from before the holding was bought', () => {
+    const later = { ...cdr, purchaseDate: '2026-02-02' }
+    const { plan, after } = close(later, account('brokerage', [later]), [january], 1400, 0)
+    expect(plan.filledInBuy).toMatchObject({ quantity: 7, date: '2026-02-02' })
+    expect(plan.result.profitPLN).toBe(700)
+    expect(getRealizedPnL(after)).toBe(700)
+  })
+
+  it('does the same when an import sells the rest', () => {
+    const rest = makeTransaction({ type: 'sell', date: '2026-03-10', amountPLN: 1400, quantity: 7, ticker: 'CDR', source: 'emakler_import' })
+    const plan = planCloseFromSales(cdr, acc, [january, rest], [rest], NOW)!
+    expect(plan.filledInBuy).toMatchObject({ quantity: 10, date: '2025-06-02' })
+    expect(getRealizedPnL([january, rest, plan.filledInBuy!])).toBe(790)
+  })
+})
