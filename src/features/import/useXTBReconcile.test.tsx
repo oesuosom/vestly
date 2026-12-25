@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
-import type { Account, Holding, Transaction } from '@/types'
+import type { Account, Transaction } from '@/types'
 import { useXTBReconcile, type UseXTBReconcile } from './useXTBReconcile'
 
 // ─── Fixtures ──────────────────────────────────────────────────────────────────
@@ -14,40 +14,15 @@ import { useXTBReconcile, type UseXTBReconcile } from './useXTBReconcile'
 
 const NOW = '2025-01-01T00:00:00.000Z'
 
-function holding(id: string, accountId: string, ticker: string, purchasePrice: number): Holding {
-  return {
-    id,
-    accountId,
-    name: `${ticker} Corp`,
-    ticker,
-    category: 'stock',
-    quantity: 10,
-    purchasePrice,
-    currentPrice: 250,
-    purchaseDate: '2025-01-10',
-    createdAt: NOW,
-    updatedAt: NOW,
-  }
-}
+const holding = (id: string, accountId: string, ticker: string, purchasePrice: number) =>
+  makeHolding({ id, accountId, name: `${ticker} Corp`, ticker, quantity: 10, purchasePrice, currentPrice: 250, purchaseDate: '2025-01-10' })
 
-function account(id: string, holdings: Holding[]): Account {
-  return { id, name: id, type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings }
-}
-
-function trade(
-  id: string,
-  accountId: string,
-  type: 'buy' | 'sell',
-  date: string,
-  ticker: string,
-  amountPLN: number,
-): Transaction {
-  return { id, accountId, type, date, amountPLN, ticker, quantity: 10, externalId: id, source: 'xtb_import', createdAt: NOW }
-}
+const trade = (id: string, accountId: string, type: 'buy' | 'sell', date: string, ticker: string, amountPLN: number) =>
+  makeTransaction({ id, accountId, type, date, amountPLN, ticker, quantity: 10, source: 'xtb_import' })
 
 const ACCOUNTS: Account[] = [
-  account('xtb', [holding('h-acme-xtb', 'xtb', 'ACME', 90), holding('h-beta-xtb', 'xtb', 'BETA', 150)]),
-  account('other', [holding('h-acme-other', 'other', 'ACME', 250)]),
+  makeAccount({ id: 'xtb', holdings: [holding('h-acme-xtb', 'xtb', 'ACME', 90), holding('h-beta-xtb', 'xtb', 'BETA', 150)] }),
+  makeAccount({ id: 'other', holdings: [holding('h-acme-other', 'other', 'ACME', 250)] }),
 ]
 
 const TRANSACTIONS: Transaction[] = [
@@ -60,29 +35,16 @@ const TRANSACTIONS: Transaction[] = [
 
 // ─── Harness ───────────────────────────────────────────────────────────────────
 
-let portfolio: ReturnType<typeof usePortfolio>
 let reconcile: UseXTBReconcile
 const onFinish = vi.fn()
 
 function Harness() {
-  const portfolioValue = usePortfolio()
-  const reconcileValue = useXTBReconcile({ accountId: 'xtb', onFinish })
-  useEffect(() => {
-    portfolio = portfolioValue
-    reconcile = reconcileValue
-  })
-  return reconcileValue.render()
+  const value = useXTBReconcile({ accountId: 'xtb', onFinish })
+  useEffect(() => { reconcile = value })
+  return value.render()
 }
 
-function renderHarness() {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Harness />
-      </SettingsProvider>
-    </PortfolioProvider>
-  )
-}
+const renderHarness = () => renderInProviders(<Harness />)
 
 /** Purchase price per holding id. The provider's synthetic cash holdings are left out. */
 function purchasePrices(): Record<string, number> {
@@ -94,12 +56,8 @@ function purchasePrices(): Record<string, number> {
 }
 
 beforeEach(() => {
-  localStorage.clear()
+  seedStore({ accounts: ACCOUNTS, transactions: TRANSACTIONS })
   onFinish.mockClear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(ACCOUNTS))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(TRANSACTIONS))
 })
 
 afterEach(() => {

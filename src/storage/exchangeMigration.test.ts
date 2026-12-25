@@ -1,3 +1,4 @@
+import '@/test/memoryStorage'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holding, type PortfolioStore, type Transaction } from '@/types'
 import { migrateLegacyExchangeCodes } from './migrations'
@@ -6,17 +7,6 @@ import { applyBackup, validateBackup } from './backupValidation'
 import { loadHistoricalPricesCache, saveHistoricalPricesCache } from './historicalPriceStorage'
 
 // Issue #67: XTB imports stored XTB's raw "DE" as the exchange. Synthetic data only.
-
-class MemoryStorage {
-  #data = new Map<string, string>()
-  getItem(key: string): string | null { return this.#data.get(key) ?? null }
-  setItem(key: string, value: string): void { this.#data.set(key, String(value)) }
-  removeItem(key: string): void { this.#data.delete(key) }
-  clear(): void { this.#data.clear() }
-  get length(): number { return this.#data.size }
-  key(index: number): string | null { return [...this.#data.keys()][index] ?? null }
-}
-Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true })
 
 const now = '2026-01-01T00:00:00.000Z'
 const holding = (id: string, exchange: string, extra: Partial<Holding> = {}): Holding => ({

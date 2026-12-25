@@ -125,15 +125,15 @@ describe('importedEMaklerOrderKeys', () => {
   })
 })
 
-describe('buildEMaklerImport — cost is the average of the buys (#101)', () => {
-  const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', ...o })
-  const usdPortfolio = (quantity: number) =>
-    portfolio({ name: 'SAMPLE CORP', exchange: 'US', quantity, currentPrice: 160, priceCurrency: 'USD', totalValuePLN: quantity * 600 })
-  const twoBuys = [
-    usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
-    usd({ quantityExecuted: 10, price: 150, date: '2026-02-02T10:00:00.000Z' }),
-  ]
+const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', ...o })
+const usdPortfolio = (quantity: number) =>
+  portfolio({ name: 'SAMPLE CORP', exchange: 'US', quantity, currentPrice: 160, priceCurrency: 'USD', totalValuePLN: quantity * 600 })
+const twoBuys = [
+  usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
+  usd({ quantityExecuted: 10, price: 150, date: '2026-02-02T10:00:00.000Z' }),
+]
 
+describe('buildEMaklerImport — cost is the average of the buys (#101)', () => {
   it('averages every buy, each converted at its own day’s rate, with a portfolio file', async () => {
     const { holdings, warnings } = await buildEMaklerImport([usdPortfolio(20)], twoBuys, new Set(), DEFAULT_SETTINGS)
 
@@ -193,13 +193,6 @@ describe('buildEMaklerImport — cost is the average of the buys (#101)', () => 
 })
 
 describe('withSplits — the cost again with the stock’s splits (#128)', () => {
-  const usd = (o: Partial<EMaklerOrderRow>) => order({ name: 'SAMPLE CORP', exchange: 'US', currency: 'USD', ...o })
-  const usdPortfolio = (quantity: number) =>
-    portfolio({ name: 'SAMPLE CORP', exchange: 'US', quantity, currentPrice: 160, priceCurrency: 'USD', totalValuePLN: quantity * 600 })
-  const twoBuys = [
-    usd({ quantityExecuted: 10, price: 100, date: '2026-01-05T10:00:00.000Z' }),
-    usd({ quantityExecuted: 10, price: 150, date: '2026-02-02T10:00:00.000Z' }),
-  ]
   // 2-for-1 between the buys: the first 10 are 20 today, so 30 are held.
   const split = [{ date: '2026-01-20', ratio: 2 }]
 

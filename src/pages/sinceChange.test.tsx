@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding, type Snapshot, type Transaction } from '@/types'
-import { AccountDetail } from '@/pages/AccountDetail'
-import { Overview } from '@/pages/Overview'
+import { changeLabel, renderAccount, renderOverview, setUpPagesAt, stubPortfolio } from '@/test/pages'
 
 // Synthetic data only. "Today" is fixed so the chart's timeline is predictable.
 const TODAY = '2026-11-25'
@@ -54,53 +52,14 @@ function seedAccounts(accounts: { id: string; name: string; holdings?: Holding[]
 
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
-  usePortfolio: () => ({
-    accounts: data.accounts, snapshots: data.snapshots, transactions: data.transactions,
-    replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
-  }),
+  usePortfolio: () => stubPortfolio({ accounts: data.accounts, snapshots: data.snapshots, transactions: data.transactions }),
 }))
 
-beforeEach(() => {
-  localStorage.clear()
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(now))
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-})
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-})
-const flush = () => act(() => new Promise((r) => setTimeout(r, 20)))
-
-/** The "since …" label and the change next to it. */
-function changeLabel(scope: HTMLElement) {
-  const since = within(scope).getByText(/^since /)
-  return { since: since.textContent, change: since.previousElementSibling?.textContent ?? null }
-}
-
-async function renderOverview() {
-  render(<MemoryRouter><Overview /></MemoryRouter>)
-  await flush()
-  return document.body
-}
-
-async function renderAccount(slug = 'demo-broker') {
-  render(
-    <MemoryRouter initialEntries={[`/accounts/${slug}`]}>
-      <Routes><Route path="/accounts/:accountSlug" element={<AccountDetail />} /></Routes>
-    </MemoryRouter>,
-  )
-  await flush()
-  // The value + chart card: the one with the Refresh prices button.
-  return screen.getByRole('button', { name: 'Refresh prices' }).closest('.rounded-xl') as HTMLElement
-}
+setUpPagesAt(now)
 
 describe.each([
   { page: 'Overview', renderPage: renderOverview },
-  { page: 'account page', renderPage: renderAccount },
+  { page: 'account page', renderPage: () => renderAccount('demo-broker') },
 ])('$page: change under the value', ({ renderPage }) => {
   it('history imported today, only today’s snapshot: ALL is since the first day with data, not today', async () => {
     seed([bond('2023-03-17')], [snapshot(TODAY, 1000)])
@@ -139,6 +98,17 @@ describe.each([
   })
 })
 
+describe('Overview: the dates next to the range picker', () => {
+  it('ALL starts where the chart and the change do, also when that is a holding closed since', async () => {
+    seed([bond('2025-06-10')], [snapshot(TODAY, 1000)])
+    data.accounts[0].closedHoldings = [{ ...bond('2022-03-01'), id: 'h2', name: 'Closed Bond', closedAt: '2025-01-10' }]
+    const scope = await renderOverview()
+    fireEvent.click(within(scope).getByRole('button', { name: 'ALL' }))
+    expect(changeLabel(scope).since).toBe('since 1 Mar 2022')
+    expect(within(scope).getByText('Mar 2022 to Nov 2026')).toBeTruthy()
+  })
+})
+
 describe('money moved in or out isn’t a gain or a loss', () => {
   const RANGES = ['1M', '1Y', 'ALL'] as const
   const deposits = [flow('a1', '2026-09-01', 1000), flow('a1', '2026-11-10', 10_000)]
@@ -158,7 +128,7 @@ describe('money moved in or out isn’t a gain or a loss', () => {
 
   it('account page: cash only, a deposit and no price move is no change', async () => {
     seedAccounts([{ id: 'a1', name: 'Demo Broker' }], deposits, [snapshot('2026-10-01', 1000)])
-    const scope = await renderAccount()
+    const scope = await renderAccount('demo-broker')
     for (const range of RANGES) {
       fireEvent.click(within(scope).getByRole('button', { name: range }))
       expect(accountChange(scope), range).toMatch(/^0 PLN \(0,00%\)$/)
@@ -171,7 +141,7 @@ describe('money moved in or out isn’t a gain or a loss', () => {
     fireEvent.click(within(overview).getByRole('button', { name: 'ALL' }))
     expect(changeLabel(overview).change).toMatch(/^\+200 PLN/)
     cleanup()
-    const account = await renderAccount()
+    const account = await renderAccount('demo-broker')
     fireEvent.click(within(account).getByRole('button', { name: 'ALL' }))
     expect(changeLabel(account).change).toMatch(/^\+200 PLN/)
   })

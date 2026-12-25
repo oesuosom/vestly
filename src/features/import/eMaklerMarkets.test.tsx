@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useEffect } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
-import { KEYS } from '@/storage/portfolioStore'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { parseEMaklerOrderHistory, parseEMaklerPortfolio } from '@/importers/eMaklerParser'
 import { buildEMaklerImport } from '@/importers/eMaklerImport'
 import { toEODHDTicker, toYahooTicker } from '@/services/market-data/tickerUtils'
-import type { Account, Holding } from '@/types'
+import { makeAccount, makeHolding } from '@/test/builders'
 import { EMaklerImportFlow } from './EMaklerImportFlow'
 
 // Issue #67, eMakler side: its market codes and each holding's price currency.
@@ -124,52 +121,24 @@ describe('the import’s holdings', () => {
 
 // ─── Through the import flow ──────────────────────────────────────────────────
 
-const NOW = '2026-01-01T00:00:00.000Z'
-const holding = (id: string, fields: Partial<Holding>): Holding => ({
-  id, accountId: 'mb', name: id.toUpperCase(), category: 'stock', quantity: 10, purchasePrice: 50, currentPrice: 60,
-  purchaseDate: '2025-06-01', createdAt: NOW, updatedAt: NOW, ...fields,
-})
-
-let portfolio: ReturnType<typeof usePortfolio>
-function Capture() {
-  const value = usePortfolio()
-  useEffect(() => {
-    portfolio = value
-  })
-  return null
-}
-
-function seed(holdings: Holding[]) {
-  const accounts: Account[] = [{ id: 'mb', name: 'Broker M', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings }]
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(accounts))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-}
-
 function renderFlow() {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Capture />
-        <EMaklerImportFlow
-          accountId="mb"
-          accountName="Broker M"
-          files={[{ file: portfolioFile(), type: 'portfolio' }]}
-          onComplete={() => {}}
-          onBack={() => {}}
-        />
-      </SettingsProvider>
-    </PortfolioProvider>,
+  return renderInProviders(
+    <EMaklerImportFlow
+      accountId="mb"
+      accountName="Broker M"
+      files={[{ file: portfolioFile(), type: 'portfolio' }]}
+      onComplete={() => {}}
+      onBack={() => {}}
+    />,
   )
 }
 
-beforeEach(() => localStorage.clear())
 afterEach(() => cleanup())
 
 describe('eMakler import flow', () => {
   it('saves the file’s currency on added holdings, and on updated ones over what price data said', async () => {
-    seed([holding('alpha', { name: 'ALPHA', ticker: 'ALPHA', exchange: 'PL', currency: 'USD' })])
+    const alpha = makeHolding({ accountId: 'mb', name: 'ALPHA', ticker: 'ALPHA', exchange: 'PL', currency: 'USD' })
+    seedStore({ accounts: [makeAccount({ id: 'mb', holdings: [alpha] })] })
     renderFlow()
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
 

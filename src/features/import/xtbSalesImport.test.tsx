@@ -1,37 +1,30 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
 import { computeAccountCashBalance } from '@/domain/calculations'
 import { parseXTBCashOperations } from '@/importers/xtbParser'
-import { KEYS } from '@/storage/portfolioStore'
-import type { Account, Holding, Transaction } from '@/types'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
+import type { Account, Transaction } from '@/types'
 import { useXTBReconcile, type UseXTBReconcile } from './useXTBReconcile'
 
 // End to end: an XTB Cash Operations file with sales, parsed and imported the
 // way XTBTransactionFlow does it, then reconciled. Synthetic data throughout.
 
-const NOW = '2026-01-01T00:00:00.000Z'
+const holding = (id: string, name: string, ticker: string, exchange: string) =>
+  makeHolding({ id, accountId: 'xtb', name, ticker, exchange, quantity: 10, purchasePrice: 0, currentPrice: 50, purchaseDate: '2026-01-05' })
 
-function holding(id: string, name: string, ticker: string, exchange: string): Holding {
-  return {
-    id, accountId: 'xtb', name, ticker, exchange, category: 'stock', quantity: 10, purchasePrice: 0,
-    currentPrice: 50, purchaseDate: '2026-01-05', createdAt: NOW, updatedAt: NOW,
-  }
-}
-
-const ACCOUNTS: Account[] = [{
-  id: 'xtb', name: 'XTB', type: 'brokerage', createdAt: NOW, lastUpdated: NOW,
+const ACCOUNTS: Account[] = [makeAccount({
+  id: 'xtb',
   holdings: [holding('h-acme', 'Acme Corp', 'ACME', 'US'), holding('h-example', 'Example SA', 'EXAMPLE', 'PL')],
-}]
+})]
 
 /** An earlier import, from before times were kept: date-only rows. */
 const EARLIER: Transaction[] = [
-  { id: 'e0', accountId: 'xtb', type: 'deposit', date: '2026-01-02', amountPLN: 2000, externalId: '100', source: 'xtb_import', createdAt: NOW },
-  { id: 'e1', accountId: 'xtb', type: 'buy', date: '2026-01-05', amountPLN: -1000, instrument: 'Acme Corp', ticker: 'ACME', quantity: 10, externalId: '101', source: 'xtb_import', createdAt: NOW },
-  { id: 'e2', accountId: 'xtb', type: 'buy', date: '2026-01-05', amountPLN: -400, instrument: 'Example SA', ticker: 'EXAMPLE', quantity: 10, externalId: '102', source: 'xtb_import', createdAt: NOW },
+  makeTransaction({ id: 'e0', accountId: 'xtb', type: 'deposit', date: '2026-01-02', amountPLN: 2000, externalId: '100', source: 'xtb_import' }),
+  makeTransaction({ id: 'e1', accountId: 'xtb', type: 'buy', date: '2026-01-05', amountPLN: -1000, instrument: 'Acme Corp', ticker: 'ACME', quantity: 10, externalId: '101', source: 'xtb_import' }),
+  makeTransaction({ id: 'e2', accountId: 'xtb', type: 'buy', date: '2026-01-05', amountPLN: -400, instrument: 'Example SA', ticker: 'EXAMPLE', quantity: 10, externalId: '102', source: 'xtb_import' }),
 ]
 
 /** The next month's export: the same early rows again, then two sales and a commission. Newest first. */
@@ -50,27 +43,18 @@ const FILE = [
   'Total,,,1999,,,',
 ].join('\n')
 
-let portfolio: ReturnType<typeof usePortfolio>
 let reconcile: UseXTBReconcile
 const onFinish = vi.fn()
 
 function Harness() {
-  const portfolioValue = usePortfolio()
-  const reconcileValue = useXTBReconcile({ accountId: 'xtb', onFinish })
-  useEffect(() => {
-    portfolio = portfolioValue
-    reconcile = reconcileValue
-  })
-  return reconcileValue.render()
+  const value = useXTBReconcile({ accountId: 'xtb', onFinish })
+  useEffect(() => { reconcile = value })
+  return value.render()
 }
 
 beforeEach(() => {
-  localStorage.clear()
+  seedStore({ accounts: ACCOUNTS, transactions: EARLIER })
   onFinish.mockClear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(ACCOUNTS))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(EARLIER))
 })
 
 afterEach(() => {
@@ -79,7 +63,7 @@ afterEach(() => {
 
 describe('importing XTB sales from Cash Operations', () => {
   it('a full sale closes the holding, a partial sale updates its quantity, and Cash gets the proceeds', async () => {
-    render(<PortfolioProvider><SettingsProvider><Harness /></SettingsProvider></PortfolioProvider>)
+    renderInProviders(<Harness />)
 
     const existingIds = new Set(portfolio.transactions.map((t) => t.externalId))
     const parsed = await parseXTBCashOperations(

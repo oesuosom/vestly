@@ -9,6 +9,7 @@ import { KEYS } from '@/storage/portfolioStore'
 import type { Account, Holding, Transaction } from '@/types'
 import { priceBasis } from '@/domain/priceUpdates'
 import { makeAccount, makeHolding, TEST_ACCOUNT_ID } from '@/test/builders'
+import { seedStore } from '@/test/portfolioHarness'
 
 type Ctx = ReturnType<typeof usePortfolio>
 
@@ -44,13 +45,9 @@ function renderProvider() {
   )
 }
 
-/** A valid, current-schema store, written with the real setItem before any spy. */
-function seedValidStore() {
-  const now = new Date().toISOString()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: now, updatedAt: now }))
-  localStorage.setItem(KEYS.ACCOUNTS, '[]')
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+function renderStrict() {
+  // StrictMode double-invokes state updaters, so these also catch an impure one.
+  return render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
 }
 
 const quotaError = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError')
@@ -79,7 +76,7 @@ describe('PortfolioProvider — unreadable stored data', () => {
   it.each([KEYS.ACCOUNTS, KEYS.SNAPSHOTS, KEYS.TRANSACTIONS])(
     'shows the recovery screen instead of the app when %s is unreadable',
     (key) => {
-      seedValidStore()
+      seedStore()
       localStorage.setItem(key, '{')
       const setItem = vi.spyOn(Storage.prototype, 'setItem')
       const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
@@ -97,7 +94,7 @@ describe('PortfolioProvider — unreadable stored data', () => {
   )
 
   it('treats valid JSON of the wrong shape as unreadable', () => {
-    seedValidStore()
+    seedStore()
     localStorage.setItem(KEYS.ACCOUNTS, '{}')
 
     renderProvider()
@@ -108,7 +105,7 @@ describe('PortfolioProvider — unreadable stored data', () => {
 
   it('does not overwrite unreadable data when the version key is lost too', () => {
     // With no version key, initializeStore saves empty defaults unless it finds data.
-    seedValidStore()
+    seedStore()
     localStorage.removeItem(KEYS.VERSION)
     localStorage.setItem(KEYS.ACCOUNTS, '{')
 
@@ -121,7 +118,7 @@ describe('PortfolioProvider — unreadable stored data', () => {
 
 describe('PortfolioProvider — failed saves', () => {
   it('shows the storage-full message when a save fails, and clears it after the next successful save', () => {
-    seedValidStore()
+    seedStore()
     renderProvider()
     expect(screen.getByText('portfolio children')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -143,7 +140,7 @@ describe('PortfolioProvider — failed saves', () => {
   })
 
   it('keeps the app running with a save error when storage is full at startup', () => {
-    seedValidStore()
+    seedStore()
     // Portfolio keys only; a failed settings save is covered below.
     failWritesTo([KEYS.ACCOUNTS, KEYS.SNAPSHOTS, KEYS.TRANSACTIONS])
 
@@ -157,7 +154,7 @@ describe('PortfolioProvider — failed saves', () => {
 
 describe('SettingsProvider — failed saves (#106)', () => {
   it('shows the storage-full message instead of the crash screen, and clears it after the next successful save', () => {
-    seedValidStore()
+    seedStore()
     renderProvider()
 
     const setItem = failWritesTo([KEYS.SETTINGS])
@@ -175,7 +172,7 @@ describe('SettingsProvider — failed saves (#106)', () => {
   })
 
   it('shows nothing for a failed save that isn’t a full storage', () => {
-    seedValidStore()
+    seedStore()
     renderProvider()
     const realSetItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
@@ -207,25 +204,14 @@ describe('PortfolioProvider — deleting holdings and transactions', () => {
 
   /** #17's scenario: one account, two Apple holdings, a buy for each, a linked dividend and a deposit. */
   function seedTwoApples(type: Account['type'] = 'brokerage', income?: Transaction[]) {
-    const now = new Date().toISOString()
-    localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: now, updatedAt: now }))
-    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([
-      account('acc', type, [holding('apple-1', 'acc', 1200), holding('apple-2', 'acc', 400)]),
-    ]))
-    localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify([
+    seedStore({ accounts: [account('acc', type, [holding('apple-1', 'acc', 1200), holding('apple-2', 'acc', 400)])], transactions: [
       tx('deposit', 'acc', { type: 'deposit', amountPLN: 2000 }),
       tx('buy-1', 'acc', { instrument: 'Apple', ticker: 'AAPL', amountPLN: -1200 }),
       tx('buy-2', 'acc', { instrument: 'Apple', ticker: 'AAPL', amountPLN: -400 }),
       // Linked by id only: with a relatedTicker, startup's resolveDividendLinks
       // would re-point it at whichever AAPL holding comes last.
       ...(income ?? [tx('div-1', 'acc', { type: 'dividend', amountPLN: 55, relatedInstrument: 'Apple', relatedHoldingId: 'apple-1' })]),
-    ]))
-  }
-
-  // StrictMode double-invokes state updaters, so these also catch an impure one.
-  function renderStrict() {
-    return render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
+    ] })
   }
 
   const cashOf = (accounts: Account[]) => accounts[0].holdings.find((h) => h.isSynthetic)?.currentPrice
@@ -381,18 +367,7 @@ describe('PortfolioProvider — closing and reopening positions', () => {
     { id: 'buy', accountId: 'xtb', type: 'buy', date: '2026-01-10', amountPLN: -1000, quantity: 10, ticker: 'AAPL', externalId: 'buy', source: 'xtb_import', createdAt: now },
   ]
 
-  function seed() {
-    localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: now, updatedAt: now }))
-    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([
-      { id: 'xtb', name: 'XTB', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [apple, cdr] },
-    ]))
-    localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(seedLog))
-  }
-
-  function renderStrict() {
-    return render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
-  }
+  const seed = () => seedStore({ accounts: [makeAccount({ id: 'xtb', holdings: [apple, cdr] })], transactions: seedLog })
 
   const xtb = () => ctx.accounts[0]
   const cash = () => xtb().holdings.find((h) => h.isSynthetic)!.currentPrice
@@ -491,7 +466,7 @@ describe('PortfolioProvider — prices arriving after changes (#97)', () => {
   })
 
   it('applies prices to the accounts as they are now, keeping what changed meanwhile', () => {
-    seedValidStore()
+    seedStore()
     localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([
       { id: 'acc', name: 'Sample Broker', type: 'brokerage', createdAt: then, lastUpdated: then, holdings: [stock('a', 'AAA'), stock('b', 'BBB')] },
     ]))
@@ -525,13 +500,7 @@ describe('PortfolioProvider — prices arriving after changes (#97)', () => {
 })
 
 describe('PortfolioProvider — importing holdings (#208)', () => {
-  function seed(account: Account) {
-    const now = new Date().toISOString()
-    localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: now, updatedAt: now }))
-    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([account]))
-    localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-    localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  }
+  const seed = (account: Account) => seedStore({ accounts: [account] })
   const stored = (): Account[] => JSON.parse(localStorage.getItem(KEYS.ACCOUNTS)!)
   /** The account's own holdings, without the Cash row a brokerage account always gets. */
   const own = (account: Account) => account.holdings.filter((h) => !h.isSynthetic)
@@ -539,7 +508,7 @@ describe('PortfolioProvider — importing holdings (#208)', () => {
 
   it('updates and adds holdings once, even under StrictMode, and saves them', () => {
     seed(makeAccount({ holdings: [makeHolding({ id: 'kept', quantity: 10, currentPrice: 100 })] }))
-    render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
+    renderStrict()
 
     let result: { updated: number; added: number } | undefined
     act(() => {
@@ -559,7 +528,7 @@ describe('PortfolioProvider — importing holdings (#208)', () => {
 
   it('keeps a holding added by hand straight after an import', () => {
     seed(makeAccount())
-    render(<StrictMode><PortfolioProvider><Probe /></PortfolioProvider></StrictMode>)
+    renderStrict()
 
     act(() => {
       ctx.importHoldings(TEST_ACCOUNT_ID, [{ type: 'add', holding: newHolding }])

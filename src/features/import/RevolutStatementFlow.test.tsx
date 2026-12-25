@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { useEffect } from 'react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
-import { KEYS } from '@/storage/portfolioStore'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { HEADER, STATEMENT_PAGES, TX_HEADER } from '@/importers/revolutStatement.fixture'
 import { holdingsCheckNote } from '@/features/import/holdingsCheckApply'
 import { RevolutStatementFlow } from '@/features/import/RevolutStatementFlow'
@@ -12,6 +9,7 @@ import type { LayoutPage } from '@/importers/pdfText'
 import type { Holding } from '@/types'
 import { MemoryRouter } from 'react-router-dom'
 import { Activity } from '@/pages/Activity'
+import { makeAccount } from '@/test/builders'
 import { getRealizedPnL } from '@/domain/calculations'
 
 // The flow from a (made-up) statement to the done screen. The PDF reader is
@@ -23,34 +21,16 @@ vi.mock('@/importers/pdfText', () => ({
     pages.map((lines) => ({ images: [], lines: lines.map((text, i) => ({ cross: i, cells: [{ text, pos: 0 }] })) })),
 }))
 
-const NOW = '2026-11-01T00:00:00.000Z'
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
-
 const onComplete = vi.fn()
 function renderFlow() {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        <RevolutStatementFlow accountId="rev" file={new File([], 'statement.pdf')} onComplete={onComplete} onBack={vi.fn()} />
-      </SettingsProvider>
-    </PortfolioProvider>,
+  return renderInProviders(
+    <RevolutStatementFlow accountId="rev" file={new File([], 'statement.pdf')} onComplete={onComplete} onBack={vi.fn()} />,
   )
 }
 
 beforeEach(() => {
   pages = STATEMENT_PAGES
-  localStorage.clear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'rev', name: 'Revolut Crypto', type: 'crypto', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+  seedStore({ accounts: [makeAccount({ id: 'rev', name: 'Revolut Crypto', type: 'crypto' })] })
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
   onComplete.mockClear()
 })
@@ -215,13 +195,7 @@ describe('coins sold out during the statement', () => {
     expect(getRealizedPnL(portfolio.transactions)).toBe(before)
     view.unmount()
 
-    render(
-      <PortfolioProvider>
-        <SettingsProvider>
-          <MemoryRouter initialEntries={['/activity']}><Activity /></MemoryRouter>
-        </SettingsProvider>
-      </PortfolioProvider>,
-    )
+    renderInProviders(<MemoryRouter initialEntries={['/activity']}><Activity /></MemoryRouter>)
     const dotRows = (await screen.findAllByText('Polkadot')).map((el) => el.closest('tr')!)
     // Adjustments read as "Adjustment", not Send or Receive.
     const adjusted = screen.getAllByText('Adjustment').map((el) => el.closest('tr')!)

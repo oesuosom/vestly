@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
-import type { HistoryCoverage } from '@/domain/historyCoverage'
+import type { Account, DateRange, Holding, Transaction } from '@/types'
+import { dailyPricesUntil, priceHistory, type Histories } from '@/test/priceHistory'
 import { buildChartData, rangeChange, rangeFlows } from '@/components/charts/chartData'
 
 // Synthetic data only. "Today" is fixed so the ranges don't depend on the real date.
@@ -32,30 +31,12 @@ const fee = (trade: Transaction, amountPLN: number): Transaction => ({
   date: trade.date, amountPLN, source: 'revolut_crypto', affectsCash: false, createdAt: now,
 })
 
-/** Daily prices from `start` to yesterday: `from` until `moveFrom`, then a straight line to `to` (today's price). */
-function dailyPrices(start: string, from: number, to = from, moveFrom = start): HoldingPricePoint[] {
-  const days = differenceInDays(parseISO(TODAY), parseISO(start))
-  const moveDays = differenceInDays(parseISO(TODAY), parseISO(moveFrom))
-  return Array.from({ length: days }, (_, i) => {
-    const date = format(addDays(parseISO(start), i), 'yyyy-MM-dd')
-    const into = differenceInDays(parseISO(date), parseISO(moveFrom))
-    return { date, pricePLN: into <= 0 ? from : from + ((to - from) * into) / moveDays }
-  })
-}
+const dailyPrices = dailyPricesUntil(TODAY)
 
-function chart(accounts: Account[], transactions: Transaction[], dateRange: DateRange, histories: Record<string, HoldingPricePoint[]>) {
-  const historicalPrices: HistoricalPricesCache = {
-    histories: Object.entries(histories).map(([holdingId, prices]) => ({ holdingId, prices })),
-    fetchedAt: now,
-    expiresAt: now,
-  }
-  const coverage: HistoryCoverage = {
-    historiesMap: new Map(historicalPrices.histories.map((h) => [h.holdingId, h.prices])),
-    missing: [], noHistory: false, allFailed: false, yahooRefused: false, offProviders: [],
-  }
-  return buildChartData({ snapshots: [], accounts, transactions, dateRange, historicalPrices, coverage })
+function chart(accounts: Account[], transactions: Transaction[], dateRange: DateRange, histories: Histories) {
+  return buildChartData({ snapshots: [], accounts, transactions, dateRange, ...priceHistory(histories) })
 }
-const change = (accounts: Account[], transactions: Transaction[], dateRange: DateRange, histories: Record<string, HoldingPricePoint[]>) =>
+const change = (accounts: Account[], transactions: Transaction[], dateRange: DateRange, histories: Histories) =>
   rangeChange(chart(accounts, transactions, dateRange, histories), rangeFlows(accounts, transactions))!
 
 beforeEach(() => {

@@ -45,6 +45,15 @@ export default defineConfig([
   },
 
   {
+    // Shared test setup exports helpers next to small components; tests are
+    // never hot-reloaded.
+    files: ['src/test/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+
+  {
     // The recovery screen is shown when the storage layer itself is broken, so
     // it must not depend on it. Enforced here so the rule can't quietly rot.
     files: ['src/components/layout/RecoveryScreen.tsx'],

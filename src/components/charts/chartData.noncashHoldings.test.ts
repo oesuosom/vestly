@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
-import type { HistoryCoverage } from '@/domain/historyCoverage'
+import { differenceInDays, parseISO } from 'date-fns'
+import type { Account, DateRange, Holding, Transaction } from '@/types'
+import { dailyPricesUntil, priceHistory, type Histories } from '@/test/priceHistory'
 import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds } from '@/components/charts/chartData'
 import { buildBondBuyTransaction } from '@/domain/transactions'
 import { moveToClosed, planClose } from '@/domain/closePosition'
@@ -39,34 +39,10 @@ function cashAccount(holdings: Holding[], transactions: Transaction[], extra: Pa
   return { id, name: 'Demo Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [cash, ...holdings], ...extra }
 }
 
-/** Daily prices from `start` to yesterday: flat at `from`, or a straight line to `to` from `moveFrom`. */
-function dailyPrices(start: string, from: number, to = from, moveFrom = start): HoldingPricePoint[] {
-  const days = differenceInDays(parseISO(TODAY), parseISO(start))
-  const moveDays = differenceInDays(parseISO(TODAY), parseISO(moveFrom))
-  return Array.from({ length: days }, (_, i) => {
-    const date = format(addDays(parseISO(start), i), 'yyyy-MM-dd')
-    const into = differenceInDays(parseISO(date), parseISO(moveFrom))
-    return { date, pricePLN: into <= 0 ? from : from + ((to - from) * into) / moveDays }
-  })
-}
-
-type Histories = Record<string, HoldingPricePoint[]>
-function coverageOf(histories: Histories, missing: Holding[] = []): { historicalPrices: HistoricalPricesCache; coverage: HistoryCoverage } {
-  const historicalPrices: HistoricalPricesCache = {
-    histories: Object.entries(histories).map(([holdingId, prices]) => ({ holdingId, prices })),
-    fetchedAt: now,
-    expiresAt: now,
-  }
-  const coverage: HistoryCoverage = {
-    historiesMap: new Map(historicalPrices.histories.filter((h) => !missing.some((m) => m.id === h.holdingId)).map((h) => [h.holdingId, h.prices])),
-    missing: missing.map((h) => ({ holding: h, off: [] })),
-    noHistory: false, allFailed: false, yahooRefused: false, offProviders: [],
-  }
-  return { historicalPrices, coverage }
-}
+const dailyPrices = dailyPricesUntil(TODAY)
 
 function change(accounts: Account[], transactions: Transaction[], dateRange: DateRange, histories: Histories = {}, missing: Holding[] = []) {
-  const { historicalPrices, coverage } = coverageOf(histories, missing)
+  const { historicalPrices, coverage } = priceHistory(histories, missing)
   const points = buildChartData({ snapshots: [], accounts, transactions, dateRange, historicalPrices, coverage })
   return rangeChange(points, rangeFlows(accounts, transactions, skippedHoldingIds(coverage)))!
 }
@@ -275,7 +251,7 @@ describe('a stock bought and sold before the first import, so it was never a hol
   const xtb = { ticker: 'OLD', instrument: 'Demo Old', quantity: 10, source: 'xtb_import' as const }
   const log = (salePLN: number) => [deposit(OPENED, 2000), row('buy', '2026-09-25', -1000, xtb), row('sell', '2026-11-15', salePLN, xtb)]
   const valueOn = (accounts: Account[], txs: Transaction[], date: string, histories: Histories = {}) =>
-    buildChartData({ snapshots: [], accounts, transactions: txs, dateRange: '3M', ...coverageOf(histories) }).find((p) => p.date === date)?.totalValue
+    buildChartData({ snapshots: [], accounts, transactions: txs, dateRange: '3M', ...priceHistory(histories) }).find((p) => p.date === date)?.totalValue
 
   it('is worth what it cost while held, so buying it is no loss and selling it no gain', () => {
     const txs = log(1000)

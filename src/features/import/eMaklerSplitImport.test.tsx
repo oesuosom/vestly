@@ -1,26 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect } from 'react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
 import { loadSplitLookups } from '@/storage/splitStorage'
 import { resetSplitLookupFailures } from '@/services/market-data/splitLookup'
+import { makeAccount, makeHolding } from '@/test/builders'
 import { EMaklerImportFlow } from './EMaklerImportFlow'
 
 // #128: an eMakler import of a stock that split after it was bought. 10
 // made-up shares bought for 1,000 PLN on 2 Jan, a 2-for-1 split on 6 Jan, and
 // 20 held today. Made-up instrument, ticker, amounts and account only.
-
-const NOW = '2026-11-01T00:00:00.000Z'
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
 
 /** eMakler's files are windows-1250; these lines are plain ASCII, so each character is its byte. */
 const csv = (name: string, lines: string[]) =>
@@ -46,13 +36,11 @@ const fetchMock = vi.fn(async (input: unknown) => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  seedStore({
+    accounts: [makeAccount({ id: 'mb' })],
+    settings: { nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true } },
+  })
   resetSplitLookupFailures()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'mb', name: 'Broker M', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  localStorage.setItem(KEYS.SETTINGS, JSON.stringify({ nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true } }))
   splitsAnswer = [{ date: '2026-01-06', split: '2.000000/1.000000' }]
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
@@ -65,14 +53,7 @@ afterEach(() => {
 async function openPreview({ ordersOnly = false } = {}) {
   const files: { file: File; type: 'portfolio' | 'order_history' }[] = [{ file: ordersFile(), type: 'order_history' }]
   if (!ordersOnly) files.unshift({ file: portfolioFile(), type: 'portfolio' })
-  render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        <EMaklerImportFlow accountId="mb" accountName="Broker M" files={files} onComplete={vi.fn()} onBack={vi.fn()} />
-      </SettingsProvider>
-    </PortfolioProvider>,
-  )
+  renderInProviders(<EMaklerImportFlow accountId="mb" accountName="Broker M" files={files} onComplete={vi.fn()} onBack={vi.fn()} />)
   return screen.findByPlaceholderText('e.g. AAA')
 }
 
@@ -127,19 +108,10 @@ describe('an eMakler import of a stock that split since it was bought (#128)', (
 
 describe('an eMakler order history for a holding already held (#175)', () => {
   it('shows the holding’s category as the rest of the app writes it: “ETF”', async () => {
-    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{
-      id: 'mb', name: 'Broker M', type: 'brokerage', createdAt: NOW, lastUpdated: NOW,
-      holdings: [{
-        id: 'h1', accountId: 'mb', name: 'EXAMPLE SA', ticker: 'EXMP', exchange: 'PL', category: 'etf',
-        quantity: 20, purchasePrice: 50, currentPrice: 55, purchaseDate: '2026-01-02', createdAt: NOW, updatedAt: NOW,
-      }],
-    }]))
-    render(
-      <PortfolioProvider>
-        <SettingsProvider>
-          <EMaklerImportFlow accountId="mb" accountName="Broker M" files={[{ file: ordersFile(), type: 'order_history' }]} onComplete={vi.fn()} onBack={vi.fn()} />
-        </SettingsProvider>
-      </PortfolioProvider>,
+    const held = makeHolding({ accountId: 'mb', name: 'EXAMPLE SA', ticker: 'EXMP', exchange: 'PL', category: 'etf', quantity: 20 })
+    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([makeAccount({ id: 'mb', holdings: [held] })]))
+    renderInProviders(
+      <EMaklerImportFlow accountId="mb" accountName="Broker M" files={[{ file: ordersFile(), type: 'order_history' }]} onComplete={vi.fn()} onBack={vi.fn()} />,
     )
     // With the order history alone, a held stock's row shows the holding as it stands.
     const row = (await screen.findByText('EXAMPLE SA')).closest('tr')!

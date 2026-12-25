@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
-import { KEYS } from '@/storage/portfolioStore'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { cashOperationsCSV, type CashOpRow } from '@/importers/xtbStatement.fixture'
 import type { UnmatchedRow, UnresolvedRow } from '@/importers/xtbPostProcessing'
-import { makeAccount, TEST_NOW } from '@/test/builders'
+import { makeAccount } from '@/test/builders'
 import { UnmatchedStep, type UnmatchedConfirmPayload } from './XTBReconcileSteps'
 import { XTBTransactionFlow } from './XTBTransactionFlow'
 
@@ -45,38 +42,21 @@ const ROWS: CashOpRow[] = [
   ['Deposit', '', '', '', '2026-02-01 08:00:00', 500, '90000001', 'Deposit', 'My Trades', ''],
 ]
 
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
-
 describe('creating the missing holdings after an XTB import', () => {
   beforeEach(() => {
-    localStorage.clear()
-    localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: TEST_NOW, updatedAt: TEST_NOW }))
-    localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([makeAccount({ id: 'xtb' })]))
-    localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-    localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+    seedStore({ accounts: [makeAccount({ id: 'xtb' })] })
     // No price or rate requests are expected; fail loudly if one is made.
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
   })
 
   async function importUpToHoldings() {
-    render(
-      <PortfolioProvider>
-        <SettingsProvider>
-          <Spy />
-          <XTBTransactionFlow
-            accountId="xtb"
-            file={new File([cashOperationsCSV(ROWS)], 'cash_operations.csv', { type: 'text/csv' })}
-            onComplete={vi.fn()}
-            onBack={vi.fn()}
-          />
-        </SettingsProvider>
-      </PortfolioProvider>,
+    renderInProviders(
+      <XTBTransactionFlow
+        accountId="xtb"
+        file={new File([cashOperationsCSV(ROWS)], 'cash_operations.csv', { type: 'text/csv' })}
+        onComplete={vi.fn()}
+        onBack={vi.fn()}
+      />,
     )
     fireEvent.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }))
     await screen.findByRole('button', { name: /^Create \d+ holdings?$/ })

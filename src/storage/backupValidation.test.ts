@@ -1,25 +1,10 @@
+import '@/test/memoryStorage'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { validateBackup, applyBackup, BACKUP_KEY_MAP } from './backupValidation'
 import { migrateSettings } from '@/context/SettingsContext'
 import { contributionStatus } from '@/domain/contributions'
 import type { Account } from '@/types'
 import { HISTORICAL_PRICES_STORAGE_KEY } from './historicalPriceStorage'
-
-// Tests run in the `node` environment (see vite.config.ts), which has no
-// localStorage. A minimal in-memory stub is enough here and avoids adding jsdom
-// for two suites — it is a real class so `Storage.prototype` can be spied on,
-// which is how the rollback tests force a mid-write failure.
-class MemoryStorage {
-  #data = new Map<string, string>()
-  getItem(key: string): string | null { return this.#data.get(key) ?? null }
-  setItem(key: string, value: string): void { this.#data.set(key, String(value)) }
-  removeItem(key: string): void { this.#data.delete(key) }
-  clear(): void { this.#data.clear() }
-  get length(): number { return this.#data.size }
-  key(index: number): string | null { return [...this.#data.keys()][index] ?? null }
-}
-Object.defineProperty(globalThis, 'Storage', { value: MemoryStorage, configurable: true })
-Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true })
 
 const holding = {
   id: 'h1', accountId: 'a1', name: 'Example Corp', category: 'stock',

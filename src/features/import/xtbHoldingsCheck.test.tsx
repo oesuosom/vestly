@@ -1,35 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect } from 'react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
 import { differencesStatementSheets, xtbStatementFile } from '@/importers/xtbStatement.fixture'
+import { makeAccount } from '@/test/builders'
 import { XTBTransactionFlow } from './XTBTransactionFlow'
 
 // The flow from upload to the holdings check, on the synthetic statement.
 // "Differences": SPIN free shares, SMPL short of XTB by 2, FOOI gone at XTB,
 // MUST more in Vestly; ACME (merged lots), EXGL, PRZK and VBLD match.
 
-const NOW = '2026-11-01T00:00:00.000Z'
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
-
 function renderFlow(file: File) {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        <XTBTransactionFlow accountId="xtb" file={file} onComplete={vi.fn()} onBack={vi.fn()} />
-      </SettingsProvider>
-    </PortfolioProvider>,
-  )
+  return renderInProviders(<XTBTransactionFlow accountId="xtb" file={file} onComplete={vi.fn()} onBack={vi.fn()} />)
 }
 
 const fetchMock = vi.fn(async (url: string) => {
@@ -44,11 +27,7 @@ function setup({ nbp = true } = {}) {
 }
 
 beforeEach(() => {
-  localStorage.clear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'xtb', name: 'Demo Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+  seedStore({ accounts: [makeAccount({ id: 'xtb', name: 'Demo Broker' })] })
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
 })

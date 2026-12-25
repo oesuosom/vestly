@@ -211,6 +211,13 @@ makeBuy({ ticker: 'EXMP', quantity: 5 })   // also makeTransaction, makeSell, ma
 
 Ids count up per file (`h1`, `t1`…), so records built without one never collide. `src/domain` uses the builders throughout; older tests elsewhere still build their own records and move over when a change touches them.
 
+### Shared setup
+
+- `@/test/portfolioHarness`: `seedStore({ accounts, transactions, settings })` saves a portfolio in the browser storage, `renderInProviders(…)` renders inside the app's real providers, and `portfolio` is what they hold now. Used by the import tests.
+- `@/test/pages`: renders Overview and the account page on a mocked portfolio, on a fixed day.
+- `@/test/priceHistory`: daily prices and the price history the chart takes.
+- `@/test/memoryStorage`: import it to give a test that runs in Node a `localStorage`.
+
 ### PDF imports
 
 `src/test/pdfs` holds two made-up XTB order confirmations, one upright and one sideways (text turned a quarter turn, as XTB sends most of them), each two pages long: a green buy and a red sale in PLN, then a green buy in USD on page two. Their orders are the made-up ones in `src/importers/xtbConfirmation.fixture.ts`. `xtbConfirmationPdf.ts` writes them; after changing it, run `npm run test-pdfs`, or a test fails while the files differ. Tests that read them with the real pdf.js import `@/test/pdfs/pdfjsWorker` first.
