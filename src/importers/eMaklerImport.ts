@@ -95,9 +95,16 @@ function inferCategory(name: string): 'stock' | 'etf' {
  * currency/date pairs once per holding *and* once per order row, and each miss
  * can cost two chained NBP requests (single-date 404 → 14-day range). Caching
  * the promise rather than the value also means concurrent callers share one
- * in-flight request.
+ * in-flight request. Misses are forgotten when the next import starts
+ * (`forgetRateMisses`), so a file can be tried again without a reload.
  */
 const rateCache = new Map<string, Promise<{ rate: number; resolved: boolean }>>()
+const rateMisses = new Set<string>()
+
+function forgetRateMisses(): void {
+  for (const key of rateMisses) rateCache.delete(key)
+  rateMisses.clear()
+}
 
 function resolveRate(
   currency: string,
@@ -111,7 +118,10 @@ function resolveRate(
   const key = `${currency}|${purchaseDate.slice(0, 10)}|${providers}`
   const hit = rateCache.get(key)
   if (hit) return hit
-  const pending = resolveRateUncached(currency, purchaseDate, settings)
+  const pending = resolveRateUncached(currency, purchaseDate, settings).then((found) => {
+    if (!found.resolved) rateMisses.add(key)
+    return found
+  })
   rateCache.set(key, pending)
   return pending
 }
@@ -230,6 +240,7 @@ export async function buildEMaklerImport(
   existingOrderKeys: Set<string>,
   settings?: ProviderSettings,
 ): Promise<EMaklerImportResult> {
+  forgetRateMisses()
   const warnings: string[] = unknownMarketWarnings([...portfolioRows, ...orderRows])
   let duplicatesSkipped = 0
   const today = todayISO()
@@ -280,8 +291,8 @@ export async function buildEMaklerImport(
       })
     }
 
-    const transactions = await buildTransactionData(freshOrderRows, settings)
-    return { holdings, transactions, duplicatesSkipped, warnings }
+    const { transactions, leftOut } = await buildTransactionData(freshOrderRows, settings)
+    return { holdings, transactions, duplicatesSkipped, warnings: [...warnings, ...leftOut] }
   }
 
   // ── Case: portfolio (± orders) ───────────────────────────────────────────
@@ -333,8 +344,8 @@ export async function buildEMaklerImport(
     })
   }
 
-  const transactions = await buildTransactionData(freshOrderRows, settings)
-  return { holdings, transactions, duplicatesSkipped, warnings }
+  const { transactions, leftOut } = await buildTransactionData(freshOrderRows, settings)
+  return { holdings, transactions, duplicatesSkipped, warnings: [...warnings, ...leftOut] }
 }
 
 // ─────────────────────────────────────────
@@ -488,17 +499,41 @@ export function withSplits(h: EMaklerHoldingResult, splits: readonly StockSplit[
 // Transaction data builder (shared by both paths)
 // ─────────────────────────────────────────
 
+/**
+ * The orders as log rows, in PLN. An instrument with an order whose exchange
+ * rate can't be found gets none of its orders recorded, with a warning in
+ * `leftOut`: at 0 PLN a sale would read as a total loss for good, since an
+ * imported order is never read again, and only some of its orders would leave
+ * the wrong number of units. Importing the file again later adds them.
+ */
 async function buildTransactionData(
   orderRows: EMaklerOrderRow[],
   settings?: ProviderSettings,
-): Promise<EMaklerTransactionData[]> {
-  const result: EMaklerTransactionData[] = []
+): Promise<{ transactions: EMaklerTransactionData[]; leftOut: string[] }> {
+  const rates = new Map<EMaklerOrderRow, number>()
+  const missing = new Map<string, { order: EMaklerOrderRow; days: Set<string> }>()
   for (const order of orderRows) {
-    const orderDate = order.date.slice(0, 10)
-    const { rate } = await resolveRate(order.currency, orderDate, settings)
-    const pricePLN = rate ? order.price * rate : 0
+    const day = order.date.slice(0, 10)
+    const { rate, resolved } = await resolveRate(order.currency, day, settings)
+    rates.set(order, rate)
+    if (resolved) continue
+    const key = holdingKey(order)
+    const known = missing.get(key) ?? { order, days: new Set() }
+    known.days.add(day)
+    missing.set(key, known)
+  }
+  const leftOut = [...missing].map(([key, { order, days }]) => {
+    const n = orderRows.filter((o) => holdingKey(o) === key).length
+    const orders = n === 1 ? "1 order isn't" : `${n} orders aren't`
+    return `No ${order.currency}/PLN rate for ${order.name} on ${[...days].sort().join(', ')}, so its ${orders} imported. Import the file again later to add ${n === 1 ? 'it' : 'them'}.`
+  })
+
+  const transactions: EMaklerTransactionData[] = []
+  for (const order of orderRows) {
+    if (missing.has(holdingKey(order))) continue
+    const pricePLN = order.price * rates.get(order)!
     const gross = pricePLN * order.quantityExecuted
-    result.push({
+    transactions.push({
       deduplicationKey: order.deduplicationKey,
       date: order.date,
       name: order.name,
@@ -512,5 +547,5 @@ async function buildTransactionData(
       pricePerUnitOriginal: order.price,
     })
   }
-  return result
+  return { transactions, leftOut }
 }

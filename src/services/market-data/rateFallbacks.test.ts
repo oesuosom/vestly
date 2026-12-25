@@ -199,7 +199,10 @@ describe('eMakler purchase-date rate', () => {
     const { holdings, warnings } = await buildEMaklerImport([row], [order], new Set(), DEFAULT_SETTINGS)
 
     expect(holdings[0]).toMatchObject({ purchasePrice: 0, status: 'missing_cost_basis' })
-    expect(warnings).toEqual(['Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.'])
+    expect(warnings).toEqual([
+      'Could not resolve USD/PLN rate for SAMPLE CORP on 2026-03-09. Enter purchase price manually.',
+      expect.stringContaining("its 1 order isn't imported"),
+    ])
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('/today/'))).toEqual([])
   })
 })

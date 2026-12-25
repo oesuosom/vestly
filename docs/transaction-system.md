@@ -224,7 +224,7 @@ Fee rows carry the coin in `relatedInstrument`/`relatedTicker` (Activity shows i
 
 ## eMakler
 
-[`eMaklerParser.ts`](../src/importers/eMaklerParser.ts) reads CP1250-encoded CSV; [`eMaklerImport.ts`](../src/importers/eMaklerImport.ts) diffs the parsed portfolio against existing holdings and converts order history into transactions, using NBP rates for historical PLN conversion. Each order's key is its transaction's `externalId`, read back from the transaction log (`importedEMaklerOrderKeys`), so re-imports dedup across files. A row for an instrument the account holds carries that holding's ticker, so it lands in the holding's position.
+[`eMaklerParser.ts`](../src/importers/eMaklerParser.ts) reads CP1250-encoded CSV; [`eMaklerImport.ts`](../src/importers/eMaklerImport.ts) diffs the parsed portfolio against existing holdings and converts order history into transactions, using NBP rates for historical PLN conversion. Each order's key is its transaction's `externalId`, read back from the transaction log (`importedEMaklerOrderKeys`), so re-imports dedup across files. When an order's exchange rate can't be found, none of that instrument's orders are recorded and the preview says so: importing the file again later adds them. A row for an instrument the account holds carries that holding's ticker, so it lands in the holding's position.
 
 ### Holdings missing from a file
 
