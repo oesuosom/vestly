@@ -148,6 +148,13 @@ describe('computeUnmatchedInstruments', () => {
     expect(computeUnmatchedInstruments(after, accounts, 'xtb').matched.map((r) => r.ticker)).toEqual(['PKN'])
   })
 
+  it('does not propose a holding again when it was created without a ticker', () => {
+    const fund = makeHolding({ name: 'Example Fund', ticker: undefined })
+    const buy = makeTx({ ticker: undefined, instrument: 'Example Fund' })
+    expect(computeUnmatchedInstruments([buy], [makeAccount('xtb', [])], 'xtb').unresolved).toHaveLength(1)
+    expect(computeUnmatchedInstruments([buy], [makeAccount('xtb', [fund])], 'xtb').unresolved).toEqual([])
+  })
+
   it('nets unresolved instruments the same way', () => {
     const unknown = (overrides: Partial<Transaction>) => makeTx({ ticker: undefined, instrument: 'Some Unknown Fund', ...overrides })
     const transactions = [

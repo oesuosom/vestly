@@ -131,10 +131,13 @@ export function computeUnmatchedInstruments(
   const account = accounts.find(a => a.id === accountId)
   const existingTickers = new Set<string>()
   const holdingNameMap = new Map<string, string>()
+  // Holdings created without a ticker ("or leave blank"): only the name says they're held.
+  const heldWithoutTicker = new Set<string>()
   if (account) {
     for (const h of account.holdings) {
       if (h.ticker) existingTickers.add(h.ticker.toUpperCase())
       if (h.ticker) holdingNameMap.set(h.name.toLowerCase(), h.ticker.toUpperCase())
+      else heldWithoutTicker.add(h.name.toLowerCase())
     }
   }
 
@@ -184,7 +187,7 @@ export function computeUnmatchedInstruments(
     if (!effectiveTicker) {
       // Truly unresolved — collect by instrument name
       const key = t.instrument ?? ''
-      if (!key) continue
+      if (!key || heldWithoutTicker.has(key.toLowerCase())) continue
       const prev = byInstrument.get(key)
       if (prev) prev.rows.push(t)
       else byInstrument.set(key, { instrument: key, rows: [t] })
