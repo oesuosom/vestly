@@ -64,7 +64,7 @@ export function Sidebar({ onImportClick, onOpenSettings }: SidebarProps) {
             shortcutKey="S"
           />
         </div>
-        <AnimatedButton theme="light" mode="auto" onClick={onImportClick} />
+        <AnimatedButton onClick={onImportClick} />
       </div>
 
       {/* SidebarFooter */}

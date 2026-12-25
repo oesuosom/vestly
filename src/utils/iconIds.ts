@@ -10,7 +10,7 @@
  *
  * Add an entry for every icon rename that changes a registry key.
  */
-export const ICON_ID_RENAMES: Record<string, string> = {
+const ICON_ID_RENAMES: Record<string, string> = {
   'chart-3':        'chart',
   'wallet-5':       'wallet-3',
   'bank':           'credit-card',

@@ -568,7 +568,6 @@ export function Activity() {
             <DatePickerInput
               value={dateRange}
               onChange={setDateRange}
-              triggerVariant="button"
               showPanel
               placeholder="All Time"
               disabled={noTransactions}

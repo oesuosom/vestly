@@ -3,9 +3,10 @@ import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holdin
 import { getHistoryCoverage, missingHistoryMessage, noHistoryMessage, offProvidersFor } from './historyCoverage'
 import { buildChartData } from '@/components/charts/chartData'
 import { makeAccount, makeHolding, TEST_NOW } from '@/test/builders'
+import { todayISO } from '@/utils/today'
 
 // Synthetic data only.
-const today = new Date().toISOString().slice(0, 10)
+const today = todayISO()
 
 /** One unit bought at 100 on 1 Jan, now at 200. */
 const holding = (fields: Partial<Holding>): Holding =>

@@ -599,7 +599,6 @@ export function EMaklerImportFlow({
                               <div className="h-11">
                                 <Dropdown
                                   variant="cell"
-                                  portal
                                   value={categoryOverrides[i] ?? h?.category ?? 'stock'}
                                   onChange={(v) => setCategoryOverrides((prev) => ({ ...prev, [i]: v as 'stock' | 'etf' }))}
                                   options={CATEGORY_OPTIONS}

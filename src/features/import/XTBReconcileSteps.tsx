@@ -172,7 +172,6 @@ export function UnmatchedStep({
                         <div className="h-11">
                           <Dropdown
                             variant="cell"
-                            portal
                             value={matchedCategories.get(row.ticker) ?? 'stock'}
                             onChange={(v) =>
                               setMatchedCategories((prev) => {
@@ -244,7 +243,6 @@ export function UnmatchedStep({
                         <div className="h-11">
                           <Dropdown
                             variant="cell"
-                            portal
                             placeholder="—"
                             value={exchangeOverrides.get(row.instrument) ?? ''}
                             onChange={(v) =>
@@ -262,7 +260,6 @@ export function UnmatchedStep({
                         <div className="h-11">
                           <Dropdown
                             variant="cell"
-                            portal
                             value={unresolvedCategories.get(row.instrument) ?? 'stock'}
                             onChange={(v) =>
                               setUnresolvedCategories((prev) => {

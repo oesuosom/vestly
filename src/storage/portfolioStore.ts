@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from '@/types'
 import type { OfficialLimits } from '@/domain/contributionLimits'
-import { migrateIfNeeded, migrateLegacyExchangeCodes } from './migrations'
+import { migrateLegacyExchangeCodes } from './migrations'
 import { loadHistoricalPricesCache, removeOldHistoricalPriceKeys, saveHistoricalPricesCache } from './historicalPriceStorage'
 
 /**
@@ -165,11 +165,14 @@ function writeCacheKey<T>(key: string, value: T): void {
   }
 }
 
+/** The version stamped on stored data, and so on every backup. */
+const SCHEMA_VERSION = '5.0.0'
+
 /** Read the full portfolio store from all localStorage keys. */
 export function getStore(): PortfolioStore {
   return {
     version: readKey<SchemaVersion>(KEYS.VERSION, {
-      version: '1.0.0',
+      version: SCHEMA_VERSION,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }),
@@ -210,11 +213,8 @@ function saveSchemaVersion(version: SchemaVersion): void {
 }
 
 /**
- * Migrate legacy snapshots:
- * 1. Remove the `realEstate` key from allocation (old schema remnant).
- * 2. Drop empty snapshots (totalValue === 0 AND accountValues is empty).
- *
- * Reads from localStorage, cleans in memory, writes back only if changed.
+ * Drop empty snapshots (totalValue === 0 AND accountValues is empty).
+ * Writes back only if there were any.
  */
 export function migrateSnapshots(): void {
   const raw = localStorage.getItem(KEYS.SNAPSHOTS)
@@ -229,32 +229,8 @@ export function migrateSnapshots(): void {
 
   if (!Array.isArray(snapshots) || snapshots.length === 0) return
 
-  let changed = false
-
-  // Pass 1 — strip realEstate from allocation objects. A snapshot with no
-  // allocation object is left as it is: throwing here blocks startup for the
-  // whole store over one malformed record.
-  const cleaned = snapshots.map((s) => {
-    const alloc = s.allocation as Record<string, number> | undefined
-    if (typeof alloc === 'object' && alloc !== null && 'realEstate' in alloc) {
-      changed = true
-      const { realEstate: _removed, ...rest } = alloc
-      return { ...s, allocation: rest as Snapshot['allocation'] }
-    }
-    return s
-  })
-
-  // Pass 2 — remove empty snapshots (totalValue === 0 AND no account values)
-  const filtered = cleaned.filter((s) => {
-    const isEmpty =
-      s.totalValue === 0 && Object.keys(s.accountValues ?? {}).length === 0
-    if (isEmpty) changed = true
-    return !isEmpty
-  })
-
-  if (changed) {
-    saveSnapshots(filtered)
-  }
+  const kept = snapshots.filter((s) => s.totalValue !== 0 || Object.keys(s.accountValues ?? {}).length > 0)
+  if (kept.length !== snapshots.length) saveSnapshots(kept)
 }
 
 /** The saved Overview insights; anything else under the key (e.g. the one-entry shape before #136) reads as none. */
@@ -351,12 +327,7 @@ export function initializeStore(): void {
       localStorage.getItem(KEYS.ACCOUNTS) !== null ||
       localStorage.getItem(KEYS.TRANSACTIONS) !== null
 
-    // Stamp 2.0.0 — NOT 1.0.0 — so the 1→2 migration, which resets the
-    // transaction log, can never run here. This matters when the version key
-    // was lost (partial localStorage corruption) while real data survived;
-    // stamping 1.0.0 would wipe ft_transactions on the next launch. The
-    // idempotent 2→3 settings backfill still applies below.
-    saveSchemaVersion({ version: '2.0.0', createdAt: now, updatedAt: now })
+    saveSchemaVersion({ version: SCHEMA_VERSION, createdAt: now, updatedAt: now })
 
     if (!hasExistingData) {
       saveAccounts([])
@@ -370,21 +341,7 @@ export function initializeStore(): void {
     }
   }
 
-  // Run migrations on existing data
   migrateSnapshots()
-
-  // Run schema version migrations
-  const store = getStore()
-  const migrated = migrateIfNeeded(store)
-  if (migrated.version.version !== store.version.version) {
-    saveSchemaVersion(migrated.version)
-    saveTransactions(migrated.transactions)
-    saveSettings(migrated.settings)
-    // Accounts are persisted too — the 3→4 iconId rename rewrites them, and
-    // without this the migrated value is computed and then thrown away.
-    saveAccounts(migrated.accounts)
-  }
-
   removeOldKeys()
   migrateExchangeCodes()
 }
@@ -395,16 +352,13 @@ export function initializeStore(): void {
  */
 const OLD_EMAKLER_ORDER_KEYS = 'ft_emakler_order_keys'
 
-/**
- * Earlier price caches: one that was never written to, and the one from before
- * holdings had their own price currency (see priceFetcher's CACHE_KEY).
- */
-const OLD_PRICE_CACHE_KEYS = ['ft_price_cache', 'ft_price_cache_v2']
+/** The price cache from before holdings had their own price currency (see priceFetcher's CACHE_KEY). */
+const OLD_PRICE_CACHE_KEY = 'ft_price_cache_v2'
 
 /** Remove keys earlier versions wrote that nothing reads any more, so they don't take up space. */
 function removeOldKeys(): void {
   try {
-    for (const key of OLD_PRICE_CACHE_KEYS) localStorage.removeItem(key)
+    localStorage.removeItem(OLD_PRICE_CACHE_KEY)
     localStorage.removeItem(OLD_EMAKLER_ORDER_KEYS)
     removeOldHistoricalPriceKeys()
   } catch {

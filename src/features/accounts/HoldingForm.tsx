@@ -121,7 +121,6 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
                   options={CATEGORY_OPTIONS}
                   value={field.value}
                   onChange={field.onChange}
-                  portal
                 />
               )}
             />
@@ -149,7 +148,6 @@ export function HoldingForm({ onSubmit, onCancel, defaultValues, transactionBack
                   options={EXCHANGE_OPTIONS}
                   value={field.value}
                   onChange={field.onChange}
-                  portal
                 />
               )}
             />

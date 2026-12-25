@@ -10,7 +10,6 @@ import {
   DEFAULT_ALLOCATION_GROUPS,
   DEFAULT_SETTINGS,
   type AllocationGroup,
-  type AllocationTargets,
   type ExchangeRateProviderId,
   type InstrumentAlias,
   type PriceProviderId,
@@ -50,26 +49,13 @@ const SettingsContext = createContext<SettingsContextValue | null>(null)
  */
 export function migrateSettings(raw: string): Settings {
   const { timezone: _timezone, ...parsed } = JSON.parse(raw) as Settings & {
-    allocationTargets?: AllocationTargets
     timezone?: unknown
   }
-
-  // Migrate old allocationTargets → allocationGroups
-  const allocationGroups = parsed.allocationGroups ?? (
-    parsed.allocationTargets
-      ? [
-          { id: 'bonds',  name: 'Bonds',  categories: ['bond']         as const, target: parsed.allocationTargets.bonds  },
-          { id: 'equity', name: 'Equity', categories: ['stock', 'etf'] as const, target: parsed.allocationTargets.stocks },
-          { id: 'cash',   name: 'Cash',   categories: ['cash']         as const, target: parsed.allocationTargets.cash   },
-          { id: 'crypto', name: 'Crypto', categories: ['crypto']       as const, target: parsed.allocationTargets.crypto },
-        ]
-      : DEFAULT_ALLOCATION_GROUPS
-  )
 
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
-    allocationGroups,
+    allocationGroups: parsed.allocationGroups ?? DEFAULT_ALLOCATION_GROUPS,
     priceProvider: { ...DEFAULT_SETTINGS.priceProvider, ...parsed.priceProvider },
     exchangeRateProvider: { ...DEFAULT_SETTINGS.exchangeRateProvider, ...parsed.exchangeRateProvider },
     userAvatar: isImageDataUrl(parsed.userAvatar) ? parsed.userAvatar : undefined,

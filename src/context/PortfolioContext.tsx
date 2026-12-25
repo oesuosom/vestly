@@ -230,21 +230,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const loadedSnapshots = readStoredArray<Snapshot>(KEYS.SNAPSHOTS)
       const loadedTransactions = readStoredArray<Transaction>(KEYS.TRANSACTIONS)
 
-      // Migrate old "yyyy-MM" snapshot dates to "yyyy-MM-01"
-      const migratedSnapshots = loadedSnapshots.map((s) =>
-        s.date.length === 7 ? { ...s, date: `${s.date}-01` } : s
-      )
-
-      // Migrate: receive transactions were historically stored with negative amountPLN
-      // (cost basis as money-out). Correct sign to positive (incoming asset value).
-      const migratedTransactions = loadedTransactions.map((t) =>
-        t.type === 'receive' && t.amountPLN < 0 ? { ...t, amountPLN: -t.amountPLN } : t
-      )
-
       // Re-resolve dividend links on startup so any previously imported transactions
       // that weren't linked (e.g. dividends imported before the holding existed) get
       // linked immediately without requiring any user action.
-      const relinkedOnInit = resolveDividendLinks(migratedTransactions, loadedAccounts)
+      const relinkedOnInit = resolveDividendLinks(loadedTransactions, loadedAccounts)
 
       // Backfill bond buy transactions for any bond holdings that don't yet have one.
       // Idempotent: externalId guard means this is a no-op after the first run.
@@ -273,7 +262,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       // Upsert today's snapshot from the fully refreshed accounts — computing
       // it from raw loadedAccounts would bake stale synthetic-cash values into
       // the persisted snapshot.
-      const updatedSnapshots = upsertTodaySnapshot(migratedSnapshots, accountsWithCash)
+      const updatedSnapshots = upsertTodaySnapshot(loadedSnapshots, accountsWithCash)
       persist(KEYS.SNAPSHOTS, () => saveSnapshots(updatedSnapshots))
 
       setAccounts(accountsWithCash)

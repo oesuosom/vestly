@@ -1,102 +1,39 @@
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import "./gradientBorder.css";
 
-export type GradientBorderMode = "static" | "animated" | "cursor" | "auto";
-export type GradientType = "conic" | "linear";
+const START_ANGLE = 135;
+const SECONDS_PER_TURN = 6;
 
 type Props = {
-  mode: GradientBorderMode;
-  gradientType?: GradientType;
-  /** Tailwind padding class that sets the visual border thickness e.g. "p-px" */
-  borderWidth?: string;
-  /** Pixel offset subtracted from borderRadius for the inner div — defaults to 1 */
-  borderOffset?: number;
-  borderRadius?: number;
-  colors?: string[];
-  animationDuration?: number;
-  staticAngle?: number;
-  children: React.ReactNode;
-  className?: string;
-  style?: CSSProperties;
-  innerClassName?: string;
-  innerStyle?: CSSProperties;
-  innerBackground?: string;
-  /** Solid base color painted under the gradient — lets the gradient act as a highlight layer */
+  /** The gradient's colour stops. */
+  colors: string[];
+  /** Solid colour painted under the gradient, which then acts as a highlight layer. */
   backgroundColor?: string;
+  innerStyle?: CSSProperties;
+  children: ReactNode;
 };
 
 function shortestDelta(from: number, to: number) {
   return (((to - from) % 360) + 540) % 360 - 180;
 }
 
-export function GradientBorder({
-  mode,
-  gradientType = "conic",
-  borderWidth = "p-0.5",
-  borderOffset = 1,
-  borderRadius = 16,
-  colors = ["#6366f1", "#a855f7", "#ec4899", "#f43f5e", "#6366f1"],
-  animationDuration = 3,
-  staticAngle = 135,
-  children,
-  className = "",
-  style,
-  innerClassName = "",
-  innerStyle,
-  innerBackground,
-  backgroundColor,
-}: Props) {
+/** A 1px pill-shaped ring whose gradient turns by itself and follows the cursor. */
+export function GradientBorder({ colors, backgroundColor, innerStyle, children }: Props) {
   const outerRef = useRef<HTMLDivElement>(null);
-  const targetRef = useRef(staticAngle);
-  const currentRef = useRef(staticAngle);
+  const targetRef = useRef(START_ANGLE);
+  const currentRef = useRef(START_ANGLE);
   const rafRef = useRef(0);
-  const animDurationRef = useRef(animationDuration);
-  useEffect(() => { animDurationRef.current = animationDuration; }, [animationDuration]);
 
-  // Cursor and auto modes move the angle on every animation frame. They write it
-  // straight to the element, not to React state: a state update each frame would
-  // re-render 60 times a second and keep interrupting slower renders, such as a
-  // part of the page that loads on demand, so they never finished (#205).
+  // The angle moves on every animation frame. It's written straight to the
+  // element, not to React state: a state update each frame would re-render 60
+  // times a second and keep interrupting slower renders, such as a part of the
+  // page that loads on demand, so they never finished (#205).
   const writeAngle = (angle: number) => {
     outerRef.current?.style.setProperty("--gb-angle", `${angle}deg`);
   };
 
-  // Switching to static puts the fixed angle back over the last animated one, which
-  // React wouldn't rewrite on its own since the style value below stays the same.
+  // Spins when idle, tracks the cursor when it moves, and goes back to spinning after 2s
   useEffect(() => {
-    if (mode === "static") writeAngle(staticAngle);
-  }, [mode, staticAngle]);
-
-  // Cursor mode
-  useEffect(() => {
-    if (mode !== "cursor") return;
-    const onMove = (e: MouseEvent) => {
-      const el = outerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const dx = e.clientX - (rect.left + rect.width / 2);
-      const dy = e.clientY - (rect.top + rect.height / 2);
-      targetRef.current = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
-    };
-    const tick = () => {
-      const delta = shortestDelta(currentRef.current, targetRef.current);
-      if (Math.abs(delta) > 0.05) {
-        currentRef.current += delta * 0.12;
-        writeAngle(currentRef.current);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    window.addEventListener("mousemove", onMove);
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      cancelAnimationFrame(rafRef.current);
-    };
-  }, [mode]);
-
-  // Auto mode — spins when idle, tracks cursor when moving, reverts after 2s
-  useEffect(() => {
-    if (mode !== "auto") return;
     let tracking = false;
     let baseAngle = currentRef.current;
     let lastTime = 0;
@@ -135,7 +72,7 @@ export function GradientBorder({
         if (Math.abs(delta) > 0.05) currentRef.current += delta * lerpFactor;
       } else {
         trackingDuration = 0;
-        baseAngle = (baseAngle + (360 / animDurationRef.current) * dt) % 360;
+        baseAngle = (baseAngle + (360 / SECONDS_PER_TURN) * dt) % 360;
         const delta = shortestDelta(currentRef.current, baseAngle);
         currentRef.current += delta * 0.08;
       }
@@ -151,35 +88,20 @@ export function GradientBorder({
       cancelAnimationFrame(rafRef.current);
       if (idleTimer) clearTimeout(idleTimer);
     };
-  }, [mode]);
+  }, []);
 
-  const colorStr = colors.join(", ");
-  const gradientFn =
-    gradientType === "linear"
-      ? `linear-gradient(var(--gb-angle), ${colorStr})`
-      : `conic-gradient(from var(--gb-angle), ${colorStr})`;
-
+  const gradient = `linear-gradient(var(--gb-angle), ${colors.join(", ")})`;
   const outerStyle: CSSProperties & Record<string, string | number> = {
-    borderRadius,
-    background: backgroundColor ? `${gradientFn}, ${backgroundColor}` : gradientFn,
+    borderRadius: 9999,
+    background: backgroundColor ? `${gradient}, ${backgroundColor}` : gradient,
+    // Only the start: from then on the animation frames set it, and React leaves
+    // it alone because this value doesn't change between renders.
+    "--gb-angle": `${START_ANGLE}deg`,
   };
 
-  if (mode === "static" || mode === "cursor" || mode === "auto") {
-    // Cursor and auto start here; from then on the animation frames set it, and
-    // React leaves it alone because this value doesn't change between renders.
-    outerStyle["--gb-angle"] = `${staticAngle}deg`;
-  } else {
-    outerStyle["animation"] = `gb-rotate ${animationDuration}s linear infinite`;
-  }
-
-  const innerRadius = Math.max(0, borderRadius - borderOffset);
-
   return (
-    <div ref={outerRef} style={{ ...outerStyle, ...style }} className={`${borderWidth} ${className}`}>
-      <div
-        style={{ borderRadius: innerRadius, background: innerBackground, ...innerStyle }}
-        className={innerClassName}
-      >
+    <div ref={outerRef} style={outerStyle} className="p-px">
+      <div style={{ borderRadius: 9998, background: "var(--color-blue-foreground)", ...innerStyle }}>
         {children}
       </div>
     </div>

@@ -19,7 +19,7 @@ function Form() {
   const [value, setValue] = useState('stock')
   return (
     <>
-      <Dropdown options={OPTIONS} value={value} onChange={setValue} portal />
+      <Dropdown options={OPTIONS} value={value} onChange={setValue} />
       <input placeholder="Next field" />
     </>
   )
@@ -40,7 +40,7 @@ function openPanel() {
   fireEvent.click(trigger())
 }
 
-describe('Dropdown (portal) focus', () => {
+describe('Dropdown focus', () => {
   it('steps from the trigger into the options, not the next field', () => {
     openPanel()
     expect(tab()).toBe(true)
@@ -87,7 +87,7 @@ describe('Dropdown (portal) focus', () => {
   })
 })
 
-describe('Dropdown (portal) placement', () => {
+describe('Dropdown placement', () => {
   /** A 40px trigger at `top` in a window 600px high, with a panel `height` tall when nothing limits it. */
   function layout(top: number, height: number) {
     const at = { top }

@@ -1,14 +1,11 @@
 import { useEffect, useRef } from 'react'
 import logoSvgRaw from '@/assets/logo.svg?raw'
 
-export type DitheredLogoStyle = 'halftone' | 'fine' | 'diffuse'
-
 export type DitheredLogoProps = {
   /** Rendered size in CSS pixels (square). Internal render resolution is fixed at 480. */
   size?: number
   /** Raw SVG markup to dither. Defaults to the Vestly logomark. */
   svg?: string
-  style?: DitheredLogoStyle
   /** Repulsion zone radius, in internal canvas px (0–480 grid). */
   pushRadius?: number
   /** Max dot displacement at cursor center, in internal canvas px. */
@@ -17,10 +14,6 @@ export type DitheredLogoProps = {
   density?: number
   /** Bayer tile scale, 1–4. */
   dotScale?: number
-  /** CSS custom property used for the dots (halftone/fine) or ink (diffuse). */
-  foregroundVar?: string
-  /** CSS custom property used for the fill in `diffuse` style (unused by halftone/fine, which are transparent). */
-  backgroundVar?: string
   className?: string
 }
 
@@ -36,17 +29,6 @@ const BAYER_4 = [
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ].map((row) => row.map((v) => (v + 0.5) / 16))
-
-const BAYER_8 = [
-  [0, 32, 8, 40, 2, 34, 10, 42],
-  [48, 16, 56, 24, 50, 18, 58, 26],
-  [12, 44, 4, 36, 14, 46, 6, 38],
-  [60, 28, 52, 20, 62, 30, 54, 22],
-  [3, 35, 11, 43, 1, 33, 9, 41],
-  [51, 19, 59, 27, 49, 17, 57, 25],
-  [15, 47, 7, 39, 13, 45, 5, 37],
-  [63, 31, 55, 23, 61, 29, 53, 21],
-].map((row) => row.map((v) => (v + 0.5) / 64))
 
 function toMonochromeMask(svg: string) {
   return svg
@@ -70,34 +52,29 @@ function resolveCssColor(
 }
 
 /**
- * Interactive dithered/halftone rendering of a logo mark. Dots repel from the
- * cursor within `pushRadius`. Background/foreground colors track the
- * `--color-background` / `--color-foreground` design tokens (incl. theme
- * changes via the `dark` class on <html>). Halftone/fine styles render on a
- * transparent background so this drops into any container; diffuse style
- * dithers the full canvas and stays opaque.
+ * Interactive dithered rendering of a logo mark. Dots repel from the cursor
+ * within `pushRadius`. They take the `--color-accent` design token, theme
+ * changes included (the `dark` class on <html>), and the background is
+ * transparent, so this drops into any container.
  */
 export function DitheredLogo({
   size = 160,
   svg = logoSvgRaw,
-  style = 'halftone',
   pushRadius = 112,
   maxDisp = 48,
   density = 0.2,
   dotScale = 2,
-  foregroundVar = '--color-accent',
-  backgroundVar = '--color-background',
   className,
 }: DitheredLogoProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const configRef = useRef({ style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar })
+  const configRef = useRef({ pushRadius, maxDisp, density, dotScale })
   /** Reads the colours again and draws one frame; set while the canvas is drawing. */
   const redrawRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    configRef.current = { style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar }
+    configRef.current = { pushRadius, maxDisp, density, dotScale }
     redrawRef.current?.()
-  }, [style, pushRadius, maxDisp, density, dotScale, foregroundVar, backgroundVar])
+  }, [pushRadius, maxDisp, density, dotScale])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -106,7 +83,6 @@ export function DitheredLogo({
     if (!canvas || !ctx || !probeCtx) return
 
     let mask: Float32Array | null = null
-    let bgColor: [number, number, number] = [255, 255, 255]
     let fgColor: [number, number, number] = [0, 0, 0]
     const mouseTarget = { x: OFF_CANVAS, y: OFF_CANVAS }
     const mouseSmooth = { x: OFF_CANVAS, y: OFF_CANVAS }
@@ -114,8 +90,7 @@ export function DitheredLogo({
     let cancelled = false
 
     const readColors = () => {
-      bgColor = resolveCssColor(probeCtx, configRef.current.backgroundVar, '#ffffff')
-      fgColor = resolveCssColor(probeCtx, configRef.current.foregroundVar, '#000000')
+      fgColor = resolveCssColor(probeCtx, '--color-accent', '#000000')
     }
     readColors()
 
@@ -155,7 +130,6 @@ export function DitheredLogo({
 
     const imgData = ctx.createImageData(RESOLUTION, RESOLUTION)
     const od = imgData.data
-    const grayBuf = new Float32Array(RESOLUTION * RESOLUTION)
 
     const frame = () => {
       rafId = 0
@@ -174,88 +148,45 @@ export function DitheredLogo({
       const ds = Math.max(1, Math.round(cfg.dotScale))
       const dotThreshold = 1 - den
 
-      const [bgR, bgG, bgB] = bgColor
       const [fgR, fgG, fgB] = fgColor
 
-      if (cfg.style === 'diffuse') {
-        const baseBrightness = 1 - den
-        for (let y = 0; y < RESOLUTION; y++) {
-          for (let x = 0; x < RESOLUTION; x++) {
-            const i = y * RESOLUTION + x
-            const alpha = mask[i]
-            const dx = x - mx
-            const dy = y - my
-            const distSq = dx * dx + dy * dy
-            const push = distSq < pushRSq * 4 ? Math.exp(-distSq / sigma2) : 0
-            const logoGray = baseBrightness + push * (1 - baseBrightness)
-            grayBuf[i] = logoGray * alpha + 1 * (1 - alpha)
+      od.fill(0) // transparent outside the dithered dots
+
+      for (let sy = 0; sy < RESOLUTION; sy++) {
+        for (let sx = 0; sx < RESOLUTION; sx++) {
+          if (mask[sy * RESOLUTION + sx] < 0.5) continue
+
+          const by = Math.floor(sy / ds) % BAYER_4.length
+          const bx = Math.floor(sx / ds) % BAYER_4.length
+
+          const dx = sx - mx
+          const dy = sy - my
+          const distSq = dx * dx + dy * dy
+          const gaussFalloff = distSq < pushRSq * 4 ? Math.exp(-distSq / sigma2) : 0
+
+          let thresh = BAYER_4[by][bx]
+          if (gaussFalloff > 0.005) {
+            const n = Math.sin(sx * 127.1 + sy * 311.7) * 43758.5453
+            thresh += gaussFalloff * (n - Math.floor(n) - thresh)
           }
-        }
-        for (let y = 0; y < RESOLUTION; y++) {
-          for (let x = 0; x < RESOLUTION; x++) {
-            const i = y * RESOLUTION + x
-            const old = Math.max(0, Math.min(1, grayBuf[i]))
-            const nv = old > 0.5 ? 1 : 0
-            const err = old - nv
-            grayBuf[i] = nv
-            if (x + 1 < RESOLUTION) grayBuf[i + 1] += err * (7 / 16)
-            if (y + 1 < RESOLUTION) {
-              if (x > 0) grayBuf[i + RESOLUTION - 1] += err * (3 / 16)
-              grayBuf[i + RESOLUTION] += err * (5 / 16)
-              if (x + 1 < RESOLUTION) grayBuf[i + RESOLUTION + 1] += err * (1 / 16)
-            }
+          if (thresh <= dotThreshold) continue
+
+          let ox = sx
+          let oy = sy
+          if (gaussFalloff > 0.005) {
+            const dist = Math.sqrt(distSq) || 1
+            const strength = maxD * gaussFalloff
+            ox = Math.round(sx + (dx / dist) * strength)
+            oy = Math.round(sy + (dy / dist) * strength)
+            ox = Math.max(0, Math.min(RESOLUTION - 1, ox))
+            oy = Math.max(0, Math.min(RESOLUTION - 1, oy))
           }
-        }
-        for (let i = 0; i < RESOLUTION * RESOLUTION; i++) {
-          const p = i * 4
-          const isFg = grayBuf[i] < 0.5
-          od[p] = isFg ? fgR : bgR
-          od[p + 1] = isFg ? fgG : bgG
-          od[p + 2] = isFg ? fgB : bgB
+
+          const p = (oy * RESOLUTION + ox) * 4
+          od[p] = fgR
+          od[p + 1] = fgG
+          od[p + 2] = fgB
           od[p + 3] = 255
-        }
-      } else {
-        od.fill(0) // transparent outside the dithered dots
-
-        const mat = cfg.style === 'halftone' ? BAYER_8 : BAYER_4
-        const ms2 = mat.length
-
-        for (let sy = 0; sy < RESOLUTION; sy++) {
-          for (let sx = 0; sx < RESOLUTION; sx++) {
-            if (mask[sy * RESOLUTION + sx] < 0.5) continue
-
-            const by = Math.floor(sy / ds) % ms2
-            const bx = Math.floor(sx / ds) % ms2
-
-            const dx = sx - mx
-            const dy = sy - my
-            const distSq = dx * dx + dy * dy
-            const gaussFalloff = distSq < pushRSq * 4 ? Math.exp(-distSq / sigma2) : 0
-
-            let thresh = mat[by][bx]
-            if (gaussFalloff > 0.005) {
-              const n = Math.sin(sx * 127.1 + sy * 311.7) * 43758.5453
-              thresh += gaussFalloff * (n - Math.floor(n) - thresh)
-            }
-            if (thresh <= dotThreshold) continue
-
-            let ox = sx
-            let oy = sy
-            if (gaussFalloff > 0.005) {
-              const dist = Math.sqrt(distSq) || 1
-              const strength = maxD * gaussFalloff
-              ox = Math.round(sx + (dx / dist) * strength)
-              oy = Math.round(sy + (dy / dist) * strength)
-              ox = Math.max(0, Math.min(RESOLUTION - 1, ox))
-              oy = Math.max(0, Math.min(RESOLUTION - 1, oy))
-            }
-
-            const p = (oy * RESOLUTION + ox) * 4
-            od[p] = fgR
-            od[p + 1] = fgG
-            od[p + 2] = fgB
-            od[p + 3] = 255
-          }
         }
       }
 

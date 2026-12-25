@@ -3,15 +3,13 @@ import { forwardRef, type ButtonHTMLAttributes, type ComponentType, type ReactNo
 type IconComponent = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive'
-export type ButtonSize = 'md' | 'lg'
-export type ButtonIconPosition = 'none' | 'left' | 'right' | 'only'
+export type ButtonIconPosition = 'none' | 'left' | 'only'
 
 type BaseButtonProps = {
   variant?: ButtonVariant
-  size?: ButtonSize
   icon?: IconComponent
   children?: ReactNode
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'size'>
+} & ButtonHTMLAttributes<HTMLButtonElement>
 
 /**
  * An icon-only button has no visible text, so it must be named for screen
@@ -78,36 +76,14 @@ const variantConfig: Record<ButtonVariant, VariantConfig> = {
   },
 }
 
-const heightClass: Record<ButtonSize, string> = {
-  md: 'h-9',
-  lg: 'h-10',
-}
-
-const paddingClass: Record<ButtonSize, Record<ButtonIconPosition, string>> = {
-  md: {
-    none:  'px-4 py-2',
-    left:  'pl-3 pr-4 py-2',
-    right: 'pl-4 pr-3 py-2',
-    only:  'p-2',
-  },
-  lg: {
-    none:  'px-4 py-2',
-    left:  'pl-3 pr-4 py-2',
-    right: 'pl-4 pr-3 py-2',
-    only:  'p-[10px]',
-  },
-}
-
-const gapClass: Record<ButtonIconPosition, string> = {
-  none:  '',
-  left:  'gap-1.5',
-  right: 'gap-1.5',
-  only:  '',
+const paddingClass: Record<ButtonIconPosition, string> = {
+  none: 'px-4 py-2',
+  left: 'pl-3 pr-4 py-2 gap-1.5',
+  only: 'p-2',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
   variant = 'primary',
-  size = 'md',
   iconPosition = 'none',
   icon: Icon,
   children,
@@ -115,17 +91,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   className = '',
   ...rest
 }, ref) {
-  const config = variantConfig[variant] ?? variantConfig.primary
-  const safeSize = heightClass[size] ? size : 'md'
-  const h = heightClass[safeSize]
-  const padding = paddingClass[safeSize][iconPosition] ?? paddingClass.md.none
-  const gap = gapClass[iconPosition] ?? ''
+  const config = variantConfig[variant]
   const disabledContent = config.disabledContentClass ?? 'group-disabled:opacity-50'
 
   return (
     <button
       ref={ref}
-      className={`group relative rounded-full overflow-clip flex items-center justify-center ${h} ${padding} ${gap} ${config.containerClass} disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${className}`}
+      className={`group relative rounded-full overflow-clip flex items-center justify-center h-9 ${paddingClass[iconPosition]} ${config.containerClass} disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${className}`}
       style={{
         ...(config.gradient ? { '--gradient-border': config.gradient } : {}),
         ...(config.shadow ? { boxShadow: config.shadow } : {}),
@@ -137,7 +109,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         <div className={`absolute inset-0 opacity-0 ${config.overlayClass} transition-opacity pointer-events-none`} />
       )}
 
-      {(iconPosition === 'left' || iconPosition === 'only') && Icon && (
+      {iconPosition !== 'none' && Icon && (
         <Icon size={20} aria-hidden="true" className={`${config.iconClass ?? config.textClass} relative z-10 shrink-0 ${disabledContent}`} />
       )}
 
@@ -147,10 +119,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         >
           {children}
         </span>
-      )}
-
-      {iconPosition === 'right' && Icon && (
-        <Icon size={20} aria-hidden="true" className={`${config.iconClass ?? config.textClass} relative z-10 shrink-0 ${disabledContent}`} />
       )}
     </button>
   )

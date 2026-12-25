@@ -5,24 +5,20 @@ import * as CustomIcons from '@/generated/icons'
 import { LOGO_REGISTRY } from '@/generated/logos'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { DATE_RANGES } from '@/types'
 import type { DateRange } from '@/types'
 import { DatePickerInput, type DateRange as DatePickerRange } from '@/components/ui/DatePickerInput'
-import { Divider } from '@/components/ui/Divider'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input } from '@/components/ui/Input'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { PnLValue } from '@/components/ui/PnLValue'
-import { ProgressBar } from '@/components/ui/ProgressBar'
 import { StatCard } from '@/components/ui/StatCard'
+import { StatCardGroup } from '@/components/ui/StatCardGroup'
 import { Toast } from '@/components/ui/Toast'
 import { Toggle } from '@/components/ui/Toggle'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Cross, Flashcards, Plus } from '@/generated/icons'
+import { Cross, Plus } from '@/generated/icons'
 import { Avatar } from '@/components/ui/Avatar'
 import { AnimatedButton } from '@/components/ui/animated-button'
 import { DitheredLogo } from '@/components/ui/dithered-logo'
@@ -61,7 +57,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-12">
       <h2 className="text-base font-semibold text-foreground mb-1">{title}</h2>
-      <Divider />
+      <div className="h-px w-full bg-border" />
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -250,25 +246,21 @@ export function DevShowcase() {
       {/* ------------------------------------------------------------------ */}
       <Section title="Avatar">
         <Row label="Icon">
-          <Avatar size="xs" variant="icon" />
           <Avatar size="sm" variant="icon" />
-          <Avatar size="md" variant="icon" />
+          <Avatar size="xl" variant="icon" />
         </Row>
         <Row label="Initials">
-          <Avatar size="xs" variant="initials" initials="RM" />
           <Avatar size="sm" variant="initials" initials="RM" />
-          <Avatar size="md" variant="initials" initials="RM" />
+          <Avatar size="xl" variant="initials" initials="RM" />
         </Row>
         <Row label="Image">
-          <Avatar size="xs" variant="image" src="https://i.pravatar.cc/32?img=1" alt="User avatar" />
-          <Avatar size="sm" variant="image" src="https://i.pravatar.cc/32?img=1" alt="User avatar" />
-          <Avatar size="md" variant="image" src="https://i.pravatar.cc/32?img=1" alt="User avatar" />
+          <Avatar size="sm" variant="image" src="https://i.pravatar.cc/32?img=1" />
         </Row>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
       <Section title="Button">
-        <Row label="Variants — md">
+        <Row label="Variants">
           <Button variant="primary">Primary</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
@@ -285,9 +277,7 @@ export function DevShowcase() {
           <Button variant="ghost" disabled>Ghost</Button>
           <Button variant="destructive" disabled>Danger</Button>
         </Row>
-        <Row label="Primary — sizes and icons">
-          <Button variant="primary" size="md">Medium</Button>
-          <Button variant="primary" size="lg">Large</Button>
+        <Row label="Primary — icons">
           <Button variant="primary" icon={Plus} iconPosition="left">Add</Button>
           <Button variant="primary" icon={Plus} iconPosition="only" aria-label="Add" />
           <Button variant="primary" icon={Plus} iconPosition="left" disabled>Add</Button>
@@ -377,26 +367,6 @@ export function DevShowcase() {
           <Badge variant="orange">Orange</Badge>
           <Badge variant="ghost">Ghost</Badge>
         </Row>
-        <Row label="With dot">
-          <Badge variant="purple" showDot>Purple</Badge>
-          <Badge variant="positive" showDot>Positive</Badge>
-          <Badge variant="negative" showDot>Negative</Badge>
-          <Badge variant="warning" showDot>Warning</Badge>
-          <Badge variant="neutral" showDot>Neutral</Badge>
-          <Badge variant="blue" showDot>Blue</Badge>
-          <Badge variant="fuchsia" showDot>Fuchsia</Badge>
-          <Badge variant="teal" showDot>Teal</Badge>
-          <Badge variant="lime" showDot>Lime</Badge>
-          <Badge variant="orange" showDot>Orange</Badge>
-          <Badge variant="ghost" showDot>Ghost</Badge>
-        </Row>
-        <Row label="Ghost with colored dot">
-          <Badge variant="ghost" showDot dotColor="positive">Active</Badge>
-          <Badge variant="ghost" showDot dotColor="negative">Error</Badge>
-          <Badge variant="ghost" showDot dotColor="warning">Pending</Badge>
-          <Badge variant="ghost" showDot dotColor="blue">Info</Badge>
-          <Badge variant="ghost" showDot dotColor="purple">Premium</Badge>
-        </Row>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
@@ -437,28 +407,6 @@ export function DevShowcase() {
               options={dropdownOptions}
               value={dropdownVal}
               onChange={setDropdownVal}
-            />
-          </div>
-        </Row>
-        <Row label="Active / xs size">
-          <div className="w-44">
-            <Dropdown
-              options={dropdownOptions}
-              value={dropdownVal}
-              onChange={setDropdownVal}
-              active
-              size="xs"
-            />
-          </div>
-        </Row>
-        <Row label="Error state">
-          <div className="w-56">
-            <Dropdown
-              label="Asset"
-              options={dropdownOptions}
-              value={dropdownVal}
-              onChange={setDropdownVal}
-              error="Please select an asset"
             />
           </div>
         </Row>
@@ -516,102 +464,15 @@ export function DevShowcase() {
         <Row label="Custom placeholder">
           <DatePickerInput value={pickerRange} onChange={setPickerRange} placeholder="Select range…" />
         </Row>
-        <Row label="Single month">
-          <DatePickerInput value={pickerRange} onChange={setPickerRange} numberOfMonths={1} />
-        </Row>
-      </Section>
-
-      {/* ------------------------------------------------------------------ */}
-      <Section title="ProgressBar">
-        <Row label="Variants">
-          <div className="flex flex-col gap-3 w-64">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-accent">Default 60%</span>
-              <ProgressBar value={60} max={100} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-accent">Positive 80%</span>
-              <ProgressBar value={80} max={100} variant="positive" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-accent">Negative 35%</span>
-              <ProgressBar value={35} max={100} variant="negative" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-accent">Full 100%</span>
-              <ProgressBar value={100} max={100} variant="positive" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-accent">Empty 0%</span>
-              <ProgressBar value={0} max={100} />
-            </div>
-          </div>
-        </Row>
-      </Section>
-
-      {/* ------------------------------------------------------------------ */}
-      <Section title="PnLValue">
-        <Row label="Sizes — positive">
-          <PnLValue value={1234.56} size="sm" />
-          <PnLValue value={1234.56} size="md" />
-          <PnLValue value={1234.56} size="lg" />
-        </Row>
-        <Row label="Sizes — negative">
-          <PnLValue value={-543.21} size="sm" />
-          <PnLValue value={-543.21} size="md" />
-          <PnLValue value={-543.21} size="lg" />
-        </Row>
-        <Row label="With percent">
-          <PnLValue value={1234.56} percent={5.4} size="sm" />
-          <PnLValue value={-543.21} percent={-2.1} size="md" />
-        </Row>
-        <Row label="Detail mode & zero">
-          <PnLValue value={1234.5678} detail size="md" />
-          <PnLValue value={0} size="md" />
-        </Row>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
       <Section title="StatCard">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <StatCard
-            label="Portfolio Value"
-            value={125340}
-            delta={2340}
-            deltaPercent={1.9}
-            period="this month"
-          />
-          <StatCard
-            label="Total Return"
-            value={18760}
-            delta={-430}
-            deltaPercent={-2.24}
-            period="this month"
-          />
-          <StatCard
-            label="Cash"
-            value={4200}
-            delta={0}
-            deltaPercent={0}
-            period="no change"
-          />
-        </div>
-      </Section>
-
-      {/* ------------------------------------------------------------------ */}
-      <Section title="Card">
-        <Row label="Static">
-          <Card className="w-56">
-            <p className="text-sm text-foreground font-medium">Static card</p>
-            <p className="text-xs text-accent mt-1">No onClick handler</p>
-          </Card>
-        </Row>
-        <Row label="Clickable (hover me)">
-          <Card className="w-56" onClick={() => alert('clicked')}>
-            <p className="text-sm text-foreground font-medium">Clickable card</p>
-            <p className="text-xs text-accent mt-1">Has onClick — hover shows bg change</p>
-          </Card>
-        </Row>
+        <StatCardGroup>
+          <StatCard label="Portfolio Value" value={125340} />
+          <StatCard label="Total Return" value={18760} />
+          <StatCard label="Cash" value={4200} />
+        </StatCardGroup>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
@@ -633,27 +494,6 @@ export function DevShowcase() {
             />
           </div>
         </Row>
-      </Section>
-
-      {/* ------------------------------------------------------------------ */}
-      <Section title="LoadingSpinner">
-        <Row label="sm (inline)">
-          <LoadingSpinner size="sm" />
-        </Row>
-        <Row label="page (centered in container)">
-          <div className="w-full border border-border rounded-lg h-40 relative overflow-hidden">
-            <LoadingSpinner size="page" />
-          </div>
-        </Row>
-      </Section>
-
-      {/* ------------------------------------------------------------------ */}
-      <Section title="Divider">
-        <div className="w-full">
-          <p className="text-sm text-accent mb-2">Above</p>
-          <Divider />
-          <p className="text-sm text-accent mt-2">Below</p>
-        </div>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
@@ -685,28 +525,15 @@ export function DevShowcase() {
 
       {/* ------------------------------------------------------------------ */}
       <Section title="AnimatedButton">
-        <Row label="Default">
-          <AnimatedButton theme="light" mode="animated" onClick={() => {}} />
-        </Row>
-        <Row label="Custom icon">
-          <AnimatedButton theme="light" icon={Flashcards} label="Add" mode="animated" onClick={() => {}} />
-        </Row>
-
-        <Row label="Auto (cursor tracking)">
-          <AnimatedButton theme="light" mode="auto" onClick={() => {}} />
+        <Row label="Follows the cursor">
+          <AnimatedButton onClick={() => {}} />
         </Row>
       </Section>
 
       {/* ------------------------------------------------------------------ */}
       <Section title="DitheredLogo">
-        <Row label="Halftone (default, hover to interact)">
+        <Row label="Hover to interact">
           <DitheredLogo size={160} />
-        </Row>
-        <Row label="Fine dither">
-          <DitheredLogo size={160} style="fine" />
-        </Row>
-        <Row label="Diffuse (opaque, full-canvas dither)">
-          <DitheredLogo size={160} style="diffuse" />
         </Row>
       </Section>
 

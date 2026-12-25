@@ -342,7 +342,6 @@ export function UnifiedImportModal({
                   value={targetAccountId}
                   onChange={setSelectedAccountId}
                   options={accountOptions}
-                  portal
                 />
               </div>
             ) : (

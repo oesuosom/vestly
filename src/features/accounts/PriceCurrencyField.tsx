@@ -36,7 +36,6 @@ export function PriceCurrencyField({ exchange, learned, value, onChange }: Price
       options={priceCurrencyOptions(learned?.currency, value, state.effective)}
       value={state.effective}
       onChange={pick}
-      portal
       adornment={<Badge size="sm">{state.badge}</Badge>}
       header={(close) => (
         <>
