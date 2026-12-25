@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **IKE and IKZE limits fill in by themselves** — the yearly limits had to be looked up and typed into
+  Settings → Contributions again every January. The official limits for 2026 and 2027 now come with
+  Vestly, and later years are looked up once in the official notices from Monitor Polski. A limit you
+  typed in stays, marked "Your limit", and "Use official" goes back. A new "Self-employed" switch uses
+  the higher IKZE limit. If a limit can't be read with certainty, the page says so and you can type
+  it in (#232).
+
 ### Fixed
 
 - **Prices no longer come from the wrong stock or coin** — a coin whose exchange wasn't set to Crypto

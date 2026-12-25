@@ -309,6 +309,8 @@ export type ContributionYear = {
 export type ContributionTracking = {
   ikze: ContributionYear[]
   ike: ContributionYear[]
+  /** Uses the higher IKZE limit for the self-employed; missing means no. */
+  selfEmployed?: boolean
   updatedAt: string
 }
 

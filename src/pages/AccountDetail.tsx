@@ -46,6 +46,7 @@ import { ClosedPositions } from '@/features/accounts/ClosedPositions'
 import { ImportModal } from '@/features/import/ImportModal'
 import type { Holding, AccountType, Snapshot } from '@/types'
 import { contributionStatus } from '@/domain/contributions'
+import { useOfficialLimits } from '@/hooks/useOfficialLimits'
 import { ASSET_CATEGORY_LABELS } from '@/domain/assetCategories'
 import {
   Synchronize,
@@ -273,11 +274,15 @@ export function AccountDetail() {
     [emptyChart, chartInput, dateRange],
   )
 
-  // IKE / IKZE: this year's limit from contribution settings (limits change
-  // yearly per Polish tax law) and how much of it is used, worked out from all
-  // accounts of that type, as Settings → Contributions shows it (#117).
+  // IKE / IKZE: this year's limit, the official one unless another is typed in
+  // (#232), and how much of it is used, worked out from all accounts of that
+  // type, as Settings → Contributions shows it (#117).
   const contributionType = account?.type === 'ike' || account?.type === 'ikze' ? account.type : undefined
-  const contribution = contributionType ? contributionStatus(accounts, transactions, contributions, contributionType) : undefined
+  const currentYear = new Date().getFullYear()
+  const { limits: officialLimits } = useOfficialLimits(currentYear, contributionType !== undefined)
+  const contribution = contributionType
+    ? contributionStatus(accounts, transactions, contributions, contributionType, currentYear, officialLimits)
+    : undefined
 
   // ── AI Insight ─────────────────────────
   const insight = useAccountInsight({

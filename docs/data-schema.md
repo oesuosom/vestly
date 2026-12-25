@@ -1,6 +1,6 @@
 # Vestly — Data Schema
 
-*Last updated: November 2026 · Schema version: 5.0.0*
+*Last updated: December 2026 · Schema version: 5.0.0*
 
 > **Type definitions live in [`src/types/index.ts`](../src/types/index.ts)** — that file is the source of truth and is compiler-enforced. This document deliberately does not restate it. What lives here is the knowledge the types can't carry: which localStorage keys exist and how long they live, why the migrations exist, and how derived values are calculated.
 
@@ -13,7 +13,7 @@
 - **Holdings are the source of truth for value; transactions are an audit log.** Imports populate `ft_transactions`, but portfolio value is always computed from `Holding.quantity × currentPrice`.
 - **Daily snapshots** — upserted on app open and on every holding change, one per calendar day. Past days are never modified.
 - **localStorage only** — no server, no sync. Everything is per-browser.
-- **IKE/IKZE contribution tracking** — annual limits per Polish tax law, entered manually.
+- **IKE/IKZE contribution tracking** — annual limits per Polish tax law: the official ones, unless another is typed in (#232).
 
 ---
 
@@ -29,7 +29,7 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 | `ft_accounts` | `Account[]`, each with its nested `holdings` | `storage/portfolioStore.ts` |
 | `ft_snapshots` | `Snapshot[]` — one per calendar day | `storage/portfolioStore.ts` |
 | `ft_settings` | `Settings` | `storage/portfolioStore.ts` |
-| `ft_contribution` | `ContributionTracking` — IKE/IKZE annual limits; the amount used is worked out from deposits (or purchases), never stored (`domain/contributions.ts`) | `storage/portfolioStore.ts` |
+| `ft_contribution` | `ContributionTracking` — IKE/IKZE limits typed in by hand, per year, and whether the higher IKZE limit for the self-employed applies (`selfEmployed`). The official limits aren't stored here (`domain/contributionLimits.ts`); the amount used is worked out from deposits (or purchases), never stored (`domain/contributions.ts`) | `storage/portfolioStore.ts` |
 | `ft_transactions` | `Transaction[]` — the import audit log | `storage/portfolioStore.ts` |
 
 ### Caches (all expendable — deleting any of them costs only a refetch)
@@ -44,6 +44,7 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 | `ft_dividend_calendar_cache` | upcoming ex-dividend dates | **24 h**, or 1 h when some couldn't be fetched | `hooks/usePortfolioInsight.ts` |
 | `ft_news_cache` | headlines for held tickers | **1 h** | `hooks/usePortfolioInsight.ts` |
 | `ft_no_div_cache` | negative cache: tickers known to pay no dividend | **7 d** | `services/market-data/eodhdDividends.ts` |
+| `ft_official_limits` | official IKE/IKZE limits looked up for years Vestly doesn't ship with, and when a lookup last failed | none (one lookup per year); a failed one is tried again after **24 h** | `services/contributionLimits.ts` |
 
 > **A cache's key carries a version** (`_v3`, `_v7`) when a stored copy can't be read the new way: changing the version makes every browser download it again instead of misreading it. Keys of earlier versions are removed on start (see below).
 

@@ -8,6 +8,7 @@ import {
   type Snapshot,
   type Transaction,
 } from '@/types'
+import type { OfficialLimits } from '@/domain/contributionLimits'
 import { migrateIfNeeded, migrateLegacyExchangeCodes } from './migrations'
 import { loadHistoricalPricesCache, removeOldHistoricalPriceKeys, saveHistoricalPricesCache } from './historicalPriceStorage'
 
@@ -27,6 +28,7 @@ export const KEYS = {
   DIVIDEND_CACHE: 'ft_dividend_calendar_cache',
   NEWS_CACHE: 'ft_news_cache',
   NO_DIV_CACHE: 'ft_no_div_cache',
+  OFFICIAL_LIMITS: 'ft_official_limits',
 } as const
 
 /**
@@ -339,6 +341,21 @@ export function getNoDivCache(): NoDivCache {
 
 export function saveNoDivCache(cache: NoDivCache): void {
   writeCacheKey(KEYS.NO_DIV_CACHE, cache)
+}
+
+/** Official IKE/IKZE limits looked up for years Vestly doesn't ship with, and when a lookup last failed. */
+export type OfficialLimitsCache = {
+  years: Record<number, OfficialLimits>
+  failedAt: Record<number, string>
+}
+
+export function getOfficialLimitsCache(): OfficialLimitsCache {
+  const cache = readKey<Partial<OfficialLimitsCache> | null>(KEYS.OFFICIAL_LIMITS, null)
+  return { years: cache?.years ?? {}, failedAt: cache?.failedAt ?? {} }
+}
+
+export function saveOfficialLimitsCache(cache: OfficialLimitsCache): void {
+  writeCacheKey(KEYS.OFFICIAL_LIMITS, cache)
 }
 
 /** Initialize the store with defaults if nothing exists in localStorage. */
