@@ -247,3 +247,61 @@ describe('rangeFlows: holdings no row explains', () => {
     expect(rangeFlows([cashAccount([], [])], [adjustment])).toEqual([])
   })
 })
+
+describe('rangeChange with a holding left out of the chart (no price history)', () => {
+  // Next to a flat, priced stock, so there is a line to compare along.
+  const flat = holding('flat', { name: 'Demo Flat', ticker: 'FLAT', exchange: 'PL', purchaseDate: OPENED })
+  const flatBuy = () => row('buy', OPENED, -1000, { ticker: 'FLAT', quantity: 10, source: 'xtb_import' })
+  const prices = { flat: dailyPrices(OPENED, 100) }
+
+  it('bought at two prices: the cash each buy took is no loss', () => {
+    const stock = demoStock({ quantity: 20, purchasePrice: 150, currentPrice: 200 })
+    const xtb = { ticker: 'DEMO', quantity: 10, source: 'xtb_import' as const }
+    const txs = [deposit(OPENED, 10000), flatBuy(), row('buy', ADDED, -1000, xtb), row('buy', '2026-11-15', -2000, xtb)]
+    expect(deltas([cashAccount([flat, stock], txs)], txs, prices, [stock])).toEqual(zero)
+  })
+
+  it.each([
+    ['received', 'receive', 1000, 2000],
+    ['sold at three times its cost', 'sell', 1500, 500],
+  ] as const)('a coin %s: no gain, as the line is flat', (_, type, amountPLN, quantity) => {
+    const coin = holding('hbar', { accountId: 'c', ticker: 'HBAR', exchange: 'CC', category: 'crypto', quantity, purchasePrice: 1, currentPrice: 3 })
+    const wallet: Account = { id: 'c', name: 'Demo Wallet', type: 'crypto', createdAt: now, lastUpdated: now, holdings: [coin] }
+    const crypto = { accountId: 'c', ticker: 'HBAR', affectsCash: false, source: 'revolut_crypto' as const }
+    const txs = [
+      deposit(OPENED), flatBuy(), row('buy', ADDED, -1000, { ...crypto, quantity: 1000 }),
+      row(type, '2026-11-15', amountPLN, { ...crypto, quantity: type === 'sell' ? 500 : 1000 }),
+    ]
+    expect(deltas([cashAccount([flat], txs), wallet], txs, prices, [coin])).toEqual(zero)
+  })
+})
+
+describe('a stock bought and sold before the first import, so it was never a holding', () => {
+  const xtb = { ticker: 'OLD', instrument: 'Demo Old', quantity: 10, source: 'xtb_import' as const }
+  const log = (salePLN: number) => [deposit(OPENED, 2000), row('buy', '2026-09-25', -1000, xtb), row('sell', '2026-11-15', salePLN, xtb)]
+  const valueOn = (accounts: Account[], txs: Transaction[], date: string, histories: Histories = {}) =>
+    buildChartData({ snapshots: [], accounts, transactions: txs, dateRange: '3M', ...coverageOf(histories) }).find((p) => p.date === date)?.totalValue
+
+  it('is worth what it cost while held, so buying it is no loss and selling it no gain', () => {
+    const txs = log(1000)
+    const accounts = [cashAccount([], txs)]
+    expect(valueOn(accounts, txs, '2026-10-20')).toBe(2000)
+    expect(deltas(accounts, txs)).toEqual(zero)
+  })
+
+  it('still shows what the sale earned', () => {
+    const txs = log(1300)
+    expect(change([cashAccount([], txs)], txs, 'ALL').delta).toBe(300)
+  })
+
+  it('is counted apart from the same stock bought again later', () => {
+    const again = demoStock({ ticker: 'OLD', name: 'Demo Old', purchaseDate: '2026-11-20', purchasePrice: 150, currentPrice: 150 })
+    const txs = [...log(1000), row('buy', '2026-11-20', -1500, xtb)]
+    const accounts = [cashAccount([again], txs)]
+    const histories = { stock: dailyPrices('2026-11-20', 150) }
+    expect(valueOn(accounts, txs, '2026-10-20', histories)).toBe(2000)
+    expect(deltas(accounts, txs, histories)).toEqual(zero)
+    // And with the new one left out of the chart: its price history couldn't be loaded.
+    expect(deltas(accounts, txs, {}, [again])).toEqual(zero)
+  })
+})

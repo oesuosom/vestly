@@ -205,7 +205,7 @@ export function walkClosingSales(
   return closes
 }
 
-/** The last round of a position that ended with nothing held: see {@link lastClosedCycle}. */
+/** A round of a position that ended with nothing held: see {@link closedCycles}. */
 export type ClosedCycle = {
   /** Units that came in since the position last opened. */
   quantity: number
@@ -218,28 +218,27 @@ export type ClosedCycle = {
 }
 
 /**
- * The same walk again, for a position that is closed at the end: the units
- * and cost of its last round (from the first buy or receive after it last
- * stood empty, to the sale or send that emptied it). Null when something is
- * still held, or nothing ever came in. Takes the same input as
- * {@link walkPosition}.
+ * The same walk again: the units and cost of every round that ended with
+ * nothing held (from the first buy or receive after the position last stood
+ * empty, to the sale or send that emptied it), oldest first. Takes the same
+ * input as {@link walkPosition}.
  */
-export function lastClosedCycle(
+export function closedCycles(
   transactions: Transaction[],
   tradeFees: TradeFees = NO_FEES,
   splits: readonly StockSplit[] = NO_SPLITS,
-): ClosedCycle | null {
+): ClosedCycle[] {
   let quantity = 0
   let costPLN = 0
   let openedBy: Transaction | null = null
-  let last: ClosedCycle | null = null
-  const position = walk(
+  const cycles: ClosedCycle[] = []
+  walk(
     transactions,
     tradeFees,
     splits,
     undefined,
     (t) => {
-      if (openedBy && quantity > 0) last = { quantity, costPLN, openedBy, closedBy: t }
+      if (openedBy && quantity > 0) cycles.push({ quantity, costPLN, openedBy, closedBy: t })
       quantity = 0
       costPLN = 0
       openedBy = null
@@ -250,7 +249,17 @@ export function lastClosedCycle(
       costPLN += cost
     },
   )
-  return position.quantity === 0 ? last : null
+  return cycles
+}
+
+/** The last of {@link closedCycles}, for a position with nothing held at the end; null when something is, or nothing ever came in. */
+export function lastClosedCycle(
+  transactions: Transaction[],
+  tradeFees: TradeFees = NO_FEES,
+  splits: readonly StockSplit[] = NO_SPLITS,
+): ClosedCycle | null {
+  if (walkPosition(transactions, tradeFees, splits).quantity > 0) return null
+  return closedCycles(transactions, tradeFees, splits).at(-1) ?? null
 }
 
 /** What is still held of a position: see {@link openPosition}. */

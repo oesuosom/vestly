@@ -2,8 +2,9 @@ import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'd
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
 import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
-import { accountPositionLots, isLotActive, lotQuantities, lotRows, rowQuantityDelta } from '@/domain/historicalQuantity'
+import { accountPositionLots, isLotActive, lotQuantities, lotRows, rowQuantityDelta, type PositionLots } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
+import { withSoldPositions } from '@/domain/soldPositions'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { splitAdjustedTransactions } from '@/domain/splits'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
@@ -176,12 +177,13 @@ export function skippedHoldingIds(coverage: HistoryCoverage | undefined): Readon
 /** The points PortfolioAreaChart draws, oldest first, ending today. */
 export function buildChartData({
   snapshots,
-  accounts,
+  accounts: savedAccounts,
   transactions: allTransactions,
   dateRange,
   historicalPrices,
   coverage,
 }: ChartDataInput): ChartPoint[] {
+  const accounts = withSoldPositions(savedAccounts, allTransactions)
   // Buys and sales in today's share count, as the prices are (#123).
   const transactions = splitAdjustedTransactions(accounts, allTransactions, historicalPrices)
   const snapshotsSorted = [...snapshots].sort((a, b) => a.date.localeCompare(b.date))
@@ -368,23 +370,42 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  * adjustments (`isAdjustmentRow`), which only correct the coin amounts.
  *
  * `skip`: the holdings the chart leaves out (`skippedHoldingIds`), whose units
- * aren't valued, so neither their arrival nor their rows change the value.
+ * aren't valued. Their arrival changes nothing, and their trades only move
+ * money when it goes to or comes from the Cash row: a buy takes out what was
+ * paid, a sale brings in what it brought (see `splitLeftOut`).
+ *
+ * A position sold out that no holding stands for is valued as a closed holding
+ * (`withSoldPositions`), here as in `buildChartData`.
  *
  * `historicalPrices`: the chart's, so a split stock's rows are counted in
  * today's share count as the chart counts them (`splitAdjustedTransactions`),
  * and a split isn't units coming from nowhere.
  */
 export function rangeFlows(
-  accounts: Account[],
+  savedAccounts: Account[],
   transactions: Transaction[],
   skip: ReadonlySet<string> = new Set(),
   historicalPrices?: HistoricalPricesCache | null,
 ): MoneyFlow[] {
+  const accounts = withSoldPositions(savedAccounts, transactions)
   const withCash = new Set(accounts.filter(hasCashRow).map((a) => a.id))
   const tradeFees = pairTradeFees(transactions)
   const flows: MoneyFlow[] = []
+  const leftOut = new Set<string>()
+  const adjusted = splitAdjustedTransactions(accounts, transactions, historicalPrices)
+  for (const account of accounts) {
+    for (const lots of accountPositionLots(account, adjusted)) {
+      const { valued, leftOutRows } = splitLeftOut(lots, skip)
+      for (const t of leftOutRows) leftOut.add(t.id)
+      flows.push(...positionFlowsFromRows(valued.holdings, valued.rows, skip))
+    }
+  }
   for (const t of transactions) {
     const trade = (t.type === 'buy' || t.type === 'sell') && !isAdjustmentRow(t)
+    if (leftOut.has(t.id)) {
+      if (trade && withCash.has(t.accountId) && affectsCash(t)) flows.push(t)
+      continue
+    }
     if (withCash.has(t.accountId)) {
       if ((t.type === 'deposit' || t.type === 'withdrawal') && affectsCash(t)) flows.push(t)
       // Paid or received outside the account: its fee, if any, isn't in cash either.
@@ -396,13 +417,32 @@ export function rangeFlows(
       flows.push({ date: t.date, amountPLN: -t.amountPLN + (tradeFees.get(t.id) ?? 0) })
     }
   }
-  const adjusted = splitAdjustedTransactions(accounts, transactions, historicalPrices)
-  for (const account of accounts) {
-    for (const { holdings, rows } of accountPositionLots(account, adjusted)) {
-      flows.push(...positionFlowsFromRows(holdings, rows, skip))
-    }
-  }
   return flows
+}
+
+/**
+ * A position's lots and rows without those of the lots the chart leaves out
+ * (in `skip`). Lots held one after another each have their own rows: up to the
+ * day a lot was closed. When a left-out lot was held at the same time as a
+ * valued one, their rows can't be told apart, so all are kept and the left-out
+ * lot's share is priced at its purchase price (see `unexplainedPositionFlows`).
+ */
+function splitLeftOut(position: PositionLots, skip: ReadonlySet<string>): { valued: PositionLots; leftOutRows: Transaction[] } {
+  const holdings = position.holdings.filter((h) => !skip.has(h.id))
+  if (holdings.length === position.holdings.length) return { valued: position, leftOutRows: [] }
+  if (holdings.length === 0) return { valued: { holdings, rows: [] }, leftOutRows: position.rows }
+
+  const inOrder = [...position.holdings].sort((a, b) => a.purchaseDate.localeCompare(b.purchaseDate))
+  const overlap = inOrder.some((h, i) => i > 0 && !(inOrder[i - 1].closedAt && inOrder[i - 1].closedAt! <= h.purchaseDate))
+  if (overlap) return { valued: position, leftOutRows: [] }
+  const isLeftOut = (t: Transaction) => {
+    const lot = inOrder.find((h) => !h.closedAt || flowDay(t) <= h.closedAt) ?? inOrder[inOrder.length - 1]
+    return skip.has(lot.id)
+  }
+  return {
+    valued: { holdings, rows: position.rows.filter((t) => !isLeftOut(t)) },
+    leftOutRows: position.rows.filter(isLeftOut),
+  }
 }
 
 /** `unexplainedPositionFlows` for a single holding. */
