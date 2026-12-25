@@ -6,6 +6,7 @@ import {
   describeTransactions,
   findAccountTransactions,
   findHoldingTransactions,
+  holdingOnlyFrom,
 } from './holdingDeletion'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -218,5 +219,39 @@ describe('describeTransactions', () => {
       makeTransaction({ id: 'b2' }),
     ]
     expect(describeTransactions(txs)).toBe('4 transactions (2 buys, 1 dividend, 1 dividend tax)')
+  })
+})
+
+// ─── holdingOnlyFrom ──────────────────────────────────────────────────────────
+
+describe('holdingOnlyFrom', () => {
+  const btc = holding({ id: 'btc', name: 'Bitcoin', ticker: 'BTC', category: 'crypto' })
+  const accounts = [makeAccount({ id: 'acc1', holdings: [btc] })]
+  const buy = makeTransaction({ id: 'buy', type: 'buy', ticker: 'BTC', quantity: 0.01 })
+
+  it('is the holding when nothing else brought units in', () => {
+    const sale = makeTransaction({ id: 'sale', type: 'sell', ticker: 'BTC', quantity: 0.005 })
+    expect(holdingOnlyFrom(buy, accounts, [buy, sale])?.id).toBe('btc')
+  })
+
+  it.each(['buy', 'receive'] as const)('is none when another %s brought units in', (type) => {
+    const other = makeTransaction({ id: 'other', type, ticker: 'BTC', quantity: 0.5 })
+    expect(holdingOnlyFrom(buy, accounts, [buy, other])).toBeNull()
+  })
+
+  it('is none for a row that brings nothing in', () => {
+    const sale = makeTransaction({ id: 'sale', type: 'sell', ticker: 'BTC' })
+    expect(holdingOnlyFrom(sale, accounts, [sale])).toBeNull()
+  })
+
+  it('is none when two holdings share the ticker: the buy could be for either', () => {
+    const two = [makeAccount({ id: 'acc1', holdings: [btc, { ...btc, id: 'btc-2' }] })]
+    expect(holdingOnlyFrom(buy, two, [buy])).toBeNull()
+  })
+
+  it('is the lot a bond buy is for, though another lot shares the series', () => {
+    const lots = ['lot-1', 'lot-2'].map((id) => holding({ id, name: 'EDO0136', ticker: 'EDO0136', category: 'bond' }))
+    const buys = lots.map((l) => makeTransaction({ id: `buy-${l.id}`, ticker: 'EDO0136', source: 'bond_holding', relatedHoldingId: l.id }))
+    expect(holdingOnlyFrom(buys[0], [makeAccount({ id: 'acc1', holdings: lots })], buys)?.id).toBe('lot-1')
   })
 })

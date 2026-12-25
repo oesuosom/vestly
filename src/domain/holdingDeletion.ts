@@ -64,6 +64,22 @@ export function findHoldingTransactions(
 }
 
 /**
+ * The open holding that only `t` brought units into, or null: a buy whose
+ * holding has no other buy or transfer in that belongs to it. Deleting that
+ * buy leaves nothing behind the holding, so it goes too.
+ */
+export function holdingOnlyFrom(t: Transaction, accounts: Account[], transactions: Transaction[]): Holding | null {
+  if (t.type !== 'buy') return null
+  const account = accounts.find((a) => a.id === t.accountId)
+  for (const holding of account?.holdings ?? []) {
+    const own = findHoldingTransactions(holding, accounts, transactions)
+    if (!own.some((o) => o.id === t.id)) continue
+    return own.some((o) => o.id !== t.id && (o.type === 'buy' || o.type === 'receive')) ? null : holding
+  }
+  return null
+}
+
+/**
  * The transaction log after deleting `holding`: what `findHoldingTransactions`
  * matches is removed, and the rows that stay are re-linked against the
  * accounts without the holding, so a kept dividend points at the holding that

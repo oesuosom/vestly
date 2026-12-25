@@ -21,7 +21,7 @@ import { useFilterShortcut } from '@/hooks/useFilterShortcut'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import type { Account, Holding, Transaction, TransactionType } from '@/types'
-import { staticLookupInstrument } from '@/domain/instrumentLookup'
+import { holdingOnlyFrom } from '@/domain/holdingDeletion'
 import { holdingsCheckNote } from '@/features/import/holdingsCheckApply'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
 import { Tooltip } from '@/components/ui/Tooltip'
@@ -361,49 +361,8 @@ export function Activity() {
   const [undoTransaction, setUndoTransaction] = useState<Transaction | null>(null)
   const [undoSnapshot, setUndoSnapshot] = useState<{ transactions: Transaction[]; accounts: Account[] | null } | null>(null)
 
-  function findOrphanedHolding(t: Transaction): Holding | null {
-    if (t.type !== 'buy') return null
-
-    const account = accounts.find(a => a.id === t.accountId)
-    if (!account) return null
-
-    const resolvedTicker = (
-      t.ticker ?? (t.instrument ? staticLookupInstrument(t.instrument)?.ticker : undefined)
-    )?.toUpperCase()
-
-    if (resolvedTicker) {
-      const remainingBuys = transactions.filter(tx => {
-        if (tx.id === t.id || tx.type !== 'buy' || tx.accountId !== t.accountId) return false
-        const txTicker = (
-          tx.ticker ?? (tx.instrument ? staticLookupInstrument(tx.instrument)?.ticker : undefined)
-        )?.toUpperCase()
-        return txTicker === resolvedTicker
-      })
-      if (remainingBuys.length > 0) return null
-      return account.holdings.find(
-        h => !h.isSynthetic &&
-             (h.ticker?.toUpperCase() === resolvedTicker ||
-              h.name.toLowerCase() === t.instrument?.toLowerCase())
-      ) ?? null
-    }
-
-    if (t.instrument) {
-      const instrumentLower = t.instrument.toLowerCase()
-      const remainingBuys = transactions.filter(
-        tx => tx.id !== t.id && tx.type === 'buy' && tx.accountId === t.accountId &&
-              tx.instrument?.toLowerCase() === instrumentLower
-      )
-      if (remainingBuys.length > 0) return null
-      return account.holdings.find(
-        h => !h.isSynthetic && h.name.toLowerCase() === instrumentLower
-      ) ?? null
-    }
-
-    return null
-  }
-
   function handleDelete(t: Transaction) {
-    const orphan = findOrphanedHolding(t)
+    const orphan = holdingOnlyFrom(t, accounts, transactions)
     setUndoTransaction(t)
     setUndoSnapshot({ transactions, accounts: orphan ? accounts : null })
     deleteTransaction(t.id)
