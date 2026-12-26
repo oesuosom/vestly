@@ -7,7 +7,7 @@
 | Layer | Technology | Notes |
 |---|---|---|
 | Framework | React 19 + Vite 7 | SPA, no SSR |
-| Language | TypeScript 6.0 | Strict mode |
+| Language | TypeScript 7 | Strict mode. `typescript` in `package.json` is version 6, which typescript-eslint still needs; `tsc` is version 7, from `@typescript/native` |
 | Routing | React Router 7 | Declarative routes in `app/App.tsx` |
 | Styling | Tailwind CSS 4 | Via `@tailwindcss/vite`; design tokens in `utils/tokens.ts` |
 | State | React Context | `PortfolioContext`, `SettingsContext` |
@@ -192,7 +192,7 @@ The Overview insight waits until the page's numbers are final (price history bui
 
 ## Testing
 
-Tests sit next to the code they cover and run with `npx vitest run`, which CI also runs. CI runs in UTC; files named `*.warsaw.test.*` and `*.newYork.test.*` pin their own time zone, and before a PR the whole suite also runs once with `TZ=Europe/Warsaw`. Tests never reach the internet: a test that fetches replaces `fetch` with made-up answers. Checking the real providers (EODHD, Yahoo, NBP) is done by hand, since their answers change daily.
+Tests sit next to the code they cover and run with `npx vitest run`, which CI also runs. `npm run check` runs them together with lint, types and the build; `npm run check:quick` runs only the tests that changes since `main` can affect, so run the full check before a push. Most test files share worker threads. A test that sets `process.env.TZ` or replaces `window.location` needs its own process: name it `*.warsaw.test.*` or `*.newYork.test.*`, or add it to `ISOLATED_TESTS` in `vite.config.ts`. CI runs in UTC; files named `*.warsaw.test.*` and `*.newYork.test.*` pin their own time zone, and before a PR the whole suite also runs once with `TZ=Europe/Warsaw`. Tests never reach the internet: a test that fetches replaces `fetch` with made-up answers. Checking the real providers (EODHD, Yahoo, NBP) is done by hand, since their answers change daily.
 
 ### Test data
 

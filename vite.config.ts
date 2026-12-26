@@ -70,6 +70,19 @@ function yahooProxy(): Plugin {
   }
 }
 
+/**
+ * Test files that need a process of their own. The rest share worker threads,
+ * which makes the whole suite over three times faster. These set the time zone,
+ * replace `window.location`, or put a fetched Blob in a jsdom File
+ * (contributionLimits; it also needs Node 24), and none of that works there.
+ */
+const ISOLATED_TESTS = [
+  'src/**/*.{warsaw,newYork}.test.{ts,tsx}',
+  'src/components/layout/RecoveryScreen.test.tsx',
+  'src/features/settings/DataManagementSettingsPage.test.tsx',
+  'src/services/contributionLimits.test.ts',
+]
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react(), yahooProxy()],
@@ -147,6 +160,10 @@ export default defineConfig({
     // Vitest empties stylesheets by default; tokens.test.ts reads this one to check the theme colours.
     css: { include: /index\.css\?raw/ },
     environment: 'node',
+    projects: [
+      { extends: true, test: { name: 'shared', pool: 'vmThreads', include: ['src/**/*.test.{ts,tsx}'], exclude: ISOLATED_TESTS } },
+      { extends: true, test: { name: 'isolated', pool: 'forks', include: ISOLATED_TESTS } },
+    ],
     alias: [
       // pdf.js's default build targets browsers and touches DOMMatrix at import
       // time; tests run in Node, so point them at the legacy build instead.

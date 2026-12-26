@@ -7,8 +7,10 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       # typescript-eslint (lint) only accepts TypeScript below 6.1, and refuses
-      # TypeScript 7 (typescript-eslint/typescript-eslint#10940). Remove this
-      # once a typescript-eslint release supports TypeScript 7.
+      # TypeScript 7 (typescript-eslint/typescript-eslint#10940), so `typescript`
+      # is Microsoft's TypeScript 6 package and `tsc` comes from
+      # `@typescript/native`. Once a typescript-eslint release supports
+      # TypeScript 7, go back to plain `typescript` and remove this.
       - dependency-name: typescript
         versions: [">=6.1.0"]
       # Node's types follow the Node version Vestly runs on (.nvmrc: 24), so
