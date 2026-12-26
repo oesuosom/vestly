@@ -560,14 +560,16 @@ describe('PortfolioProvider — importing holdings (#208)', () => {
     renderStrict()
     expect(buys()).toEqual([['old', 2, -200]]) // filled in on load
 
+    let result
     act(() => {
-      ctx.importHoldings(TEST_ACCOUNT_ID, [
+      result = ctx.importHoldings(TEST_ACCOUNT_ID, [
         { type: 'add', holding: newHolding },
         { type: 'add', holding: bond },
         { type: 'update', existingId: 'old', quantity: 3, currentPrice: 110, purchasePrice: 90 },
       ])
     })
 
+    expect(result).toEqual({ updated: 1, added: 2 })
     const added = ctx.accounts[0].holdings.find((h) => h.name === 'Test Bond' && h.id !== 'old')!
     expect(buys()).toEqual([['old', 3, -270], [added.id, 5, -500]])
   })

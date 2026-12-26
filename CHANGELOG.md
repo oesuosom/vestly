@@ -55,6 +55,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "KGHM", stayed behind in Activity and in the Cash balance.
 - **The dates next to Overview's chart match it** — on ALL they left out holdings you've closed, so they
   could start years later than the chart.
+- **The change next to the charts counts every stock split** — selling a holding after a split Vestly had
+  looked up, but had no price history for, could show a loss instead of a gain.
+- **A bond's line in the charts follows its price at once** — after you changed a bond's price, the chart
+  kept the old line until the next day.
+- **Overview's AI insight matches the period you picked** — switching periods while Claude was writing
+  could leave another period's text next to the new numbers. It now shows as loading until the right one
+  is ready.
+- **Filter on Activity opens on the full list of filters** — after you edited a filter from its chip, the
+  Filter button kept opening that filter's list.
 
 ## [0.0.9] — 2026-12-24
 

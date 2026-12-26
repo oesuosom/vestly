@@ -470,6 +470,7 @@ describe('HoldingSlidePanel — Refresh Price', () => {
   it.each([
     ['is refused', () => new Response('error', { status: 500 })],
     ['has no price', () => Response.json({ close: 'NA' })],
+    ['has a price of 0', () => Response.json({ close: 0 })],
   ])('says so and saves nothing when the request %s', async (_, answer) => {
     await refresh(answer)
     expect(portfolio.applyPrices).not.toHaveBeenCalled()

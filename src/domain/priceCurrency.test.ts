@@ -83,6 +83,7 @@ describe('currencyFromStatement', () => {
 
   it('is unknown when nothing is close, or there is no rate', () => {
     expect(currencyFromStatement(2, TABLE)).toBeUndefined()
+    expect(currencyFromStatement(5.25, TABLE)).toBeUndefined() // 5% above GBP
     expect(currencyFromStatement(undefined, TABLE)).toBeUndefined()
     expect(currencyFromStatement(0, TABLE)).toBeUndefined()
   })

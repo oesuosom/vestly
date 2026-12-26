@@ -265,6 +265,7 @@ describe('usePortfolioInsight — Refresh (#113)', () => {
     let finish: (text: string) => void = () => {}
     generateInsight.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
     act(() => result.current.regenerate())
+    expect(result.current).toMatchObject({ summary: 'Insight for 810 PLN.', isLoading: true })
     await settle()
 
     expect(askedDeltas()).toEqual([810, 810])
@@ -274,6 +275,10 @@ describe('usePortfolioInsight — Refresh (#113)', () => {
     await act(async () => finish('A new insight for 810 PLN.'))
     expect(result.current.isLoading).toBe(false)
     expect(result.current.summary).toBe('A new insight for 810 PLN.')
+
+    act(() => result.current.regenerate())
+    await settle()
+    expect(askedDeltas()).toEqual([810, 810, 810])
   })
 })
 
