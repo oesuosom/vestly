@@ -220,6 +220,42 @@ describe('usePortfolioInsight — saved answers (#136)', () => {
   })
 })
 
+describe('usePortfolioInsight — while an answer for other numbers is being written', () => {
+  /** Shows 1Y's answer, then leaves the request for 1M running. */
+  async function askingFor1M() {
+    const hook = renderInsight({ base: input(810), options: { range: '1Y', ready: true } })
+    await settle()
+    let finish: (text: string) => void = () => {}
+    generateInsight.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+    hook.rerender({ base: input(-150), options: { range: '1M', ready: true } })
+    await settle()
+    return { ...hook, finish: (text: string) => act(async () => finish(text)) }
+  }
+
+  it("a third range shows as loading, not the first range's answer", async () => {
+    const { result, rerender, finish } = await askingFor1M()
+    rerender({ base: input(810), options: { range: '1Y', ready: true } })
+    expect(result.current).toMatchObject({ summary: 'Insight for 810 PLN.', isLoading: false })
+
+    rerender({ base: input(200), options: { range: '3M', ready: true } })
+    expect(result.current).toMatchObject({ summary: null, cachedAt: null, isLoading: true })
+
+    await finish('Insight for -150 PLN.')
+    await settle()
+    expect(askedDeltas()).toEqual([810, -150, 200])
+    expect(result.current).toMatchObject({ summary: 'Insight for 200 PLN.', isLoading: false })
+  })
+
+  it('stops loading when the total becomes 0', async () => {
+    const { result, rerender, finish } = await askingFor1M()
+    rerender({ base: input(0, 0), options: { range: '1M', ready: true } })
+    await finish('Insight for -150 PLN.')
+    await settle()
+    expect(askedDeltas()).toEqual([810, -150])
+    expect(result.current.isLoading).toBe(false)
+  })
+})
+
 describe('usePortfolioInsight — Refresh (#113)', () => {
   it('keeps the older answer and stays loading until the new one arrives', async () => {
     const { result } = renderInsight({ base: input(810), options: { range: '1Y', ready: true } })
