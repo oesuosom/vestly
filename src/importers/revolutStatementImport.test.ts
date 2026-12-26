@@ -212,10 +212,10 @@ describe('holdings check', () => {
   })
 
   it('compares the rows’ coins in and out with Account summary’s amount in and out, for every coin', () => {
-    expect(check.flows.BTC).toEqual({ in: { vestly: 0.03, revolut: 0.03 }, out: { vestly: 0.01, revolut: 0.01 } })
-    expect(check.flows.ETH).toEqual({ in: { vestly: 0.0199, revolut: 0.0199 }, out: { vestly: 0, revolut: 0 } })
-    expect(check.flows.DOT).toEqual({ in: { vestly: 20, revolut: 20 }, out: { vestly: 20, revolut: 20 } })
-    expect(check.flows.XRP).toEqual({ in: { vestly: 99, revolut: 102.5 }, out: { vestly: 25, revolut: 25 } })
+    expect(coinFlows(statement, 'BTC')).toEqual({ in: { vestly: 0.03, revolut: 0.03 }, out: { vestly: 0.01, revolut: 0.01 } })
+    expect(coinFlows(statement, 'ETH')).toEqual({ in: { vestly: 0.0199, revolut: 0.0199 }, out: { vestly: 0, revolut: 0 } })
+    expect(coinFlows(statement, 'DOT')).toEqual({ in: { vestly: 20, revolut: 20 }, out: { vestly: 20, revolut: 20 } })
+    expect(coinFlows(statement, 'XRP')).toEqual({ in: { vestly: 99, revolut: 102.5 }, out: { vestly: 25, revolut: 25 } })
     expect(coinFlows({ ...statement, summary: {} }, 'BTC')).toBeUndefined()
   })
 

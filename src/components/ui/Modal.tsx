@@ -1,6 +1,5 @@
 import { type CSSProperties, type DragEventHandler, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/Button'
 import { Cross } from '@/generated/icons'
 import { useEnterExit } from '@/hooks/useEnterExit'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
@@ -9,19 +8,17 @@ import { useScrollLock } from '@/hooks/useScrollLock'
 import { CAPPED_PANEL_HEIGHT } from './modalLayout'
 
 type ModalSize = 'sm' | 'md' | 'lg'
-type ModalVariant = 'default' | 'card'
 
 type ModalProps = {
   isOpen: boolean
   onClose: () => void
   title: string
   size?: ModalSize
-  variant?: ModalVariant
-  /** `card` variant only — colour for the top gradient wash behind the header/preview. */
+  /** Colour for the top gradient wash behind the header/preview. */
   accentColor?: string
-  /** `card` variant only — centred block rendered between the header and the content. */
+  /** Centred block rendered between the header and the content. */
   preview?: ReactNode
-  /** `card` variant only — hide the header/close and let children fill the panel
+  /** Hide the header/close and let children fill the panel
    *  (e.g. a full-bleed success card). */
   hideHeader?: boolean
   /** Drag handlers forwarded to the modal panel (e.g. a full-modal file drop zone). */
@@ -31,7 +28,7 @@ type ModalProps = {
   /** When true, highlights the panel to signal an active drag-over. */
   dragActive?: boolean
   /**
-   * `card` variant only — cap the panel at 576 px (less on short screens, with
+   * Cap the panel at 576 px (less on short screens, with
    * a 16 px margin from the viewport's edges). The header stays put and the
    * content must scroll inside itself (the import steps' `ImportScrollBody`).
    */
@@ -40,18 +37,12 @@ type ModalProps = {
 }
 
 const sizeClasses: Record<ModalSize, string> = {
-  sm: 'w-[400px]',
-  md: 'w-[560px]',
-  lg: 'w-[720px]',
-}
-
-const cardWidthClasses: Record<ModalSize, string> = {
   sm: 'w-[384px]',
   md: 'w-[512px]',
   lg: 'w-[640px]',
 }
 
-function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default', accentColor, preview, hideHeader, onDragOver, onDragLeave, onDrop, dragActive, capHeight, children }: ModalProps) {
+function ModalContent({ isOpen, onClose, title, size = 'sm', accentColor, preview, hideHeader, onDragOver, onDragLeave, onDrop, dragActive, capHeight, children }: ModalProps) {
   const { mounted, open } = useEnterExit(isOpen, 350)
 
   useEscapeKey(open, onClose)
@@ -88,10 +79,7 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
 
   if (!mounted) return null
 
-  const isCard = variant === 'card'
-  const widthClass = isCard ? cardWidthClasses[size] : sizeClasses[size]
-  const capped = isCard && capHeight
-  const heightClass = capped ? `${CAPPED_PANEL_HEIGHT} flex flex-col overflow-hidden` : 'max-h-[90vh] overflow-y-auto overscroll-contain'
+  const heightClass = capHeight ? `${CAPPED_PANEL_HEIGHT} flex flex-col overflow-hidden` : 'max-h-[90vh] overflow-y-auto overscroll-contain'
 
   return (
     <div
@@ -106,57 +94,44 @@ function ModalContent({ isOpen, onClose, title, size = 'sm', variant = 'default'
         role="dialog"
         aria-modal="true"
         // Without a header there is no visible title to point at.
-        {...(isCard && hideHeader ? { 'aria-label': title } : { 'aria-labelledby': titleId })}
+        {...(hideHeader ? { 'aria-label': title } : { 'aria-labelledby': titleId })}
         tabIndex={-1}
-        className={`relative ${isCard ? 'bg-background' : 'bg-surface'} rounded-xl shadow-md border ${dragActive ? 'border-foreground ring-1 ring-foreground' : 'border-border'} ${widthClass} ${heightClass} t-dialog-slide transition-colors outline-none`}
+        className={`relative bg-background rounded-xl shadow-md border ${dragActive ? 'border-foreground ring-1 ring-foreground' : 'border-border'} ${sizeClasses[size]} ${heightClass} t-dialog-slide transition-colors outline-none`}
         data-open={open}
         onClick={(e) => e.stopPropagation()}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {isCard ? (
-          <>
-            {accentColor && (
-              <div
-                className="t-modal-accent pointer-events-none absolute inset-x-0 top-0 h-48"
-                style={{
-                  '--modal-accent': accentColor,
-                  // Fades out completely, so it leaves no edge on a dark dialog.
-                  background: 'linear-gradient(to bottom, var(--modal-accent), transparent)',
-                } as CSSProperties}
-              />
-            )}
-            {!hideHeader && (
-              <div className="relative shrink-0 flex items-center gap-2 px-6 pt-5 pb-3">
-                <p id={titleId} className="flex-1 text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1]">
-                  {title}
-                </p>
-                <button
-                  onClick={onClose}
-                  className="text-accent hover:text-foreground transition-colors cursor-pointer"
-                  aria-label="Close"
-                >
-                  <Cross size={20} aria-hidden="true" />
-                </button>
-              </div>
-            )}
-            {preview && <div className="relative shrink-0">{preview}</div>}
-            {hideHeader ? (
-              <div className={`relative ${capped ? 'flex min-h-0 flex-col' : ''}`}>{children}</div>
-            ) : (
-              <div className={`relative p-1.5 ${capped ? 'flex min-h-0 flex-col' : ''}`}>{children}</div>
-            )}
-          </>
+        {accentColor && (
+          <div
+            className="t-modal-accent pointer-events-none absolute inset-x-0 top-0 h-48"
+            style={{
+              '--modal-accent': accentColor,
+              // Fades out completely, so it leaves no edge on a dark dialog.
+              background: 'linear-gradient(to bottom, var(--modal-accent), transparent)',
+            } as CSSProperties}
+          />
+        )}
+        {!hideHeader && (
+          <div className="relative shrink-0 flex items-center gap-2 px-6 pt-5 pb-3">
+            <p id={titleId} className="flex-1 text-sm font-semibold text-foreground [font-feature-settings:'lnum'_1,'tnum'_1]">
+              {title}
+            </p>
+            <button
+              onClick={onClose}
+              className="text-accent hover:text-foreground transition-colors cursor-pointer"
+              aria-label="Close"
+            >
+              <Cross size={20} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {preview && <div className="relative shrink-0">{preview}</div>}
+        {hideHeader ? (
+          <div className={`relative ${capHeight ? 'flex min-h-0 flex-col' : ''}`}>{children}</div>
         ) : (
-          <>
-            <div className="px-6 pt-6 pb-4 flex items-center justify-between">
-              <h2 id={titleId} className="text-base font-semibold text-foreground">{title}</h2>
-              <Button variant="ghost" icon={Cross} iconPosition="only" onClick={onClose} aria-label="Close" />
-            </div>
-
-            {children}
-          </>
+          <div className={`relative p-1.5 ${capHeight ? 'flex min-h-0 flex-col' : ''}`}>{children}</div>
         )}
       </div>
     </div>

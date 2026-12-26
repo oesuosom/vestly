@@ -96,7 +96,6 @@ export function AccountFormModal({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      variant="card"
       accentColor={TYPE_COLORS[type].bg}
       preview={<AccountPreview control={control} iconId={iconId} pulse={pulse} />}
     >

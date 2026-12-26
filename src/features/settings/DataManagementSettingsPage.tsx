@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { getStore } from '@/storage/portfolioStore'
-import { applyBackup, validateBackup, type BackupField } from '@/storage/backupValidation'
+import { applyBackup, validateBackup, type ValidBackup } from '@/storage/backupValidation'
 import { clearAppKeys } from '@/utils/appStorage'
 import { downloadJson } from '@/utils/download'
 import type { Settings } from '@/types'
@@ -70,8 +70,8 @@ function BackupCard({
 export function DataManagementSettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [importModalOpen, setImportModalOpen] = useState(false)
-  const [importData, setImportData] = useState<string | null>(null)
+  /** The checked backup waiting for the user's yes. */
+  const [toRestore, setToRestore] = useState<ValidBackup | null>(null)
   const [clearStep, setClearStep] = useState<0 | 1 | 2>(0)
   const [confirmText, setConfirmText] = useState('')
 
@@ -86,10 +86,9 @@ export function DataManagementSettingsPage() {
 
     const reader = new FileReader()
     reader.onload = (event) => {
-      const text = event.target?.result as string
       let parsed: unknown
       try {
-        parsed = JSON.parse(text)
+        parsed = JSON.parse(event.target?.result as string)
       } catch {
         alert('Invalid JSON file. Please select a valid backup.')
         return
@@ -101,36 +100,24 @@ export function DataManagementSettingsPage() {
         alert(`This file can\u2019t be restored.\n\n${result.error}`)
         return
       }
-      setImportData(text)
-      setImportModalOpen(true)
+      setToRestore(result)
     }
     reader.readAsText(file)
     e.target.value = ''
   }
 
   function handleImportConfirm() {
-    if (!importData) return
+    if (!toRestore) return
 
     try {
-      const parsed: unknown = JSON.parse(importData)
-
-      // Re-checked here rather than trusted from handleFileSelect, so the
-      // validation can never be bypassed by a change to how the dialog opens.
-      const result = validateBackup(parsed)
-      if (!result.ok) {
-        alert(`This file can\u2019t be restored.\n\n${result.error}`)
-        return
-      }
-
       // Backups are exported with API keys stripped; keep the current session's.
       // A recovery file's keys are blanked the same way, so it keeps them too.
       const currentSettings = getStore().settings
-      applyBackup(result.backup, result.fields as BackupField[], {
+      applyBackup(toRestore.backup, toRestore.fields, {
         settings: (value) => mergeApiKeys(value as Settings, currentSettings),
       })
 
-      setImportModalOpen(false)
-      setImportData(null)
+      setToRestore(null)
       window.location.reload()
     } catch {
       alert('Failed to import data. Your existing data has been left unchanged.')
@@ -219,8 +206,8 @@ export function DataManagementSettingsPage() {
       />
 
       <ConfirmDialog
-        isOpen={importModalOpen}
-        onClose={() => { setImportModalOpen(false); setImportData(null) }}
+        isOpen={toRestore !== null}
+        onClose={() => setToRestore(null)}
         onConfirm={handleImportConfirm}
         title="Import Backup"
         message="This will replace all your current data. Are you sure?"

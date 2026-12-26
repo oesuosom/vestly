@@ -229,10 +229,10 @@ function foldRounding(statement: RevolutStatement, methods: (FeeMethod | undefin
       }
     })
     const closing = statement.closing[symbol]
-    if (!closing) continue
-    const delta = round8(closing.quantity - (held + (statement.stakingQuantity[symbol] ?? 0)))
+    if (closing === undefined) continue
+    const delta = round8(closing - (held + (statement.stakingQuantity[symbol] ?? 0)))
     if (delta === 0 || Math.abs(delta) > tolerance) continue
-    const target = closing.quantity === 0
+    const target = closing === 0
       ? [...order].reverse().find(({ r }) => isOutflow(r.type))
       : [...order].reverse().find(({ r }) => r.type === 'buy' || r.type === 'sell')
     if (!target) continue
@@ -377,18 +377,14 @@ export type StatementHoldingsCheck = {
   differences: CoinDifference[]
   /** Coins with no closing amount to compare against. */
   unchecked: string[]
-  /**
-   * Per coin with an Account summary: the rows' coins in and out against the
-   * summary's amount in and amount out. Only reported (in the "Why" text), so
-   * a systematic quantity problem is visible; nothing is corrected with it.
-   */
-  flows: Record<string, CoinFlows>
 }
 
 /**
  * The statement rows' coins in (buys, receives) and out (sells, sends) for a
  * coin, as stored (`storedQuantity`), against Account summary's amount in and
- * amount out. Undefined without a summary for the coin.
+ * amount out. Undefined without a summary for the coin. Only reported (in the
+ * "Why" text), so a systematic quantity problem is visible; nothing is
+ * corrected with it.
  */
 export function coinFlows(statement: RevolutStatement, symbol: string): CoinFlows | undefined {
   const summary = statement.summary[symbol]
@@ -459,20 +455,17 @@ export function checkStatementHoldings(
   const matching: string[] = []
   const differences: CoinDifference[] = []
   const unchecked: string[] = []
-  const flows: Record<string, CoinFlows> = {}
   for (const symbol of coins) {
-    const flow = coinFlows(statement, symbol)
-    if (flow) flows[symbol] = flow
     const closing = statement.closing[symbol]
-    if (!closing) {
+    if (closing === undefined) {
       unchecked.push(symbol)
       continue
     }
     const vestly = quantityAsOf(transactions, accountId, symbol, cutoff)
-    const delta = round8(closing.quantity - vestly)
+    const delta = round8(closing - vestly)
     const gaps = realGaps(statement, symbol)
     const reasons: GapReason[] = []
-    if ((statement.opening[symbol] ?? 0) > 0 && delta > 0) reasons.push('Held before the period')
+    if ((statement.summary[symbol]?.opening ?? 0) > 0 && delta > 0) reasons.push('Held before the period')
     // Left-out staking rewards only explain Revolut holding more.
     if (statement.staking[symbol] && delta > 0) reasons.push('Staking left out')
     if (gaps.unreadable) reasons.push('Unreadable row')
@@ -487,19 +480,19 @@ export function checkStatementHoldings(
     const detail = [
       ...reasons.slice(1).filter((r) => r !== 'Fee method unclear'),
       ...feeReasons(assignFeeMethods(statement).coins[symbol]),
-      ...flowReasons(flow),
+      ...flowReasons(coinFlows(statement, symbol)),
     ].join('. ')
     differences.push({
       symbol,
       name: statement.names[symbol] ?? symbol,
       vestly,
-      revolut: closing.quantity,
+      revolut: closing,
       delta,
       reason: reasons[0] ?? 'Doesn’t match the statement',
       detail,
     })
   }
-  return { asOf, matching, differences, unchecked, flows }
+  return { asOf, matching, differences, unchecked }
 }
 
 /**

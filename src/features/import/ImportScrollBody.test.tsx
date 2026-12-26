@@ -15,7 +15,7 @@ function size(el: HTMLElement, { scrollHeight, clientHeight }: { scrollHeight: n
 
 function Step({ rows }: { rows: number }) {
   return (
-    <Modal isOpen onClose={() => {}} title="Import" variant="card" size="lg" capHeight>
+    <Modal isOpen onClose={() => {}} title="Import" size="lg" capHeight>
       <div className={IMPORT_CARD}>
         <ImportScrollBody className="p-5 flex flex-col gap-5">
           {Array.from({ length: rows }, (_, i) => <p key={i}>Row {i + 1}</p>)}

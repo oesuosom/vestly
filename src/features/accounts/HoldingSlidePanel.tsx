@@ -707,7 +707,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         onClose={() => setEditOpen(false)}
         title="Edit Holding"
         size="md"
-        variant="card"
       >
         <HoldingForm
           {...holdingFormDefaults(holding)}

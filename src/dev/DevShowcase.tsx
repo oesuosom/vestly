@@ -131,7 +131,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /**
  * ModalShell — static preview of the redesigned modal chrome: a light `background`
  * surface with a compact header (title + close) wrapping a white inner card via the
- * `p-1.5` content gutter. Mirrors the live `Modal` `card` variant for /dev comparison.
+ * `p-1.5` content gutter. Mirrors the live `Modal` for /dev comparison.
  */
 function ModalShell({ title, children }: { title: string; children: ReactNode }) {
   return (

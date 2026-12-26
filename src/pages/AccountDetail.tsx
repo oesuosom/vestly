@@ -703,7 +703,7 @@ export function AccountDetail() {
         iconId={account.iconId}
       />
 
-      <Modal isOpen={addHoldingOpen} onClose={() => setAddHoldingOpen(false)} title="Add Holding" size="md" variant="card">
+      <Modal isOpen={addHoldingOpen} onClose={() => setAddHoldingOpen(false)} title="Add Holding" size="md">
         <HoldingForm
           onSubmit={handleAddHolding}
           onCancel={() => setAddHoldingOpen(false)}
@@ -712,7 +712,7 @@ export function AccountDetail() {
       </Modal>
 
       {editingHolding && (
-        <Modal isOpen onClose={() => setEditingHolding(null)} title="Edit Holding" size="md" variant="card">
+        <Modal isOpen onClose={() => setEditingHolding(null)} title="Edit Holding" size="md">
           <HoldingForm
             onSubmit={handleEditHolding}
             onCancel={() => setEditingHolding(null)}

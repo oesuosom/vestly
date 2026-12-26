@@ -41,7 +41,7 @@ export function ClosePositionDialog({ holding, isOpen, onClose, onClosed, defaul
   if (isOpen && holding && holding !== shown) setShown(holding)
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Close Position" size="sm" variant="card">
+    <Modal isOpen={isOpen} onClose={onClose} title="Close Position" size="sm">
       {shown && (
         // Keyed by holding, so each opening starts from fresh defaults.
         <ClosePositionForm key={shown.id} holding={shown} defaultDate={defaultDate} onCancel={onClose} onClosed={() => { onClosed?.(); onClose() }} />

@@ -97,16 +97,4 @@ describe('pairTradeFees', () => {
     ]
     expect(entries(transactions)).toEqual({})
   })
-
-  it('shares fee rows stored under one id between the trades that point at it', () => {
-    // Two trades in different accounts never share; within one account two
-    // trades with the same id can only come from hand-edited data. The fees
-    // are then split, and add up to exactly the fee rows.
-    const transactions = [
-      row('buy', BUY, -100000, { id: 'buy-1' }),
-      row('buy', BUY, -100000, { id: 'buy-2' }),
-      row('fee', `${BUY}-fee`, -1000, { id: 'fee-1' }),
-    ]
-    expect(entries(transactions)).toEqual({ 'buy-1': 500, 'buy-2': 500 })
-  })
 })

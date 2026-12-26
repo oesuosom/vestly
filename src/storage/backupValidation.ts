@@ -31,13 +31,12 @@ export const BACKUP_KEY_MAP = {
 
 export type BackupField = keyof typeof BACKUP_KEY_MAP
 
-export type ValidationResult =
-  /**
-   * `backup` is the file in export format, ready for `applyBackup`: the parsed
-   * object itself for a normal backup, its mapped fields for a recovery file.
-   */
-  | { ok: true; fields: BackupField[]; backup: Record<string, unknown> }
-  | { ok: false; error: string }
+/**
+ * A checked file. `backup` is in export format, ready for `applyBackup`: the
+ * parsed object itself for a normal backup, its mapped fields for a recovery file.
+ */
+export type ValidBackup = { ok: true; fields: BackupField[]; backup: Record<string, unknown> }
+export type ValidationResult = ValidBackup | { ok: false; error: string }
 
 /** Each field as the user would name it, for error messages. */
 const FIELD_LABELS: Record<BackupField, string> = {

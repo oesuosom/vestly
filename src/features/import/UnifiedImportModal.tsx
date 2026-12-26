@@ -245,7 +245,6 @@ export function UnifiedImportModal({
       onClose={handleClose}
       title="Import"
       size="lg"
-      variant="card"
       accentColor={step === 'account' && holdingMeta ? VARIANT_ACCENT[holdingMeta.variant] : undefined}
       preview={isCardStep ? (step === 'upload' ? uploadPreview() : accountPreview()) : undefined}
       hideHeader={step === 'flow' && flowDone}
@@ -361,7 +360,7 @@ export function UnifiedImportModal({
     </Modal>
   )
 
-  // ─── Preview slots (card variant) ──────
+  // ─── Preview slots ──────
 
   function uploadPreview() {
     return (

@@ -56,7 +56,7 @@ export function RevolutStatementPreview({
   const coins = countByCoin(rows)
   const receives = fresh.filter((r) => r.type === 'receive')
   const invalidCost = receives.some((r) => parseCost(costs[r.id] ?? '') === null)
-  const unchecked = [...new Set(rows.map((r) => r.symbol))].filter((s) => !statement.closing[s])
+  const unchecked = [...new Set(rows.map((r) => r.symbol))].filter((s) => statement.closing[s] === undefined)
 
   return (
     <div className={IMPORT_CARD}>
