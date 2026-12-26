@@ -57,7 +57,7 @@ describe('the position walk with a split', () => {
 
 describe('an XTB import with a split before it', () => {
   it('proposes the new holding at 20 shares and 50 PLN', () => {
-    const { matched } = computeUnmatchedInstruments([BUY], [account([])], TEST_ACCOUNT_ID, undefined, BOOK)
+    const { matched } = computeUnmatchedInstruments([BUY], [account([])], TEST_ACCOUNT_ID, BOOK)
     expect(matched).toMatchObject([{ ticker: 'EXMP', totalQuantity: 20, avgCostPLN: 50, earliestDate: '2026-01-02' }])
   })
 

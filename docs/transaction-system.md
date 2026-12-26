@@ -27,7 +27,7 @@ Holdings remain the source of truth for portfolio *value*. Transactions are an a
 |---|---|---|
 | Source of truth | Holdings, not transactions | Avoids requiring a complete, gap-free history; the schema supports migrating later |
 | Dividend linking | Auto-linked to holdings by ticker | Enables per-holding total return |
-| Ticker extraction | Six-level resolution chain | Only some XTB trade comments carry a ticker; dividend rows do |
+| Ticker extraction | Five-level resolution chain | Only some XTB trade comments carry a ticker; dividend rows do |
 | Original currency | Stored as metadata only | `originalCurrency` / `pricePerUnitOriginal` are preserved but never used in math |
 | XTB cash balance | Synthetic holding, recomputed after import | Flows into Total Wealth and the cash allocation slice automatically |
 | Crypto accounts | No synthetic cash holding | They hold assets, not fiat |
@@ -123,16 +123,15 @@ Matched case-insensitively. Rows whose `Type` is not in this map produce a warni
 
 ### Ticker resolution for trade rows
 
-Only some trade comments name the instrument, so the ticker is resolved through a six-level fallback chain, tried in order. The same numbering appears as a comment at the resolution site in `xtbParser.ts`:
+Only some trade comments name the instrument, so the ticker is resolved through a five-level fallback chain, tried in order. The same numbering appears as a comment at the resolution site in `xtbParser.ts`:
 
 1. **`Ticker` column** — in layouts that have one (`ACME.US`).
 2. **Comment** — `"OPEN BUY ACME.US 2 @ 10.00"`. Some rows have it and some don't, for the same kind of trade.
 3. **`instrumentTickerMap`** — built in a pre-pass over the other rows *in the same file* that name the instrument: trade comments with a ticker, a `Ticker` column, and dividend and withholding-tax comments.
-4. **`instrumentAliases`** — user-defined name→ticker mappings from Settings. Tried by exact key, then lowercased.
-5. **`staticLookupInstrument`** — the built-in map in `domain/instrumentLookup.ts`, for common ETFs and stocks.
-6. **`holdingNameMap`** — case-insensitive match against existing holdings that already carry a ticker. Covers buy-only instruments that never appear in dividend rows.
+4. **`staticLookupInstrument`** — the built-in map in `domain/instrumentLookup.ts`, for common ETFs and stocks.
+5. **`holdingNameMap`** — case-insensitive match against existing holdings that already carry a ticker. Covers buy-only instruments that never appear in dividend rows.
 
-Levels 1–5 can supply an `exchange`; level 6 yields a ticker only, since a holding name match says nothing about the venue. When all six fail the transaction keeps `ticker: undefined` and surfaces as an unresolved instrument in the post-import cost-basis step, prompting the user to add an alias.
+Levels 1–4 can supply an `exchange`; level 5 yields a ticker only, since a holding name match says nothing about the venue. When all five fail the transaction keeps `ticker: undefined`, and a new instrument is listed as unresolved in the step that creates holdings after the import, where the user can type its ticker.
 
 `originalCurrency` is inferred from the resolved exchange — `PL` → `PLN`, `US` → `USD`, otherwise left undefined.
 
@@ -144,7 +143,6 @@ parseXTBCashOperations(
   accountId: string,
   existingExternalIds: Set<string>,
   accounts?: Account[],                                 // for holdingNameMap (level 5)
-  instrumentAliases?: Record<string, InstrumentAlias>,  // from Settings (level 3)
   existingTransactions?: Transaction[]                  // for cross-format and Close position dedup
 ): Promise<ParseResult>
 ```

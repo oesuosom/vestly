@@ -99,7 +99,6 @@ export function useXTBReconcile({
 }): UseXTBReconcile {
   const { replaceAccounts, setTransactions } = usePortfolio()
   const settings = useSettings()
-  const { instrumentAliases } = settings
   const applyHoldingSync = useApplyHoldingSync()
 
   const [stage, setStage] = useState<ReconcileStage>(seed?.stage ?? 'idle')
@@ -198,7 +197,6 @@ export function useXTBReconcile({
       mergedTransactions,
       nextAccounts,
       accountId,
-      instrumentAliases,
       loadSplitBook(nextAccounts),
     )
 

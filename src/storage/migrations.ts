@@ -1,4 +1,4 @@
-import { type Holding, type InstrumentAlias, type PortfolioStore } from '@/types'
+import { type Holding, type PortfolioStore } from '@/types'
 import { LEGACY_EXCHANGE_CODES } from '@/domain/exchanges'
 
 /**
@@ -23,8 +23,8 @@ function migrateEMaklerOrderKey(key: string): string {
  * (`LEGACY_EXCHANGE_CODES`): XTB imports kept XTB's "DE" and eMakler imports
  * kept "DEU-XETRA" for XETRA, so those holdings' prices were looked up on the
  * wrong market and converted at the USD rate. Rewrites them on open and closed
- * holdings, transactions (and eMakler orders' `externalId`, which embeds the
- * exchange) and instrument aliases.
+ * holdings, and transactions (and eMakler orders' `externalId`, which embeds
+ * the exchange).
  *
  * Not tied to a schema version: it is idempotent and cheap, and runs on every
  * start (`initializeStore`), so a backup restored from before the change is
@@ -63,21 +63,12 @@ export function migrateLegacyExchangeCodes(store: PortfolioStore): { store: Port
     return { ...t, ...(code && { exchange: code }), externalId }
   })
 
-  let aliasesChanged = false
-  const aliases: Record<string, InstrumentAlias> = {}
-  for (const [name, alias] of Object.entries(store.settings?.instrumentAliases ?? {})) {
-    const code = alias?.exchange ? LEGACY_EXCHANGE_CODES[alias.exchange] : undefined
-    if (code) aliasesChanged = true
-    aliases[name] = code ? { ...alias, exchange: code } : alias
-  }
-
-  if (!accountsChanged && !transactionsChanged && !aliasesChanged) return { store, changedHoldingIds }
+  if (!accountsChanged && !transactionsChanged) return { store, changedHoldingIds }
   return {
     store: {
       ...store,
       accounts: accountsChanged ? accounts : store.accounts,
       transactions: transactionsChanged ? transactions : store.transactions,
-      settings: aliasesChanged ? { ...store.settings, instrumentAliases: aliases } : store.settings,
     },
     changedHoldingIds,
   }

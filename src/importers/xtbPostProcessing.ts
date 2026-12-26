@@ -1,6 +1,6 @@
 import { calculateAverageCostBasis, TRADE_TYPES } from '@/domain/calculations'
-import type { Account, AssetCategory, InstrumentAlias, Transaction } from '@/types'
-import { resolveInstrumentName } from '@/domain/instrumentLookup'
+import type { Account, AssetCategory, Transaction } from '@/types'
+import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { openPosition } from '@/domain/position'
 import { NO_SPLITS, splitsOf, type SplitBook } from '@/domain/splits'
 import { pairTradeFees } from '@/domain/tradeFees'
@@ -60,7 +60,7 @@ export type UnmatchedRow = {
   totalQuantity: number       // units still held, per the position walk
   avgCostPLN: number          // average cost per unit of those units, in PLN
   earliestDate: string        // YYYY-MM-DD of the first buy of the units still held
-  suggestedCategory?: AssetCategory  // from static lookup or user aliases
+  suggestedCategory?: AssetCategory  // from static lookup
 }
 
 export type UnresolvedRow = {
@@ -85,8 +85,8 @@ type UnmatchedResult = {
  * their average cost.
  *
  * When a transaction has no ticker, the instrument name is checked against
- * user-defined aliases and the built-in static lookup so that previously
- * imported transactions are resolved retroactively.
+ * the built-in static lookup so that previously imported transactions are
+ * resolved retroactively.
  *
  * A ticker's rows before one of its `splits` count in today's share count, so
  * a holding is proposed at what the broker holds today (#124). An instrument
@@ -96,7 +96,6 @@ export function computeUnmatchedInstruments(
   transactions: Transaction[],
   accounts: Account[],
   accountId: string,
-  instrumentAliases?: Record<string, InstrumentAlias>,
   splits: SplitBook = NO_SPLITS,
 ): UnmatchedResult {
   // Build a set of tickers already held in this account, plus a name→ticker
@@ -133,7 +132,7 @@ export function computeUnmatchedInstruments(
     if (!TRADE_TYPES.has(t.type)) continue
     if (t.accountId !== accountId) continue
 
-    // Determine effective ticker: from transaction, or via alias/static lookup on instrument name.
+    // Determine effective ticker: from transaction, or via static lookup on instrument name.
     // Always attempt resolution to get suggestedCategory even when ticker is already stored.
     let effectiveTicker = t.ticker
     let effectiveExchange = t.exchange
@@ -141,7 +140,7 @@ export function computeUnmatchedInstruments(
     let canonicalName: string | undefined
 
     if (t.instrument) {
-      const resolved = resolveInstrumentName(t.instrument, instrumentAliases)
+      const resolved = staticLookupInstrument(t.instrument)
       if (resolved) {
         if (!effectiveTicker) {
           effectiveTicker = resolved.ticker

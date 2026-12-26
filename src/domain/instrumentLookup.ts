@@ -1,4 +1,4 @@
-import type { AssetCategory, InstrumentAlias } from '@/types'
+import type { AssetCategory } from '@/types'
 
 export type StaticInstrumentInfo = {
   ticker: string
@@ -16,8 +16,6 @@ export type StaticInstrumentInfo = {
  * instead of "iShares Core S&P 500 UCITS ETF USD (Acc)"). Both full names and the
  * short XTB forms are registered so staticLookupInstrument can find them via exact
  * or substring matching.
- *
- * Users can supplement this with their own mappings via Settings → Instrument Aliases.
  */
 const STATIC_INSTRUMENT_LOOKUP: Record<string, StaticInstrumentInfo> = {
   // ── iShares — full names ──────────────────────────────────────────────────
@@ -157,12 +155,4 @@ export function staticLookupInstrument(name: string): StaticInstrumentInfo | und
     }
   }
   return bestMatch
-}
-
-/** Resolve an instrument name: the person's aliases first, then the built-in list. */
-export function resolveInstrumentName(
-  name: string,
-  aliases?: Record<string, InstrumentAlias>,
-): (InstrumentAlias & Partial<StaticInstrumentInfo>) | undefined {
-  return aliases?.[name] ?? aliases?.[name.toLowerCase()] ?? staticLookupInstrument(name)
 }

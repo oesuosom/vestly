@@ -41,7 +41,7 @@ const row = (type: string, instrument: string, time: string, amount: number, id:
 const csvFile = (text: string) => new File([text], 'cash.csv')
 
 const parse = (text: string, existing: Transaction[] = []) =>
-  parseXTBCashOperations(csvFile(text), 'xtb', new Set(existing.map((t) => t.externalId)), [], {}, existing)
+  parseXTBCashOperations(csvFile(text), 'xtb', new Set(existing.map((t) => t.externalId)), [], existing)
 
 const messages = (r: { warnings: { message: string }[] }) => r.warnings.map((w) => w.message)
 
@@ -154,10 +154,10 @@ describe('buys', () => {
     expect(r.transactions.map((t) => t.ticker)).toEqual(['WIDG', 'WIDG'])
   })
 
-  it('the comment’s ticker comes before aliases and other ways of finding one', async () => {
-    const text = cashOps([row('Stock purchase', 'Acme Corp', '2026-01-05 10:00:00', -10, '1', 'OPEN BUY ACME.US 1 @ 10.00')])
-    const r = await parseXTBCashOperations(csvFile(text), 'xtb', new Set(), [], { 'Acme Corp': { ticker: 'OTHER', exchange: 'PL' } })
-    expect(r.transactions[0]).toMatchObject({ ticker: 'ACME', exchange: 'US' })
+  it('the comment’s ticker comes before the built-in list and other ways of finding one', async () => {
+    const buy = (comment: string) => parse(cashOps([row('Stock purchase', 'Core S&P 500', '2026-01-05 10:00:00', -10, '1', comment)]))
+    expect((await buy('OPEN BUY 1 @ 10.00')).transactions[0]).toMatchObject({ ticker: 'CSPX', exchange: 'UK' })
+    expect((await buy('OPEN BUY ACME.US 1 @ 10.00')).transactions[0]).toMatchObject({ ticker: 'ACME', exchange: 'US' })
   })
 
   it('reads old spellings: Stocks/ETF purchase, DIVIDENT, Free funds interests (tax)', async () => {

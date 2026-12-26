@@ -28,18 +28,17 @@ const legacyStore = (): PortfolioStore => ({
     [holding('must', 'DE', { closedAt: '2026-02-01' })],
   )],
   snapshots: [],
-  settings: { ...DEFAULT_SETTINGS, instrumentAliases: { 'Example Global ETF': { ticker: 'EXGL', exchange: 'DE' } } },
+  settings: DEFAULT_SETTINGS,
   contributions: { ikze: [], ike: [], updatedAt: now },
   transactions: [buy('t1', 'EXGL', 'DE'), buy('t2', 'ACME', 'US'), buy('t3', 'MUST', 'DE')],
 })
 
 describe('migrateLegacyExchangeCodes', () => {
-  it('rewrites DE to XETRA on holdings, closed holdings, transactions and aliases', () => {
+  it('rewrites DE to XETRA on holdings, closed holdings and transactions', () => {
     const { store, changedHoldingIds } = migrateLegacyExchangeCodes(legacyStore())
     expect(store.accounts[0].holdings.map((h) => h.exchange)).toEqual(['XETRA', 'US', 'NL'])
     expect(store.accounts[0].closedHoldings!.map((h) => h.exchange)).toEqual(['XETRA'])
     expect(store.transactions.map((t) => t.exchange)).toEqual(['XETRA', 'US', 'XETRA'])
-    expect(store.settings.instrumentAliases['Example Global ETF'].exchange).toBe('XETRA')
     expect(changedHoldingIds).toEqual(['exgl', 'must'])
   })
 
@@ -79,7 +78,6 @@ describe('on start (initializeStore)', () => {
 
     expect(read<Account[]>(KEYS.ACCOUNTS)[0].holdings.map((h) => h.exchange)).toEqual(['XETRA', 'US', 'NL'])
     expect(read<Transaction[]>(KEYS.TRANSACTIONS).map((t) => t.exchange)).toEqual(['XETRA', 'US', 'XETRA'])
-    expect(read<PortfolioStore['settings']>(KEYS.SETTINGS).instrumentAliases['Example Global ETF'].exchange).toBe('XETRA')
     // Only the holdings that moved are fetched again.
     expect(loadHistoricalPricesCache()!.histories.map((h) => h.holdingId)).toEqual(['acme'])
     // Prices cached under the old conversion are dropped.
@@ -136,7 +134,6 @@ describe('eMakler’s "DEU-XETRA"', () => {
   const eMaklerStore = (): PortfolioStore => ({
     ...legacyStore(),
     accounts: [account([holding('exeu', 'DEU-XETRA'), holding('swld', 'UK')])],
-    settings: DEFAULT_SETTINGS,
     transactions: [
       { ...buy('e1', 'EXEU', 'DEU-XETRA'), source: 'emakler_import', externalId: key('EXAMPLE EUROPE ETF', 'DEU-XETRA') },
       { ...buy('e2', 'SWLD', 'UK'), source: 'emakler_import', externalId: key('SAMPLE WORLD ETF', 'UK') },

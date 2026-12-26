@@ -64,7 +64,7 @@ All achieved with minimal monthly maintenance (under 15 minutes).
 - [x] Generic CSV / spreadsheet fallback with manual column mapping
 - [x] XLS/XLSX reading (via SheetJS) alongside CSV
 - [x] Unified Import Modal with auto-format detection
-- [x] Instrument alias mapping (XTB instrument name → ticker/exchange), resolved inside the import flow
+- [x] Unknown XTB instrument names: a built-in list of common ETFs and stocks, then a ticker you type when the import creates the holding
 
 ### Transaction History
 - [x] Full XTB Cash Operations import and deduplication

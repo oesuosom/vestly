@@ -16,7 +16,7 @@ import {
 } from './xtbStatement.fixture'
 
 const parseFile = (file: File, existing: Transaction[] = []) =>
-  parseXTBCashOperations(file, 'xtb', new Set(existing.map((t) => t.externalId)), [], {}, existing)
+  parseXTBCashOperations(file, 'xtb', new Set(existing.map((t) => t.externalId)), [], existing)
 
 const messages = (r: ParseResult) => r.warnings.map((w) => w.message)
 

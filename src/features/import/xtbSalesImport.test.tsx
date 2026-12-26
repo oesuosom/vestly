@@ -67,7 +67,7 @@ describe('importing XTB sales from Cash Operations', () => {
 
     const existingIds = new Set(portfolio.transactions.map((t) => t.externalId))
     const parsed = await parseXTBCashOperations(
-      new File([FILE], 'cash-operations.csv'), 'xtb', existingIds, portfolio.accounts, {}, portfolio.transactions,
+      new File([FILE], 'cash-operations.csv'), 'xtb', existingIds, portfolio.accounts, portfolio.transactions,
     )
     expect(parsed.warnings).toEqual([])
     expect(parsed.skipped).toBe(3)
