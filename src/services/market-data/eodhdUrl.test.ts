@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS, type Account, type Holding, type Settings } from '@/types'
+import { DEFAULT_SETTINGS, type Settings } from '@/types'
 import { eodhdProvider, eodhdUrl } from '@/services/market-data/eodhd'
 import { fetchUpcomingDividends } from '@/services/market-data/eodhdDividends'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
+import { makeAccount, makeHolding } from '@/test/builders'
 import { buildEMaklerImport } from '@/importers/eMaklerImport'
 import type { EMaklerOrderRow, EMaklerPortfolioRow } from '@/importers/eMaklerParser'
 import { todayISO } from '@/utils/today'
 
 // Issue #112: the key and tickers in EODHD URLs are encoded.
 // Made-up tickers and keys only.
-
-const now = '2026-01-01T00:00:00.000Z'
 
 const settingsWith = (apiKey: string): Settings => ({
   ...DEFAULT_SETTINGS,
@@ -21,11 +20,8 @@ const settingsWith = (apiKey: string): Settings => ({
   coinGeckoEnabled: false,
 })
 
-const stock = (ticker: string): Holding => ({
-  id: `h-${ticker}`, accountId: 'a1', name: 'Example', ticker, exchange: 'US', category: 'stock',
-  quantity: 1, purchasePrice: 40, purchaseDate: '2026-01-02', currentPrice: 40, createdAt: now, updatedAt: now,
-  currency: 'PLN', // chart history then needs no NBP rate
-})
+/** Priced in PLN, so its chart history needs no NBP rate. */
+const stock = (ticker: string) => makeHolding({ id: `h-${ticker}`, ticker, exchange: 'US', currency: 'PLN' })
 
 const fetchMock = vi.fn(async (input: unknown) => {
   const url = String(input)
@@ -49,7 +45,7 @@ async function callEveryEodhdRequest(ticker: string, apiKey: string, orderDay: s
   await eodhdProvider.fetchExchangeRate!('USD', 'PLN', settings)
   await eodhdProvider.fetchPrices([{ holdingId: holding.id, ticker, exchange: 'US', currency: 'PLN' }], settings)
   await fetchUpcomingDividends([holding], settings)
-  const account: Account = { id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [holding] }
+  const account = makeAccount({ holdings: [holding] })
   await buildHistoricalPricesCache([account], settings, null)
   const order: EMaklerOrderRow = {
     name: 'SAMPLE CORP', exchange: 'US', side: 'buy', quantityExecuted: 1,

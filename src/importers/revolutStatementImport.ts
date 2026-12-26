@@ -33,7 +33,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type { Account, Holding, Transaction } from '@/types'
 import { positionKey } from '@/domain/calculations'
 import { holdingPositionKey } from '@/domain/closePosition'
-import { lastClosedCycle, walkPosition } from '@/domain/position'
+import { lastClosedCycle, round8, walkPosition } from '@/domain/position'
 import { byClue, coinsMoved, solveFeeMethods, type FeeMethod } from './revolutFeeMethod'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { transactionDay } from '@/domain/transactionDay'
@@ -66,7 +66,6 @@ export function isAdjustmentRow(t: Pick<Transaction, 'externalId'>): boolean {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
-const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 
 /** A statement row with its id: what the preview lists and the import stores. */
 export type PlannedRow = StatementRow & {

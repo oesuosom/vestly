@@ -1,4 +1,4 @@
-import { getNBPRate, getNBPRateRange } from '@/services/nbp'
+import { latestNBPRate } from '@/services/nbp'
 import { eodhdUrl } from '@/services/market-data/eodhd'
 import type { EMaklerOrderRow, EMaklerPortfolioRow } from './eMaklerParser'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
@@ -122,8 +122,10 @@ async function resolveRateUncached(
 ): Promise<{ rate: number; resolved: boolean }> {
   // Steps 1–2 need NBP and step 3 needs EODHD; a provider that's off is skipped.
   if (settings && isProviderOn(settings, 'nbp')) {
-    const nbp = await resolveNbpRate(currency, purchaseDate, settings)
-    if (nbp) return nbp
+    try {
+      const rate = await latestNBPRate(currency, purchaseDate, settings)
+      if (rate) return { rate, resolved: true }
+    } catch { /* fall through */ }
   }
 
   // 3. EODHD historical forex (via Vite proxy — requires API key)
@@ -143,35 +145,6 @@ async function resolveRateUncached(
   }
 
   return { rate: 0, resolved: false }
-}
-
-async function resolveNbpRate(
-  currency: string,
-  purchaseDate: string,
-  settings: ProviderSettings,
-): Promise<{ rate: number; resolved: boolean } | null> {
-  // 1. Historical NBP rate for the purchase date
-  try {
-    const rate = await getNBPRate(currency, purchaseDate, settings)
-    return { rate, resolved: true }
-  } catch { /* fall through */ }
-
-  // 2. Nearest prior trading day — NBP 404s on single-date queries for
-  //    weekends/holidays. Ask for the preceding two weeks and take the
-  //    latest published rate; falling back to today's rate here would
-  //    misprice the cost basis of anything bought on a non-trading day.
-  try {
-    const dateOnly = purchaseDate.slice(0, 10)
-    const from = new Date(dateOnly)
-    from.setDate(from.getDate() - 14)
-    const rates = await getNBPRateRange(currency, from.toISOString().slice(0, 10), dateOnly, settings)
-    const latest = [...rates.keys()].sort().pop()
-    if (latest) return { rate: rates.get(latest)!, resolved: true }
-  } catch { /* fall through */ }
-
-  // No rate for the purchase date. Today's rate would price the cost wrongly
-  // without a word, so there's none: the preview warns instead (#109).
-  return null
 }
 
 /** `{ currency }` when the file's currency is a code we read (`currencyCode`), else nothing. */

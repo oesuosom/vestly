@@ -1,3 +1,4 @@
+import '@/test/memoryStorage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HistoricalPricesCache, HoldingPricePoint } from '@/types'
 import {
@@ -9,17 +10,6 @@ import {
 } from './historicalPriceStorage'
 
 // Price history is stored compactly (#150). Made-up prices only.
-
-class MemoryStorage {
-  #data = new Map<string, string>()
-  getItem(key: string): string | null { return this.#data.get(key) ?? null }
-  setItem(key: string, value: string): void { this.#data.set(key, String(value)) }
-  removeItem(key: string): void { this.#data.delete(key) }
-  clear(): void { this.#data.clear() }
-  get length(): number { return this.#data.size }
-  key(index: number): string | null { return [...this.#data.keys()][index] ?? null }
-}
-Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true })
 
 /** Weekday prices from `from` for `days` calendar days, with the long decimals a PLN conversion gives. */
 function weekdayPrices(from: string, days: number, start = 401.2345678901234): HoldingPricePoint[] {

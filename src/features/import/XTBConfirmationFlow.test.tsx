@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect } from 'react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
 import type { LayoutPage } from '@/importers/pdfText'
 import { AAPL_USD_BUY, KRU_ROW, PKN_SALE, confirmationFile, confirmationPage } from '@/importers/xtbConfirmation.fixture'
-import { makeAccount, makeBuy, TEST_NOW } from '@/test/builders'
+import { makeAccount, makeBuy } from '@/test/builders'
 import { XTBConfirmationFlow } from './XTBConfirmationFlow'
 
 // The flow from made-up daily confirmations to the done screen. The PDF reader
@@ -19,35 +17,16 @@ vi.mock('@/importers/pdfText', async (importOriginal) => ({
   extractPDFLayout: async () => pages,
 }))
 
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
-
 const onComplete = vi.fn()
 const onBack = vi.fn()
 
 function renderFlow(files = [confirmationFile()]) {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        <XTBConfirmationFlow accountId="xtb" files={files} onComplete={onComplete} onBack={onBack} />
-      </SettingsProvider>
-    </PortfolioProvider>,
-  )
+  return renderInProviders(<XTBConfirmationFlow accountId="xtb" files={files} onComplete={onComplete} onBack={onBack} />)
 }
 
 beforeEach(() => {
   pages = [confirmationPage([KRU_ROW, PKN_SALE])]
-  localStorage.clear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: TEST_NOW, updatedAt: TEST_NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([makeAccount({ id: 'xtb', name: 'Example Broker' })]))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
+  seedStore({ accounts: [makeAccount({ id: 'xtb', name: 'Example Broker' })] })
   // No price or rate requests are expected; fail loudly if one is made.
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
   onComplete.mockClear()

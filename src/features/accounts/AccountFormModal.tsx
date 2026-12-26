@@ -6,6 +6,7 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import { Button } from '@/components/ui/Button'
 import { AccountIcon } from '@/components/ui/AccountIcon'
 import { TYPE_COLORS } from '@/components/ui/accountIconRegistry'
+import { ACCOUNT_TYPE_LABELS } from '@/domain/accountTypes'
 import type { Account, AccountType } from '@/types'
 
 type AccountFormValues = {
@@ -28,13 +29,7 @@ type AccountFormModalProps = {
   onSubmit: (data: AccountFormValues) => void
 }
 
-const ACCOUNT_TYPE_OPTIONS = [
-  { value: 'brokerage', label: 'Brokerage' },
-  { value: 'ikze', label: 'IKZE' },
-  { value: 'ike', label: 'IKE' },
-  { value: 'crypto', label: 'Crypto' },
-  { value: 'savings', label: 'Savings' },
-]
+const ACCOUNT_TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label }))
 
 /**
  * Live preview shown between the modal header and the form. The account icon and

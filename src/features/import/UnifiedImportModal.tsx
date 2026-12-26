@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
+import { ACCOUNT_TYPE_LABELS } from '@/domain/accountTypes'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { canResolveExchangeRates } from '@/importers/eMaklerImport'
@@ -49,14 +50,6 @@ type Step = 'upload' | 'account' | 'flow'
 type UploadedFile = {
   file: File
   format: DetectedFormat
-}
-
-const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  brokerage: 'Brokerage',
-  ikze: 'IKZE',
-  ike: 'IKE',
-  crypto: 'Crypto',
-  savings: 'Savings',
 }
 
 /** Card gradient wash colour for each badge variant (matches the account-modal pattern). */

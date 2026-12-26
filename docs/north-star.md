@@ -81,7 +81,7 @@ All achieved with minimal monthly maintenance (under 15 minutes).
 - [x] EODHD price provider (primary — supports Polish stocks, live price)
 - [x] CoinGecko crypto price + market history (free tier, optional API key)
 - [x] Yahoo Finance historical prices for stocks/ETFs
-- [x] NBP exchange rates, wired into eMakler import with a 3-step fallback
+- [x] NBP exchange rates, wired into eMakler import with a fallback to EODHD
 - [x] Portfolio chart
 - [x] Upcoming dividends via EODHD
 - [x] News headlines for holdings (Yahoo Finance for US, Bankier for PL)

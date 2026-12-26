@@ -1,7 +1,7 @@
 import type { Account, Holding, Transaction } from '@/types'
-import { positionKey } from './calculations'
+import { positionKey, TRADE_TYPES } from './calculations'
 import { findSharedPositionHolding, holdingPositionKey, moveToClosed, planCloseFromSales } from './closePosition'
-import { walkPosition, walkSales } from './position'
+import { QUANTITY_EPSILON, round8, walkPosition, walkSales } from './position'
 import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
@@ -53,16 +53,6 @@ export type HoldingSyncRow =
       /** Units the log says are held after the import (for `history`). */
       quantity: number
     }
-
-/** Below this many units, quantities are equal (crypto goes down to 1e-8). */
-const QUANTITY_EPSILON = 1e-9
-
-const TRADE_TYPES = new Set<Transaction['type']>(['buy', 'sell', 'send', 'receive'])
-
-/** Quantities are stored to 8 decimals, so 0.1 + 0.2 doesn't keep its float noise. */
-function round8(n: number): number {
-  return Math.round(n * 1e8) / 1e8
-}
 
 /**
  * What an import's trades change in the account's open holdings.

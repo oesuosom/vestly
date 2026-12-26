@@ -1,5 +1,5 @@
 import type { Account, HistoricalPricesCache, Transaction } from '@/types'
-import { positionKey } from '@/domain/calculations'
+import { positionKey, TRADE_TYPES } from '@/domain/calculations'
 import { isPricedExchange } from '@/domain/exchanges'
 import { holdingPositionKey } from '@/domain/closePosition'
 import type { SplitLookup } from '@/domain/splits'
@@ -19,8 +19,6 @@ export type SplitStock = {
   /** `yyyy-MM-dd`: its first row, or its holding's purchase date when it has none. */
   from: string
 }
-
-const TRADE_TYPES = new Set<Transaction['type']>(['buy', 'sell', 'send', 'receive'])
 
 /** Crypto has no splits; its holdings and rows are on the `CC` exchange. */
 const CRYPTO_EXCHANGE = 'CC'

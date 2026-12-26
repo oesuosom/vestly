@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom'
-import type { Transaction, TransactionType } from '@/types'
+import type { Transaction } from '@/types'
 import {
   buildCashLedger,
   latestCashChanges,
   uncountedCashTransactions,
   type UncountedSource,
 } from '@/domain/cashLedger'
+import { TRANSACTION_TYPE_LABELS } from '@/domain/transactionTypes'
 import { formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { AlertTriangle, CircleInfo } from '@/generated/icons'
@@ -30,18 +31,6 @@ const UNCOUNTED_NOTE: Record<UncountedSource, { one: string; many: string }> = {
     one: 'It was paid from outside this account, so it doesn’t change the balance.',
     many: 'They were paid from outside this account, so they don’t change its cash.',
   },
-}
-
-const CHANGE_LABELS: Partial<Record<TransactionType, string>> = {
-  deposit: 'Deposit',
-  withdrawal: 'Withdrawal',
-  buy: 'Buy',
-  sell: 'Sell',
-  dividend: 'Dividend',
-  interest: 'Interest',
-  withholding_tax: 'Dividend tax',
-  interest_tax: 'Interest tax',
-  fee: 'Fee',
 }
 
 const TABULAR = "[font-feature-settings:'lnum'_1,'tnum'_1]"
@@ -217,7 +206,7 @@ export function CashDetails({ accountId }: { accountId: string }) {
                     <tr key={t.id} className={`h-9 ${i > 0 ? 'border-t border-borderLight' : ''}`}>
                       <td className="px-3">
                         <div className="flex items-center gap-1 min-w-0 whitespace-nowrap">
-                          <span className="shrink-0 text-foregroundMuted">{CHANGE_LABELS[t.type] ?? t.type}</span>
+                          <span className="shrink-0 text-foregroundMuted">{TRANSACTION_TYPE_LABELS[t.type]}</span>
                           <span className="truncate text-accent">{changeDetail(t)}</span>
                         </div>
                       </td>

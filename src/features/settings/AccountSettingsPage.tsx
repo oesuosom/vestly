@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Avatar } from '@/components/ui/Avatar'
+import { UserAvatar } from '@/components/layout/UserAvatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EditSmall, Trash } from '@/generated/icons'
@@ -9,13 +9,10 @@ import { NotAnImageError, shrinkAvatar } from '@/utils/avatarImage'
 const PHOTO_NOT_IMAGE = 'That file isn’t an image. Your photo wasn’t changed.'
 
 export function AccountSettingsPage() {
-  const { userName, userAvatar, updateUserName, updateUserAvatar } = useSettings()
+  const { userName, updateUserName, updateUserAvatar } = useSettings()
   const [nameValue, setNameValue] = useState(userName ?? '')
   const [photoError, setPhotoError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const initials = userName ? userName.slice(0, 2).toUpperCase() : undefined
-  const avatarVariant = userAvatar ? 'image' : initials ? 'initials' : 'icon'
 
   function handleNameBlur() {
     updateUserName(nameValue)
@@ -58,12 +55,7 @@ export function AccountSettingsPage() {
             />
           </div>
 
-          <Avatar
-            size="xl"
-            variant={avatarVariant}
-            initials={initials}
-            src={userAvatar}
-          />
+          <UserAvatar size="xl" />
 
           <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-150">
             <Button

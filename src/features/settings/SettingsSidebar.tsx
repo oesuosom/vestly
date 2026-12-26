@@ -7,7 +7,7 @@ import {
   ToggleBold,
   PersonBold,
 } from '@/generated/icons'
-import { Avatar } from '@/components/ui/Avatar'
+import { UserAvatar } from '@/components/layout/UserAvatar'
 import { useSettings } from '@/context/SettingsContext'
 import { SettingsSidebarItem } from './SettingsSidebarItem'
 
@@ -34,13 +34,7 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 export function SettingsSidebar({ activePage, onNavigate }: SettingsSidebarProps) {
-  const { userName, userAvatar } = useSettings()
-
-  const initials = userName
-    ? userName.slice(0, 2).toUpperCase()
-    : undefined
-
-  const avatarVariant = userAvatar ? 'image' : initials ? 'initials' : 'icon'
+  const { userName } = useSettings()
 
   return (
     <div className="w-[208px] h-[576px] flex flex-col gap-0.5 p-3">
@@ -96,12 +90,7 @@ export function SettingsSidebar({ activePage, onNavigate }: SettingsSidebarProps
 
       {/* Footer: avatar + name */}
       <div className="flex items-center gap-2 p-[6px]">
-        <Avatar
-          size="sm"
-          variant={avatarVariant}
-          initials={initials}
-          src={userAvatar}
-        />
+        <UserAvatar size="sm" />
         {userName && (
           <span className="text-sm font-medium text-foreground tracking-[-0.35px] truncate">
             {userName}

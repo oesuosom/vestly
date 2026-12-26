@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding, type Snapshot } from '@/types'
-import { AccountDetail } from '@/pages/AccountDetail'
-import { Overview } from '@/pages/Overview'
+import { flush, overviewPage, renderAccount, setUpPagesAt, stubPortfolio } from '@/test/pages'
 
 // Synthetic data only. "Today" is fixed so the chart's timeline is predictable.
 const TODAY = '2026-11-22'
@@ -26,37 +24,10 @@ function seed(holdings: Holding[], snapshots: Snapshot[]) {
 
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
-  usePortfolio: () => ({
-    accounts: data.accounts, snapshots: data.snapshots, transactions: [],
-    replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
-  }),
+  usePortfolio: () => stubPortfolio({ accounts: data.accounts, snapshots: data.snapshots }),
 }))
 
-beforeEach(() => {
-  localStorage.clear()
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(now))
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-})
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-})
-const flush = () => act(() => new Promise((r) => setTimeout(r, 20)))
-
-async function renderAccount() {
-  render(
-    <MemoryRouter initialEntries={['/accounts/test-broker']}>
-      <Routes><Route path="/accounts/:accountSlug" element={<AccountDetail />} /></Routes>
-    </MemoryRouter>,
-  )
-  await flush()
-  // The value + chart card: the one with the Refresh prices button.
-  return screen.getByRole('button', { name: 'Refresh prices' }).closest('.rounded-xl') as HTMLElement
-}
+setUpPagesAt(now)
 
 describe('account page: chart card with nothing to draw', () => {
   it.each([
@@ -103,7 +74,7 @@ describe('account page: chart card with nothing to draw', () => {
 describe('Overview: chart with nothing to draw', () => {
   it('keeps its empty state: logo, title, text and the range picker', async () => {
     seed([], [])
-    render(<MemoryRouter><Overview /></MemoryRouter>)
+    render(overviewPage())
     await flush()
     const title = screen.getByRole('heading', { name: 'No chart data yet' })
     expect(screen.getByText('Add transactions or open the app daily to start building your portfolio history.')).toBeTruthy()

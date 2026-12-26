@@ -1,5 +1,6 @@
-import type { Account, AccountType, Transaction } from '@/types'
-import { getAccountValue, getTotalReturn } from '@/domain/calculations'
+import type { Account, Transaction } from '@/types'
+import { ACCOUNT_TYPE_LABELS } from '@/domain/accountTypes'
+import { getAccountValue, getTotalCostBasis, getTotalReturn } from '@/domain/calculations'
 import { getAccountIconDisplay } from '@/utils/holdingIcon'
 import { formatPLN, formatPercent } from '@/utils/formatters'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
@@ -12,20 +13,11 @@ type AccountCardProps = {
   onClick: () => void
 }
 
-const TYPE_LABELS: Record<AccountType, string> = {
-  brokerage: 'Brokerage',
-  ikze: 'IKZE',
-  ike: 'IKE',
-  crypto: 'Crypto',
-  savings: 'Savings',
-}
-
 export function AccountCard({ account, transactions, onClick }: AccountCardProps) {
   const value = getAccountValue(account)
   const display = getAccountIconDisplay(account)
 
-  // Synthetic cash is uninvested balance, not cost basis (same rule as getTotalCostBasis)
-  const costBasis = account.holdings.reduce((sum, h) => h.isSynthetic ? sum : sum + h.purchasePrice * h.quantity, 0)
+  const costBasis = getTotalCostBasis([account])
   const returnPLN = account.holdings.reduce((sum, h) => sum + getTotalReturn(h, transactions).totalPLN, 0)
   const returnPercent = costBasis > 0 ? (returnPLN / costBasis) * 100 : 0
   const returnColor = returnPLN > 0 ? 'text-positive' : returnPLN < 0 ? 'text-negative' : 'text-accent'
@@ -48,7 +40,7 @@ export function AccountCard({ account, transactions, onClick }: AccountCardProps
         <AccountIcon account={account} />
         <div className="flex flex-col gap-1 min-w-0">
           <p className="text-sm leading-none font-semibold text-foreground tracking-[-0.35px] truncate">{account.name}</p>
-          <p className="text-xs leading-none text-accent tracking-[-0.3px]">{TYPE_LABELS[account.type]}</p>
+          <p className="text-xs leading-none text-accent tracking-[-0.3px]">{ACCOUNT_TYPE_LABELS[account.type]}</p>
         </div>
       </div>
 

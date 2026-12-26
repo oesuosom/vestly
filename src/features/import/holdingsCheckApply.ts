@@ -15,8 +15,9 @@ import {
   type StatementHolding,
   type StatementLot,
 } from '@/domain/holdingsCheck'
+import { round8 } from '@/domain/position'
 import { currencyFromStatement, rateCurrency, unitsPerRateUnit } from '@/domain/priceCurrency'
-import { getNBPRateRange, getNBPTable } from '@/services/nbp'
+import { getNBPTable, latestNBPRate } from '@/services/nbp'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import type { Account, Holding, Transaction } from '@/types'
 import { formatQuantity } from '@/utils/formatters'
@@ -54,16 +55,13 @@ export function nbpRates(settings: ProviderSettings): RateSource {
   return {
     table: (date) => getNBPTable(date, settings),
     rate: async (currency, date) => {
-      // The day before, and the 14 before that: NBP publishes no rates on weekends and holidays.
+      // Up to the day before.
       const to = new Date(`${date.slice(0, 10)}T00:00:00Z`)
       to.setUTCDate(to.getUTCDate() - 1)
-      const from = new Date(to)
-      from.setUTCDate(from.getUTCDate() - 14)
       const day = to.toISOString().slice(0, 10)
-      const rates = await getNBPRateRange(currency, from.toISOString().slice(0, 10), day, settings)
-      const latest = [...rates.keys()].sort().pop()
-      if (!latest) throw new Error(`NBP has no ${currency} rate up to ${day}`)
-      return rates.get(latest)!
+      const rate = await latestNBPRate(currency, day, settings)
+      if (!rate) throw new Error(`NBP has no ${currency} rate up to ${day}`)
+      return rate
     },
   }
 }
@@ -102,13 +100,6 @@ export function canConvertOpenPrice(settings: ProviderSettings): boolean {
   return isProviderOn(settings, 'nbp')
 }
 
-/** Whether a row has a change to apply (and so a checkbox). */
-export function isApplicable(d: HoldingDifference): boolean {
-  if (d.kind === 'vestly_more') return false
-  if (d.kind === 'gone') return d.holding !== undefined
-  return true
-}
-
 /** Checked when the step opens: only free shares. The others change history, so the person opts in. */
 export function initiallyChecked(differences: HoldingDifference[]): Set<string> {
   return new Set(differences.filter((d) => d.kind === 'free_shares').map((d) => d.key))
@@ -125,7 +116,6 @@ type HoldingsCheckApplied = {
   matching: number
 }
 
-const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 const fmt = (n: number) => String(round8(n))
 
 /**

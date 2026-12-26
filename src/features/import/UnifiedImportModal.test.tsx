@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect, type ReactNode } from 'react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
-import { KEYS } from '@/storage/portfolioStore'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import type { LayoutPage } from '@/importers/pdfText'
 import { STATEMENT_PAGES } from '@/importers/revolutStatement.fixture'
 import { confirmationFile, confirmationPage, KRU_ROW } from '@/importers/xtbConfirmation.fixture'
 import { cashOperationsCSV, type CashOpRow } from '@/importers/xtbStatement.fixture'
 import type { Account } from '@/types'
-import { makeAccount, TEST_NOW } from '@/test/builders'
+import { makeAccount } from '@/test/builders'
 import { UnifiedImportModal } from './UnifiedImportModal'
 
 // The import window as a person uses it: choose files, pick an account, hand
@@ -72,45 +69,18 @@ const ACCOUNTS: Account[] = [
   makeAccount({ id: 'rev', name: 'Example Crypto', type: 'crypto' }),
 ]
 
-let portfolio: ReturnType<typeof usePortfolio>
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
-
 const onClose = vi.fn()
 const onImportDone = vi.fn()
 
-function Providers({ children }: { children: ReactNode }) {
-  return (
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        {children}
-      </SettingsProvider>
-    </PortfolioProvider>
-  )
-}
-
 function renderWindow({ isOpen = true, preselectedAccountId }: { isOpen?: boolean; preselectedAccountId?: string } = {}) {
   const ui = (open: boolean) => (
-    <Providers>
-      <UnifiedImportModal isOpen={open} onClose={onClose} preselectedAccountId={preselectedAccountId} onImportDone={onImportDone} />
-    </Providers>
+    <UnifiedImportModal isOpen={open} onClose={onClose} preselectedAccountId={preselectedAccountId} onImportDone={onImportDone} />
   )
-  const view = render(ui(isOpen))
+  const view = renderInProviders(ui(isOpen))
   return { ...view, setOpen: (open: boolean) => view.rerender(ui(open)) }
 }
 
-function seed(accounts: Account[] = ACCOUNTS, settings: Record<string, unknown> = { nbpEnabled: true }) {
-  localStorage.clear()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: TEST_NOW, updatedAt: TEST_NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(accounts))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings))
-}
+const seed = (accounts = ACCOUNTS, settings = { nbpEnabled: true }) => seedStore({ accounts, settings })
 
 beforeEach(() => {
   seed()

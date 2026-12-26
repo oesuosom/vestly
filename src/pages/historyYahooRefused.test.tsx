@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding } from '@/types'
 import { saveHistoricalPricesCache } from '@/storage/historicalPriceStorage'
 import { OpenSettingsContext } from '@/features/settings/openSettings'
-import { AccountDetail } from '@/pages/AccountDetail'
-import { Overview } from '@/pages/Overview'
+import { flush, pages, stubPortfolio } from '@/test/pages'
 
 // #126, on the pages: Yahoo refused the price history with EODHD off (the
 // defaults). Synthetic data only.
@@ -23,12 +21,7 @@ let holdings: Holding[]
 
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
-  usePortfolio: () => ({
-    accounts: [{ id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings } satisfies Account],
-    snapshots: [], transactions: [],
-    replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
-  }),
+  usePortfolio: () => stubPortfolio({ accounts: [{ id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings } satisfies Account] }),
 }))
 vi.mock('@/components/charts/PortfolioAreaChart', () => ({ PortfolioAreaChart: () => <div data-testid="chart" /> }))
 
@@ -58,16 +51,7 @@ afterEach(() => {
   fetchMock.mockClear()
   openSettings.mockClear()
 })
-const flush = () => act(() => new Promise((r) => setTimeout(r, 20)))
 
-const pages = {
-  'account page': () => (
-    <MemoryRouter initialEntries={['/accounts/test-broker']}>
-      <Routes><Route path="/accounts/:accountSlug" element={<AccountDetail />} /></Routes>
-    </MemoryRouter>
-  ),
-  Overview: () => <MemoryRouter><Overview /></MemoryRouter>,
-}
 const renderPage = (page: () => React.ReactNode) =>
   render(<OpenSettingsContext.Provider value={openSettings}>{page()}</OpenSettingsContext.Provider>)
 

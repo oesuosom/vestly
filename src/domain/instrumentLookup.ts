@@ -1,4 +1,4 @@
-import type { AssetCategory } from '@/types'
+import type { AssetCategory, InstrumentAlias } from '@/types'
 
 export type StaticInstrumentInfo = {
   ticker: string
@@ -157,4 +157,12 @@ export function staticLookupInstrument(name: string): StaticInstrumentInfo | und
     }
   }
   return bestMatch
+}
+
+/** Resolve an instrument name: the person's aliases first, then the built-in list. */
+export function resolveInstrumentName(
+  name: string,
+  aliases?: Record<string, InstrumentAlias>,
+): (InstrumentAlias & Partial<StaticInstrumentInfo>) | undefined {
+  return aliases?.[name] ?? aliases?.[name.toLowerCase()] ?? staticLookupInstrument(name)
 }

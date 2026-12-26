@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import type { HoldingDifference, HoldingsCheck } from '@/domain/holdingsCheck'
-import { initiallyChecked, isApplicable } from './holdingsCheckApply'
+import { initiallyChecked } from './holdingsCheckApply'
 import { formatDate, formatQuantity } from '@/utils/formatters'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
@@ -78,7 +78,7 @@ export function HoldingsCheckStep({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const enabled = (d: HoldingDifference) => isApplicable(d) && (d.kind !== 'broker_more' || nbpOn)
+  const enabled = (d: HoldingDifference) => change(d) !== null && (d.kind !== 'broker_more' || nbpOn)
   const count = check.differences.filter((d) => enabled(d) && checked.has(d.key)).length
 
   function toggle(key: string, on: boolean) {

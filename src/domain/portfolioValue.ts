@@ -1,8 +1,8 @@
 import { differenceInDays, parseISO } from 'date-fns'
 import type { Account, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
 import { computeAccountCashBalance } from './calculations'
-import { hasListing } from './exchanges'
 import { accountQuantitiesAtDate } from './historicalQuantity'
+import { needsFetchedHistory } from './historyCoverage'
 
 function getPriceAt(prices: HoldingPricePoint[], date: string): number | undefined {
   let lo = 0
@@ -23,7 +23,8 @@ function getPriceAt(prices: HoldingPricePoint[], date: string): number | undefin
 /**
  * Straight line from the purchase price on the purchase date to the current
  * price on `end` — today for an open holding, the close date for a closed one
- * (whose current price is the last one known before it was sold).
+ * (whose current price is the last one known before it was sold), and the day its
+ * series starts for crypto (whose current price is then the first in the series).
  */
 function getInterpolatedPrice(
   holding: { purchasePrice: number; currentPrice: number; purchaseDate: string },
@@ -38,25 +39,6 @@ function getInterpolatedPrice(
   const t = Math.max(0, Math.min(1, daysSince / totalDays))
   return holding.purchasePrice + (holding.currentPrice - holding.purchasePrice) * t
 }
-
-/**
- * Straight line from the purchase price on the purchase date to the first
- * price in the holding's series, for a day before that series starts.
- */
-function getPriceBeforeSeries(
-  holding: { purchasePrice: number; purchaseDate: string },
-  first: HoldingPricePoint,
-  date: string,
-): number {
-  const totalDays = differenceInDays(parseISO(first.date), parseISO(holding.purchaseDate))
-  if (totalDays <= 0) return first.pricePLN
-  const t = Math.max(0, Math.min(1, differenceInDays(parseISO(date), parseISO(holding.purchaseDate)) / totalDays))
-  return holding.purchasePrice + (first.pricePLN - holding.purchasePrice) * t
-}
-
-/** Whether a holding's prices come from fetched market data (a ticker, or crypto). */
-const hasMarketPrices = (holding: Holding) =>
-  holding.category === 'crypto' || hasListing(holding)
 
 /**
  * What a day is worth:
@@ -122,7 +104,7 @@ export function portfolioDayValue(
     const series = prices !== undefined && prices.length > 0 ? prices : undefined
     // Bonds and holdings without a ticker are always valued by a straight
     // line: that's how they're valued, not a missing price, so never estimated.
-    const marketPriced = hasMarketPrices(holding)
+    const marketPriced = needsFetchedHistory(holding)
     let price = series ? getPriceAt(series, date) : undefined
     if (price !== undefined) {
       // A market price (or a bond's straight-line series): nothing to mark.
@@ -132,7 +114,7 @@ export function portfolioDayValue(
     } else if (holding.category === 'crypto') {
       // No series yet (still loading): left out until it arrives.
       if (!series) return
-      price = getPriceBeforeSeries(holding, series[0], date)
+      price = getInterpolatedPrice({ ...holding, currentPrice: series[0].pricePLN }, date, parseISO(series[0].date))
       markEstimated(series[0].date)
     } else {
       price = getInterpolatedPrice(holding, date, today)

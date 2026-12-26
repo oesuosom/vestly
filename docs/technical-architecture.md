@@ -180,7 +180,7 @@ The Overview insight waits until the page's numbers are final (price history bui
 `src/domain/` holds all financial math as pure functions. Anything that needs a number about the portfolio belongs here, not in a component.
 
 - **Values and P&L** — `getHoldingValue`, `getHoldingPnL`, `getAccountValue(s)`, `getTotalValue`, `getTotalCostBasis`, `getUnrealizedPnL`, `getRealizedPnL`, `getTotalReturn`, `getAllTimeSummary`
-- **Allocation** — `getCurrentAllocation`, `getCategoryAllocation`, `getGroupDrift`, `needsRebalancing`
+- **Allocation** — `getCurrentAllocation`, `getCategoryAllocation`, `getGroupDrift`
 - **Positions** — `walkPosition` (`position.ts`): one account's transactions for one ticker, walked in date order with the average-cost method. The single definition of quantity held, its cost and the profit realized on its sales. `getPositions` walks every account and ticker; `pairTradeFees` (`tradeFees.ts`) matches Revolut's separately stored fees to their trades
 - **Transactions** — `resolveTransactionTicker`, `calculateAverageCostBasis`, `computeAccountCashBalance`, `resolveDividendLinks`, `getDividendIncomeForHolding`, `recalculateCostBases`
 - **Time series** — `accountQuantitiesAtDate`, `portfolioDayValue`, `buildHistoriesMap`
@@ -210,6 +210,13 @@ makeBuy({ ticker: 'EXMP', quantity: 5 })   // also makeTransaction, makeSell, ma
 - A file whose tests share a subject can wrap a builder with it: `const holding = (f: Partial<Holding>) => makeHolding({ name: 'ACME', ticker: 'ACME', ...f })`.
 
 Ids count up per file (`h1`, `t1`…), so records built without one never collide. `src/domain` uses the builders throughout; older tests elsewhere still build their own records and move over when a change touches them.
+
+### Shared setup
+
+- `@/test/portfolioHarness`: `seedStore({ accounts, transactions, settings })` saves a portfolio in the browser storage, `renderInProviders(…)` renders inside the app's real providers, and `portfolio` is what they hold now. Used by the import tests.
+- `@/test/pages`: renders Overview and the account page on a mocked portfolio, on a fixed day.
+- `@/test/priceHistory`: daily prices and the price history the chart takes.
+- `@/test/memoryStorage`: import it to give a test that runs in Node a `localStorage`.
 
 ### PDF imports
 

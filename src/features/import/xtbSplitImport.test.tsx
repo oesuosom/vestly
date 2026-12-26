@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useEffect } from 'react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { getRealizedPnL } from '@/domain/calculations'
-import { KEYS } from '@/storage/portfolioStore'
 import { loadSplitLookups } from '@/storage/splitStorage'
 import { resetSplitLookupFailures } from '@/services/market-data/splitLookup'
 import {
@@ -15,20 +12,12 @@ import {
   xtbStatementFile,
   type CashOpRow,
 } from '@/importers/xtbStatement.fixture'
+import { makeAccount } from '@/test/builders'
 import { XTBTransactionFlow } from './XTBTransactionFlow'
 
 // #124, from upload to the holdings check: 10 made-up shares bought for
 // 1,000 PLN on 2 Jan, a 2-for-1 split on 6 Jan, and XTB holding 20 today.
 // Made-up instrument, amounts and ids only.
-
-const NOW = '2026-11-01T00:00:00.000Z'
-let portfolio: ReturnType<typeof usePortfolio>
-
-function Spy() {
-  const value = usePortfolio()
-  useEffect(() => { portfolio = value })
-  return null
-}
 
 const BUY: CashOpRow = ['Stock purchase', 'Example Corp', 'EXMP.US', 'STOCK', '2026-01-02 10:00:00', -1000, '91000001', 'OPEN BUY 10 @ 100.00', 'My Trades', '71000001']
 const statement = () => xtbStatementFile('PLN_statement.xlsx', {
@@ -50,13 +39,11 @@ const fetchMock = vi.fn(async (input: unknown) => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  seedStore({
+    accounts: [makeAccount({ id: 'xtb' })],
+    settings: { nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true }, exchangeRateProvider: { id: 'yahoo', enabled: false } },
+  })
   resetSplitLookupFailures()
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify([{ id: 'xtb', name: 'Demo Broker', type: 'brokerage', createdAt: NOW, lastUpdated: NOW, holdings: [] }]))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
-  localStorage.setItem(KEYS.SETTINGS, JSON.stringify({ nbpEnabled: false, priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true }, exchangeRateProvider: { id: 'yahoo', enabled: false } }))
   splitsAnswer = [{ date: '2026-01-06', split: '2.000000/1.000000' }]
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
@@ -67,14 +54,7 @@ afterEach(() => {
 })
 
 async function importStatement({ toDone = true } = {}) {
-  render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Spy />
-        <XTBTransactionFlow accountId="xtb" file={statement()} onComplete={vi.fn()} onBack={vi.fn()} />
-      </SettingsProvider>
-    </PortfolioProvider>,
-  )
+  renderInProviders(<XTBTransactionFlow accountId="xtb" file={statement()} onComplete={vi.fn()} onBack={vi.fn()} />)
   fireEvent.click(await screen.findByRole('button', { name: /^Import 1 transaction/ }))
   fireEvent.click(await screen.findByRole('button', { name: /^Create 1 holding/ }))
   if (toDone) await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy())

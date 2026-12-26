@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Holding } from '@/types'
-import { describeInsightError, generateInsight, type InsightInput, type InsightTopHolding } from '@/services/claude'
+import { describeInsightError, generateInsight, type InsightInput } from '@/services/claude'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import { fetchUpcomingDividends } from '@/services/market-data/eodhdDividends'
 import { fetchNewsHeadlines, insightHeadlines } from '@/services/news'
@@ -42,17 +42,7 @@ function saveAnswer(entry: InsightCacheEntry): void {
   saveInsightCache({ entries: [...kept, entry] })
 }
 
-export type BaseInsightInput = {
-  totalValue: number
-  delta: number
-  deltaPercent: number
-  period: string
-  currentAllocation: { bonds: number; stocks: number; cash: number; crypto: number }
-  unrealizedPnL: number
-  realizedPnL: number
-  topHoldings: InsightTopHolding[]
-  allHoldings: Holding[]
-}
+export type BaseInsightInput = Omit<InsightInput, 'upcomingDividends' | 'newsHeadlines'> & { allHoldings: Holding[] }
 
 export type UsePortfolioInsightResult = {
   summary: string | null

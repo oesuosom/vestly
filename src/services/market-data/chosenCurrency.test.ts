@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holding, type Settings } from '@/types'
+import { DEFAULT_SETTINGS, type HistoricalPricesCache, type Holding, type Settings } from '@/types'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { buildHistoricalPricesCache, seriesCurrencyIsStale } from '@/services/market-data/yahooHistorical'
+import { makeAccount, makeHolding } from '@/test/builders'
 
 // Issue #69: a price currency chosen in the holding form. Synthetic tickers,
 // prices and rates only.
 
-const now = '2026-01-01T00:00:00.000Z'
-const base: Holding = {
-  id: 'h', accountId: 'a1', name: 'Example', ticker: 'EXMP', exchange: 'UK', category: 'stock',
-  quantity: 1, purchasePrice: 1, currentPrice: 1, purchaseDate: '2026-01-01', createdAt: now, updatedAt: now,
-}
-const account = (holdings: Holding[]): Account => ({
-  id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings,
-})
+const base = makeHolding({ id: 'h', ticker: 'EXMP', exchange: 'UK', quantity: 1, purchasePrice: 1, currentPrice: 1, purchaseDate: '2026-01-01' })
 
 const RATES: Record<string, number> = { USD: 4, EUR: 4.25, GBP: 5 }
 
@@ -60,14 +54,14 @@ afterEach(() => {
 describe('a currency chosen by hand', () => {
   it('prices convert from it, over the learned currency', async () => {
     const h: Holding = { ...base, chosenCurrency: 'GBX', currency: 'GBP', currencySource: 'xtb' }
-    const r = await fetchAllPrices([account([h])], eodhd, { forceRefresh: true })
+    const r = await fetchAllPrices([makeAccount({ holdings: [h] })], eodhd, { forceRefresh: true })
     // 1 000 pence at a GBP rate of 5 is 50 PLN (as GBP it would be 5 000).
     expect(r.results[0]).toMatchObject({ price: 50, currency: 'GBX' })
   })
 
   it('history converts from it, over what Yahoo reports, which is still recorded', async () => {
     const h: Holding = { ...base, chosenCurrency: 'GBP' }
-    const cache = await buildHistoricalPricesCache([account([h])], yahooOnly)
+    const cache = await buildHistoricalPricesCache([makeAccount({ holdings: [h] })], yahooOnly)
     expect(cache.histories[0]).toMatchObject({
       prices: [{ date: '2026-01-05', pricePLN: 5000 }], currency: 'GBP', reportedCurrency: 'GBX',
     })
@@ -86,7 +80,7 @@ describe('changing the currency reaches the cached history', () => {
   it('GBX → GBP is rescaled by 100, with no request', async () => {
     const h: Holding = { ...base, currency: 'GBX', currencySource: 'yahoo', chosenCurrency: 'GBP' }
     expect(seriesCurrencyIsStale(h, cached('GBX').histories[0])).toBe(true)
-    const cache = await buildHistoricalPricesCache([account([h])], yahooOnly, cached('GBX'))
+    const cache = await buildHistoricalPricesCache([makeAccount({ holdings: [h] })], yahooOnly, cached('GBX'))
     expect(cache.histories[0]).toMatchObject({
       prices: [{ date: '2026-01-05', pricePLN: 5000 }, { date: '2099-12-31', pricePLN: 6000 }], currency: 'GBP',
     })
@@ -100,7 +94,7 @@ describe('changing the currency reaches the cached history', () => {
       ...cached('GBP'),
       histories: [{ holdingId: 'h', prices: [{ date: '2099-12-31', pricePLN: 6000 }], currency: 'GBP', source: 'yahoo', splits: [] }],
     }
-    const cache = await buildHistoricalPricesCache([account([h])], yahooOnly, fromGBP)
+    const cache = await buildHistoricalPricesCache([makeAccount({ holdings: [h] })], yahooOnly, fromGBP)
     expect(cache.histories[0]).toMatchObject({ prices: [{ date: '2099-12-31', pricePLN: 60 }], currency: 'GBX' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -108,7 +102,7 @@ describe('changing the currency reaches the cached history', () => {
   it('USD → GBP needs another rate: the series is fetched again in full', async () => {
     const h: Holding = { ...base, chosenCurrency: 'GBP' }
     expect(seriesCurrencyIsStale(h, cached('USD').histories[0])).toBe(true)
-    const cache = await buildHistoricalPricesCache([account([h])], yahooOnly, cached('USD'))
+    const cache = await buildHistoricalPricesCache([makeAccount({ holdings: [h] })], yahooOnly, cached('USD'))
     expect(cache.histories[0]).toMatchObject({ prices: [{ date: '2026-01-05', pricePLN: 5000 }], currency: 'GBP' })
     // In full: from the purchase date.
     expect(fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes('/chart/'))).toContain(`period1=${Date.parse(`${base.purchaseDate}T00:00:00Z`) / 1000}&`)

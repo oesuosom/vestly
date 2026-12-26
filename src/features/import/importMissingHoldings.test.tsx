@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useEffect } from 'react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
-import { SettingsProvider } from '@/context/SettingsContext'
+import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
 import { detectFormat, parseCSVRaw } from '@/importers/csvParser'
 import type { Account, Holding } from '@/types'
@@ -38,39 +36,15 @@ const ACCOUNTS: Account[] = [
 
 // ─── Harness ───────────────────────────────────────────────────────────────────
 
-let portfolio: ReturnType<typeof usePortfolio>
 let completed: string | null
-
-function Capture() {
-  const value = usePortfolio()
-  useEffect(() => {
-    portfolio = value
-  })
-  return null
-}
-
-function renderInProviders(flow: React.ReactNode) {
-  return render(
-    <PortfolioProvider>
-      <SettingsProvider>
-        <Capture />
-        {flow}
-      </SettingsProvider>
-    </PortfolioProvider>,
-  )
-}
 
 const account = (id: string) => portfolio.accounts.find((a) => a.id === id)!
 const openNames = (id: string) => account(id).holdings.filter((h) => !h.isSynthetic).map((h) => `${h.name}×${h.quantity}`)
 const closed = (id: string) => (account(id).closedHoldings ?? []).map((h) => `${h.name} ${h.closedAt}`)
 
 beforeEach(() => {
-  localStorage.clear()
+  seedStore({ accounts: ACCOUNTS })
   completed = null
-  localStorage.setItem(KEYS.VERSION, JSON.stringify({ version: '5.0.0', createdAt: NOW, updatedAt: NOW }))
-  localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(ACCOUNTS))
-  localStorage.setItem(KEYS.SNAPSHOTS, '[]')
-  localStorage.setItem(KEYS.TRANSACTIONS, '[]')
 })
 
 afterEach(() => cleanup())
@@ -194,7 +168,7 @@ function renderEMakler(files: { file: File; type: 'portfolio' | 'order_history' 
 async function confirmEMakler() {
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm Import' }))
   await waitFor(() => expect(screen.queryByRole('button', { name: /^(Confirm Import|Importing…)$/ })).toBeNull())
-  // The screen changes just before Capture's effect runs: let it, so `portfolio` is current.
+  // The screen changes just before the harness's effect runs: let it, so `portfolio` is current.
   await act(async () => {})
 }
 

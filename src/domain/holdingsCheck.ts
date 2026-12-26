@@ -1,7 +1,7 @@
 import type { Account, AssetCategory, Holding, Transaction } from '@/types'
 import { positionKey } from './calculations'
 import { holdingPositionKey } from './closePosition'
-import { walkPosition } from './position'
+import { round8, walkPosition } from './position'
 import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
@@ -136,9 +136,6 @@ const KIND_ORDER: Record<HoldingDifference['kind'], number> = { free_shares: 0, 
 const QUANTITY_EPSILON = 1e-6
 /** An average open price below this (in any currency) is "about 0". */
 const FREE_PRICE = 0.005
-
-/** Quantities are stored to 8 decimals, so 0.1 + 0.2 doesn't keep its float noise. */
-const round8 = (n: number) => Math.round(n * 1e8) / 1e8
 
 /** Weighted-average open price of some lots, in their currency. */
 function averageOpenPrice(lots: StatementLot[]): number {

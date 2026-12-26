@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
-import type { HistoryCoverage } from '@/domain/historyCoverage'
+import type { Account, DateRange, Holding, Transaction } from '@/types'
+import { dailyPricesUntil, priceHistory } from '@/test/priceHistory'
 import { buildChartData, rangeChange, rangeFlows, skippedHoldingIds } from '@/components/charts/chartData'
 import { computeAccountCashBalance, getTotalValue } from '@/domain/calculations'
 
@@ -32,22 +31,10 @@ function cashAccount(holdings: Holding[], transactions: Transaction[]): Account 
   return { id: 'a1', name: 'Demo Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings: [cash, ...holdings] }
 }
 
-/** Flat daily prices from `start` to yesterday. */
-function flatPrices(start: string, price: number): HoldingPricePoint[] {
-  const days = differenceInDays(parseISO(TODAY), parseISO(start))
-  return Array.from({ length: days }, (_, i) => ({ date: format(addDays(parseISO(start), i), 'yyyy-MM-dd'), pricePLN: price }))
-}
+const dailyPrices = dailyPricesUntil(TODAY)
 
 function chart(accounts: Account[], transactions: Transaction[], dateRange: DateRange, ids: string[]) {
-  const historicalPrices: HistoricalPricesCache = {
-    histories: ids.map((holdingId) => ({ holdingId, prices: flatPrices('2026-01-01', 100) })),
-    fetchedAt: now,
-    expiresAt: now,
-  }
-  const coverage: HistoryCoverage = {
-    historiesMap: new Map(historicalPrices.histories.map((h) => [h.holdingId, h.prices])),
-    missing: [], noHistory: false, allFailed: false, yahooRefused: false, offProviders: [],
-  }
+  const { historicalPrices, coverage } = priceHistory(Object.fromEntries(ids.map((id) => [id, dailyPrices('2026-01-01', 100)])))
   const points = buildChartData({ snapshots: [], accounts, transactions, dateRange, historicalPrices, coverage })
   return { points, change: rangeChange(points, rangeFlows(accounts, transactions, skippedHoldingIds(coverage)))! }
 }

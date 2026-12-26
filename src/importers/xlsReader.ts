@@ -94,25 +94,28 @@ const cache = new WeakMap<File, Promise<Workbook>>()
 export function readWorkbook(file: File): Promise<Workbook> {
   let pending = cache.get(file)
   if (!pending) {
-    pending = file.arrayBuffer().then(async (buffer) => workbookFromSheetJS(parseWorkbook(await loadXLSX(), buffer)))
+    pending = file.arrayBuffer().then(async (buffer) => {
+      const XLSX = await loadXLSX()
+      return workbookFromSheetJS(XLSX, parseWorkbook(XLSX, buffer))
+    })
     cache.set(file, pending)
     pending.catch(() => cache.delete(file))
   }
   return pending
 }
 
-function workbookFromSheetJS(wb: import('xlsx').WorkBook): Workbook {
+function workbookFromSheetJS(XLSX: XLSXModule, wb: import('xlsx').WorkBook): Workbook {
   const date1904 = Boolean(wb.Workbook?.WBProps?.date1904)
   const sheets = wb.SheetNames.map((name): WorkbookSheet => {
     const sheet = wb.Sheets[name]
     const rows: CellValue[][] = []
     const ref = sheet?.['!ref']
     if (!sheet || !ref) return { name, rows }
-    const range = decodeRange(ref)
+    const range = XLSX.utils.decode_range(ref)
     for (let r = 0; r <= range.e.r; r++) {
       const row: CellValue[] = []
       for (let c = 0; c <= range.e.c; c++) {
-        const cell = sheet[encodeCell(r, c)] as import('xlsx').CellObject | undefined
+        const cell = sheet[XLSX.utils.encode_cell({ r, c })] as import('xlsx').CellObject | undefined
         row[c] = cellValue(cell)
       }
       while (row.length > 0 && row[row.length - 1] === null) row.pop()
@@ -132,22 +135,6 @@ function cellValue(cell: import('xlsx').CellObject | undefined): CellValue {
     case 'b': return cell.v as boolean
     default: return null // errors ('e') and stubs ('z')
   }
-}
-
-// Tiny copies of SheetJS's A1 helpers, so reading cells doesn't need the module's utils.
-function decodeRange(ref: string): { e: { r: number; c: number } } {
-  const end = ref.split(':').at(-1)!
-  const m = end.match(/^\$?([A-Z]+)\$?(\d+)$/)
-  if (!m) return { e: { r: -1, c: -1 } }
-  let c = 0
-  for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64)
-  return { e: { r: Number(m[2]) - 1, c: c - 1 } }
-}
-
-function encodeCell(r: number, c: number): string {
-  let col = ''
-  for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) col = String.fromCharCode(65 + ((n - 1) % 26)) + col
-  return `${col}${r + 1}`
 }
 
 const MS_PER_DAY = 86_400_000

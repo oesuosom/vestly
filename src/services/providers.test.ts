@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS, type Account, type Holding, type Settings } from '@/types'
+import { DEFAULT_SETTINGS, type Settings } from '@/types'
 import {
   assertProviderOn,
   describeOff,
@@ -8,31 +8,21 @@ import {
   isProviderSwitchedOn,
   ProviderOffError,
 } from '@/services/providers'
-import { generateAccountInsight, generateInsight, type AccountInsightInput, type InsightInput } from '@/services/claude'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { eodhdProvider } from '@/services/market-data/eodhd'
 import { fetchUpcomingDividends } from '@/services/market-data/eodhdDividends'
 import { fetchCoinGeckoHistory, fetchCoinGeckoSpotPrices } from '@/services/market-data/coinGecko'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
 import { fetchNewsHeadlines } from '@/services/news'
-import { getNBPRate, getNBPRateRange } from '@/services/nbp'
+import { getNBPRateRange, latestNBPRate } from '@/services/nbp'
 import { buildEMaklerImport, canResolveExchangeRates } from '@/importers/eMaklerImport'
 import type { EMaklerOrderRow } from '@/importers/eMaklerParser'
+import { makeAccount, makeHolding } from '@/test/builders'
 
 // Synthetic data only.
-const now = '2026-01-01T00:00:00.000Z'
-const usStock: Holding = {
-  id: 'h-us', accountId: 'a1', name: 'Example Corp', ticker: 'EXMP', exchange: 'US', category: 'stock',
-  quantity: 10, purchasePrice: 100, currentPrice: 110, purchaseDate: '2026-01-02', createdAt: now, updatedAt: now,
-}
-const plStock: Holding = { ...usStock, id: 'h-pl', name: 'Przykład SA', ticker: 'PRZK', exchange: 'PL' }
-const coin: Holding = {
-  id: 'h-btc', accountId: 'a1', name: 'Bitcoin', ticker: 'BTC', exchange: 'CC', category: 'crypto',
-  quantity: 0.01, purchasePrice: 300000, currentPrice: 350000, purchaseDate: '2026-01-02', createdAt: now, updatedAt: now,
-}
-const account = (holdings: Holding[]): Account => ({
-  id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: now, lastUpdated: now, holdings,
-})
+const usStock = makeHolding({ id: 'h-us', ticker: 'EXMP', exchange: 'US' })
+const plStock = { ...usStock, id: 'h-pl', name: 'Przykład SA', ticker: 'PRZK', exchange: 'PL' }
+const coin = makeHolding({ id: 'h-btc', name: 'Bitcoin', ticker: 'BTC', exchange: 'CC', category: 'crypto', quantity: 0.01, purchasePrice: 300000, currentPrice: 350000 })
 
 /** Every switch off, with a fake key saved for each keyed provider. */
 const allOff: Settings = {
@@ -65,16 +55,6 @@ afterEach(() => {
 const urls = () => fetchMock.mock.calls.map((c) => String(c[0]))
 const called = (part: string) => urls().filter((u) => u.includes(part))
 
-const insightInput: InsightInput = {
-  totalValue: 1000, delta: 10, deltaPercent: 1, period: 'since 1 Jan 2026',
-  currentAllocation: { bonds: 0, stocks: 100, cash: 0, crypto: 0 },
-  unrealizedPnL: 100, realizedPnL: 0, topHoldings: [], upcomingDividends: [], newsHeadlines: [],
-}
-const accountInsightInput: AccountInsightInput = {
-  accountType: 'brokerage', totalValuePLN: 1000, costBasisPLN: 900,
-  totalReturnPLN: 100, totalReturnPercent: 11, holdings: [],
-}
-
 describe('isProviderOn', () => {
   it('needs the switch and, for Anthropic and EODHD, a key', () => {
     expect(isProviderOn(allOff, 'anthropic')).toBe(false)
@@ -100,22 +80,9 @@ describe('isProviderOn', () => {
   })
 })
 
-describe('Anthropic', () => {
-  it('is never contacted while off, even with a key saved', async () => {
-    await expect(generateInsight(insightInput, allOff)).rejects.toThrow(ProviderOffError)
-    await expect(generateAccountInsight(accountInsightInput, allOff)).rejects.toThrow(ProviderOffError)
-    expect(called('/api/anthropic')).toEqual([])
-  })
-
-  it('is contacted once switched on', async () => {
-    await expect(generateInsight(insightInput, allOn)).rejects.toThrow()
-    expect(called('/api/anthropic')).toHaveLength(1)
-  })
-})
-
 describe('EODHD', () => {
   it('gets no price, rate or dividend request while off, even with a key saved', async () => {
-    await fetchAllPrices([account([usStock])], allOff, { forceRefresh: true })
+    await fetchAllPrices([makeAccount({ holdings: [usStock] })], allOff, { forceRefresh: true })
     expect(await fetchUpcomingDividends([usStock], allOff)).toEqual({ dividends: [], incomplete: false })
     await expect(eodhdProvider.fetchPrices([{ holdingId: 'h-us', ticker: 'EXMP', exchange: 'US' }], allOff))
       .rejects.toThrow(ProviderOffError)
@@ -123,14 +90,14 @@ describe('EODHD', () => {
   })
 
   it('gets no history request while off', async () => {
-    await buildHistoricalPricesCache([account([plStock])], only({ exchangeRateProvider: { id: 'yahoo', enabled: true } }), null)
+    await buildHistoricalPricesCache([makeAccount({ holdings: [plStock] })], only({ exchangeRateProvider: { id: 'yahoo', enabled: true } }), null)
     expect(called('/api/eodhd')).toEqual([])
     expect(called('/api/yahoo')).toHaveLength(1)
   })
 
   it('is asked for prices and dividends once switched on', async () => {
     const on = only({ priceProvider: { id: 'eodhd', apiKey: 'fake-eodhd', enabled: true } })
-    await fetchAllPrices([account([plStock])], on, { forceRefresh: true })
+    await fetchAllPrices([makeAccount({ holdings: [plStock] })], on, { forceRefresh: true })
     await fetchUpcomingDividends([plStock], on)
     expect(called('/api/eodhd/real-time/PRZK')).toHaveLength(1)
     expect(called('/api/eodhd/div/PRZK')).toHaveLength(1)
@@ -139,27 +106,27 @@ describe('EODHD', () => {
 
 describe('Yahoo Finance', () => {
   it('gets no history or news request while off', async () => {
-    await buildHistoricalPricesCache([account([plStock])], only({ nbpEnabled: true }), null)
+    await buildHistoricalPricesCache([makeAccount({ holdings: [plStock] })], only({ nbpEnabled: true }), null)
     expect(await fetchNewsHeadlines([usStock], allOff)).toEqual([])
     expect(called('/api/yahoo')).toEqual([])
   })
 
   it('is asked for history once switched on', async () => {
-    await buildHistoricalPricesCache([account([plStock])], only({ exchangeRateProvider: { id: 'yahoo', enabled: true } }), null)
+    await buildHistoricalPricesCache([makeAccount({ holdings: [plStock] })], only({ exchangeRateProvider: { id: 'yahoo', enabled: true } }), null)
     expect(called('/api/yahoo/v8/finance/chart/PRZK')).toHaveLength(1)
   })
 })
 
 describe('NBP', () => {
   it('gets no rate request while off', async () => {
-    await expect(getNBPRate('USD', '2026-01-02', allOff)).rejects.toThrow(ProviderOffError)
+    await expect(latestNBPRate('USD', '2026-01-02', allOff)).rejects.toThrow(ProviderOffError)
     await expect(getNBPRateRange('USD', '2026-01-01', '2026-01-10', allOff)).rejects.toThrow(ProviderOffError)
     expect(called('api.nbp.pl')).toEqual([])
   })
 
   it("leaves a foreign stock's history unfetched while off, instead of converting at a made-up rate", async () => {
     const cache = await buildHistoricalPricesCache(
-      [account([usStock])],
+      [makeAccount({ holdings: [usStock] })],
       only({ exchangeRateProvider: { id: 'yahoo', enabled: true } }),
       null,
     )
@@ -193,22 +160,22 @@ describe('NBP', () => {
 
 describe('CoinGecko', () => {
   it('gets no price or history request while off, even with a key saved', async () => {
-    await fetchAllPrices([account([coin])], allOff, { forceRefresh: true })
-    await buildHistoricalPricesCache([account([coin])], allOff, null)
+    await fetchAllPrices([makeAccount({ holdings: [coin] })], allOff, { forceRefresh: true })
+    await buildHistoricalPricesCache([makeAccount({ holdings: [coin] })], allOff, null)
     await expect(fetchCoinGeckoSpotPrices(['BTC'], allOff)).rejects.toThrow(ProviderOffError)
     await expect(fetchCoinGeckoHistory('BTC', allOff)).rejects.toThrow(ProviderOffError)
     expect(called('/api/coingecko')).toEqual([])
   })
 
   it('is asked once switched on, key or not', async () => {
-    await fetchAllPrices([account([coin])], only({ coinGeckoEnabled: true, coinGeckoApiKey: '' }), { forceRefresh: true })
+    await fetchAllPrices([makeAccount({ holdings: [coin] })], only({ coinGeckoEnabled: true, coinGeckoApiKey: '' }), { forceRefresh: true })
     expect(called('/api/coingecko/api/v3/simple/price')).toHaveLength(1)
   })
 })
 
 describe('fetchAllPrices', () => {
   it('says which switches to turn on when every price provider is off', async () => {
-    const result = await fetchAllPrices([account([usStock, coin])], allOff, { forceRefresh: true })
+    const result = await fetchAllPrices([makeAccount({ holdings: [usStock, coin] })], allOff, { forceRefresh: true })
     expect(result.warnings).toContain('Yahoo Finance, EODHD and CoinGecko are off, so no prices were updated. Switch them on in Settings › Market Data.')
   })
 })

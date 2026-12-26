@@ -1,6 +1,6 @@
 import { fileToCSVText, isSupportedImportFile, isWorkbookFile, readWorkbook } from './xlsReader'
-import { cashOperationsHeaderIndex, detectSeparator, findCashOperationsSheet, splitCSVLine } from './xtbStatement'
-import { detectFormat, parseCSVRaw } from './csvParser'
+import { cashOperationsHeaderIndex, detectSeparator, findCashOperationsSheet } from './xtbStatement'
+import { detectFormat, parseCSVRaw, splitCSVLine } from './csvParser'
 import { detectEMaklerFileType } from './eMaklerParser'
 import { extractPDFLayout } from './pdfText'
 import { isRevolutStatementText } from './revolutStatement'

@@ -2,32 +2,13 @@
 // NBP (National Bank of Poland) Exchange Rate API
 //
 // Free, no authentication required.
-// Note: single-date queries return 404 for weekends/holidays — callers must
-// fall back to a range query (getNBPRateRange) to find the nearest prior rate.
+// Note: there are no rates for weekends and holidays, so `latestNBPRate` asks for
+// the two weeks up to a day and takes the last one.
 // ─────────────────────────────────────────
 
 import { assertProviderOn, type ProviderSettings } from '@/services/providers'
 
 const NBP_BASE = 'https://api.nbp.pl/api/exchangerates/rates/a'
-
-type NBPResponse = { rates: { mid: number }[] }
-
-/**
- * Fetch a historical exchange rate from NBP for a given date.
- * @param currency  ISO currency code, e.g. 'USD', 'GBP'
- * @param date      ISO date string — only the first 10 chars (YYYY-MM-DD) are used
- */
-export async function getNBPRate(currency: string, date: string, settings: ProviderSettings): Promise<number> {
-  assertProviderOn(settings, 'nbp')
-  const dateOnly = date.slice(0, 10)
-  const url = `${NBP_BASE}/${currency.toLowerCase()}/${dateOnly}/?format=json`
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`NBP: HTTP ${res.status} for ${currency}/${dateOnly}`)
-  const data = (await res.json()) as NBPResponse
-  const mid = data.rates?.[0]?.mid
-  if (!mid || isNaN(mid)) throw new Error(`NBP: invalid rate for ${currency}/${dateOnly}`)
-  return mid
-}
 
 /**
  * Fetch a range of historical exchange rates from NBP in a single call.
@@ -86,6 +67,22 @@ export async function getNBPRateRange(
   }
 
   return result
+}
+
+/**
+ * The rate NBP published on `date`, or on the last day before it that has one
+ * (up to 14 days back). Undefined when there is none.
+ *
+ * @throws ProviderOffError while NBP is switched off
+ * @throws Error when the rates can't be loaded
+ */
+export async function latestNBPRate(currency: string, date: string, settings: ProviderSettings): Promise<number | undefined> {
+  const day = date.slice(0, 10)
+  const from = new Date(`${day}T00:00:00Z`)
+  from.setUTCDate(from.getUTCDate() - 14)
+  const rates = await getNBPRateRange(currency, from.toISOString().slice(0, 10), day, settings)
+  const latest = [...rates.keys()].sort().at(-1)
+  return latest === undefined ? undefined : rates.get(latest)
 }
 
 /**

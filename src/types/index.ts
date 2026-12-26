@@ -81,12 +81,7 @@ export type Snapshot = {
   id: string
   date: string
   totalValue: number
-  allocation: {
-    bonds: number
-    stocks: number
-    cash: number
-    crypto: number
-  }
+  allocation: AllocationTargets
   accountValues: {
     [accountId: string]: number
   }

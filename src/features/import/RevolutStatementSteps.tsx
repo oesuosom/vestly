@@ -22,9 +22,9 @@ const HEAD = 'h-11 px-3 align-middle bg-muted border-b border-borderLight'
 const LABEL = 'block truncate text-xs font-medium text-accent'
 const CELL = 'h-11 px-3 align-middle border-b border-borderLight'
 
-function Count({ n }: { n: number }) {
-  return n > 0
-    ? <span className="block truncate text-xs font-medium leading-4 text-foreground text-right tabular-nums">{n}</span>
+function Quantity({ value }: { value: number }) {
+  return value > 0
+    ? <span className="block truncate text-xs font-medium leading-4 text-foreground text-right tabular-nums">{formatQuantity(value, 8)}</span>
     : <span className="block truncate text-xs font-medium leading-4 text-accent text-right">—</span>
 }
 
@@ -117,10 +117,10 @@ export function RevolutStatementPreview({
                     <th scope="row" className={`${CELL} border-r text-left font-normal`}>
                       <span className="block truncate text-xs font-medium text-foreground">{symbol}</span>
                     </th>
-                    <td className={`${CELL} border-r`}><Count n={counts.buy} /></td>
-                    <td className={`${CELL} border-r`}><Count n={counts.sell} /></td>
-                    <td className={`${CELL} border-r`}><Count n={counts.send} /></td>
-                    <td className={CELL}><Count n={counts.receive} /></td>
+                    <td className={`${CELL} border-r`}><Quantity value={counts.buy} /></td>
+                    <td className={`${CELL} border-r`}><Quantity value={counts.sell} /></td>
+                    <td className={`${CELL} border-r`}><Quantity value={counts.send} /></td>
+                    <td className={CELL}><Quantity value={counts.receive} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -218,12 +218,6 @@ const COLS = (
     <col style={{ width: 96 }} />
   </colgroup>
 )
-
-function Quantity({ value }: { value: number }) {
-  return value > 0
-    ? <span className="block truncate text-xs font-medium leading-4 text-foreground text-right tabular-nums">{formatQuantity(value, 8)}</span>
-    : <span className="block truncate text-xs font-medium leading-4 text-accent text-right">—</span>
-}
 
 export function RevolutHoldingsCheckStep({
   check,

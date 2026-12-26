@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type Holding } from '@/types'
 import { saveHistoricalPricesCache } from '@/storage/historicalPriceStorage'
-import { AccountDetail } from '@/pages/AccountDetail'
-import { Overview } from '@/pages/Overview'
+import { flush, pages, stubPortfolio } from '@/test/pages'
 
 // Synthetic data only. Yahoo, NBP and CoinGecko are on (the defaults); both
 // holdings' history has already been fetched and came back empty.
@@ -22,11 +20,7 @@ const account: Account = { id: 'a1', name: 'Test Broker', type: 'brokerage', cre
 
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => DEFAULT_SETTINGS }))
 vi.mock('@/context/PortfolioContext', () => ({
-  usePortfolio: () => ({
-    accounts: [account], snapshots: [], transactions: [],
-    replaceAccounts: vi.fn(), addAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
-    addHolding: vi.fn(), updateHolding: vi.fn(), applyPrices: vi.fn(),
-  }),
+  usePortfolio: () => stubPortfolio({ accounts: [account] }),
 }))
 vi.mock('@/components/charts/PortfolioAreaChart', () => ({ PortfolioAreaChart: () => <div data-testid="chart" /> }))
 
@@ -47,16 +41,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   fetchMock.mockClear()
 })
-const flush = () => act(() => new Promise((r) => setTimeout(r, 20)))
-
-const pages = {
-  'account page': () => (
-    <MemoryRouter initialEntries={['/accounts/test-broker']}>
-      <Routes><Route path="/accounts/:accountSlug" element={<AccountDetail />} /></Routes>
-    </MemoryRouter>
-  ),
-  Overview: () => <MemoryRouter><Overview /></MemoryRouter>,
-}
 
 describe.each(Object.entries(pages))('%s: every holding’s history failed to load', (_name, page) => {
   it('replaces the chart and range picker with a message, not the "off" message', async () => {

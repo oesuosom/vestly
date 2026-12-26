@@ -34,17 +34,10 @@ import { RevolutHoldingsCheckStep, RevolutStatementPreview } from './RevolutStat
 import { plural } from '@/utils/formatters'
 import { formatCost, parseCost, statementDoneText, type StatementOutcome } from './revolutStatementText'
 import { syncClause, useApplyHoldingSync } from './useApplyHoldingSync'
-import type { DevSeed } from './devSeed'
+import type { ImportFlowProps } from './devSeed'
 
-type RevolutStatementFlowProps = {
-  accountId: string
+type RevolutStatementFlowProps = ImportFlowProps<Step, RevolutStatementFlowDevState> & {
   file: File
-  onComplete: (message: string) => void
-  onBack: () => void
-  /** Notifies the parent when the flow enters/leaves the success (done) step. */
-  onDoneChange?: (done: boolean) => void
-  /** Dev-only: freeze the flow at a given step with seeded state. See devSeed.ts. */
-  devSeed?: DevSeed<Step, RevolutStatementFlowDevState>
 }
 
 type Step = 'parsing' | 'preview' | 'holdings_check' | 'sync' | 'done'

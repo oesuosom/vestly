@@ -8,7 +8,7 @@ import {
   type AccountInsightInput,
   type InsightInput,
 } from '@/services/claude'
-import type { ProviderSettings } from '@/services/providers'
+import { ProviderOffError, type ProviderSettings } from '@/services/providers'
 
 describe('describeInsightError', () => {
   it('puts common Anthropic answers in plain words', () => {
@@ -80,6 +80,13 @@ afterEach(() => {
 })
 
 describe('Claude requests', () => {
+  it('are never sent while Anthropic is off, even with a key saved', async () => {
+    const off = { ...settings, anthropicEnabled: false }
+    await expect(generateInsight(insightInput, off)).rejects.toThrow(ProviderOffError)
+    await expect(generateAccountInsight(accountInput, off)).rejects.toThrow(ProviderOffError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('ask Haiku 5.5 at low effort, with room to think and no temperature', async () => {
     fetchMock.mockResolvedValueOnce(reply('Up 1% this month.'))
     fetchMock.mockResolvedValueOnce(reply(LONG_ANSWER))

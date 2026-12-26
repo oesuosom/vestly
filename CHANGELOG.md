@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   straight line from before it had one until the next day.
 - **Activity's cards show the minus sign** — when you sold for more than you bought, "Invested" showed
   the amount as if you had put it in. The same went for "Dividends earned" with only tax in view.
+- **Deleting a holding also takes rows saved under its ticker** — a transaction that only said "KGH", not
+  "KGHM", stayed behind in Activity and in the Cash balance.
+- **The dates next to Overview's chart match it** — on ALL they left out holdings you've closed, so they
+  could start years later than the chart.
 
 ## [0.0.9] — 2026-12-24
 

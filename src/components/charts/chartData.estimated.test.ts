@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, differenceInDays, format, parseISO } from 'date-fns'
-import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
-import type { HistoryCoverage } from '@/domain/historyCoverage'
+import type { Account, DateRange, Holding, Snapshot, Transaction } from '@/types'
+import { dailyPricesUntil, priceHistory, type Histories } from '@/test/priceHistory'
 import { buildChartData, rangeFlows, rangeChange, splitEstimated, type ChartPoint } from '@/components/charts/chartData'
 
 // Synthetic data only. "Today" is fixed so the ranges don't depend on the real date.
@@ -27,44 +26,16 @@ const cryptoAccount = (holdings: Holding[]): Account => ({
   id: 'crypto', name: 'Demo Crypto', type: 'crypto', createdAt: now, lastUpdated: now, holdings,
 })
 
-/** Daily prices from `start` to yesterday, in a straight line from `from` to `to` (today's price). */
-function dailyPrices(start: string, from: number, to: number): HoldingPricePoint[] {
-  const days = differenceInDays(parseISO(TODAY), parseISO(start))
-  return Array.from({ length: days }, (_, i) => ({
-    date: format(addDays(parseISO(start), i), 'yyyy-MM-dd'),
-    pricePLN: from + ((to - from) * i) / days,
-  }))
-}
-
-function cache(histories: Record<string, HoldingPricePoint[]>): HistoricalPricesCache {
-  return {
-    histories: Object.entries(histories).map(([holdingId, prices]) => ({ holdingId, prices })),
-    fetchedAt: now,
-    expiresAt: now,
-  }
-}
-
-function coverageOf(prices: HistoricalPricesCache, missing: Holding[] = []): HistoryCoverage {
-  return {
-    historiesMap: new Map(prices.histories.filter((h) => !missing.some((m) => m.id === h.holdingId))
-      .map((h) => [h.holdingId, h.prices])),
-    missing: missing.map((holding) => ({ holding, off: [] })),
-    noHistory: false,
-    allFailed: false, yahooRefused: false,
-    offProviders: [],
-  }
-}
+const dailyPrices = dailyPricesUntil(TODAY)
 
 const stockPrices = () => dailyPrices(PURCHASE, 100, 100)
-const fullHistory = () => cache({ stock: stockPrices(), btc: dailyPrices(BTC_START, 1000, 1500) })
+const fullHistory = (): Histories => ({ stock: stockPrices(), btc: dailyPrices(BTC_START, 1000, 1500) })
 
 function chart(
   accounts: Account[], dateRange: DateRange, prices = fullHistory(),
   { snapshots = [], missing = [], transactions = [] }: { snapshots?: Snapshot[]; missing?: Holding[]; transactions?: Transaction[] } = {},
 ) {
-  return buildChartData({
-    snapshots, accounts, transactions, dateRange, historicalPrices: prices, coverage: coverageOf(prices, missing),
-  })
+  return buildChartData({ snapshots, accounts, transactions, dateRange, ...priceHistory(prices, missing) })
 }
 const at = (points: ChartPoint[], date: string) => points.find((p) => p.date === date)!
 /** The biggest move between two neighbouring points. */
@@ -144,7 +115,7 @@ describe('buildChartData — crypto before its price history starts', () => {
   })
 
   it('a crypto holding whose history is still loading (no series yet) is left out until it arrives', () => {
-    const points = chart(stockAndBtc(), '1Y', cache({ stock: stockPrices() }))
+    const points = chart(stockAndBtc(), '1Y', { stock: stockPrices() })
     expect(points[0]).toEqual({ date: '2025-05-15', totalValue: 1000 })
     expect(points.at(-1)).toEqual({ date: TODAY, totalValue: 2500 })
   })
@@ -156,7 +127,7 @@ describe('buildChartData — crypto before its price history starts', () => {
 
   it('a closed crypto holding without prices is interpolated up to its close date, and marked estimated', () => {
     const closedBtc: Holding = { ...btc, accountId: 'broker', closedAt: '2025-09-01', currentPrice: 1200 }
-    const points = chart([broker([stock], [closedBtc])], '1Y', cache({ stock: stockPrices() }))
+    const points = chart([broker([stock], [closedBtc])], '1Y', { stock: stockPrices() })
     expect(points[0]).toMatchObject({ date: '2025-05-15', estimated: true })
     expect(points[0].totalValue).toBeGreaterThan(2000)
     expect(at(points, '2025-09-01')).toEqual({ date: '2025-09-01', totalValue: 1000 })
@@ -175,7 +146,7 @@ describe('buildChartData — crypto before its price history starts', () => {
 
 describe('buildChartData — other estimated holdings', () => {
   it('a stock without price history is estimated, like before only now marked', () => {
-    const points = chart([broker([stock])], '1Y', cache({}))
+    const points = chart([broker([stock])], '1Y', {})
     expect(points.every((p) => p.totalValue === 1000)).toBe(true)
     expect(points.slice(0, -1).every((p) => p.estimated && p.pricedFrom === TODAY)).toBe(true)
     expect(points.at(-1)).toEqual({ date: TODAY, totalValue: 1000 })
@@ -185,8 +156,8 @@ describe('buildChartData — other estimated holdings', () => {
   it('a closed stock without cached prices is estimated; a closed bond is not', () => {
     const closedStock: Holding = { ...stock, id: 'cs', closedAt: '2026-05-01' }
     const closedBond: Holding = { ...bond, id: 'cb', closedAt: '2026-05-01' }
-    expect(chart([broker([], [closedStock])], '1M', cache({}))[0]).toMatchObject({ estimated: true })
-    expect(chart([broker([], [closedBond])], '1M', cache({}))[0].estimated).toBeUndefined()
+    expect(chart([broker([], [closedStock])], '1M', {})[0]).toMatchObject({ estimated: true })
+    expect(chart([broker([], [closedBond])], '1M', {})[0].estimated).toBeUndefined()
   })
 })
 
@@ -198,7 +169,7 @@ const bondAccount: Account = {
 
 describe('buildChartData — bonds and holdings without a ticker are never estimated', () => {
   it('a bond-only account: no estimated points, with or without its straight-line series in the cache', () => {
-    for (const prices of [cache({}), cache({ bond: dailyPrices(PURCHASE, 100, 100) })]) {
+    for (const prices of [{}, { bond: dailyPrices(PURCHASE, 100, 100) }] as Histories[]) {
       for (const range of ['1M', '1Y', 'ALL'] as const) {
         const points = chart([bondAccount], range, prices)
         expect(points.some((p) => p.estimated), range).toBe(false)
@@ -209,11 +180,11 @@ describe('buildChartData — bonds and holdings without a ticker are never estim
 
   it('a stock without a ticker is valued the same way and not estimated', () => {
     const manual: Holding = { ...stock, id: 'manual', ticker: undefined, exchange: undefined }
-    expect(chart([broker([manual])], '1Y', cache({})).some((p) => p.estimated)).toBe(false)
+    expect(chart([broker([manual])], '1Y', {}).some((p) => p.estimated)).toBe(false)
   })
 
   it('Overview: a bond account and a priced stock account have no estimated points', () => {
-    const points = chart([bondAccount, broker([stock])], 'ALL', cache({ stock: stockPrices() }))
+    const points = chart([bondAccount, broker([stock])], 'ALL', { stock: stockPrices() })
     expect(points.some((p) => p.estimated)).toBe(false)
     expect(rangeChange(points, [])).toMatchObject({ sinceDate: PURCHASE, startEstimated: false })
   })

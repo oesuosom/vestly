@@ -62,33 +62,20 @@ function toPascalCase(str: string): string {
 }
 
 // Monochrome UI icons: replace all hardcoded colors with currentColor so the
-// icon inherits Tailwind text-* classes.
-function toJsx(svg: string): string {
+// icon inherits Tailwind text-* classes. Full-color logos keep theirs.
+function toJsx(svg: string, monochrome: boolean): string {
   let out = svg
     .replace(/<\?xml[^>]*\?>\s*/g, '')
     .replace(/<!--[\s\S]*?-->\s*/g, '')
     .replace(/\s+xmlns:xlink="[^"]*"/g, '')
     .replace(/xlink:href/g, 'href')
 
-  out = out.replace(
-    /(fill|stroke)="(?!none|url\(|currentColor|transparent)([^"]*)"/g,
-    '$1="currentColor"',
-  )
-
-  for (const [from, to] of Object.entries(ATTR_MAP)) {
-    out = out.replace(new RegExp(`\\b${from}=`, 'g'), `${to}=`)
+  if (monochrome) {
+    out = out.replace(
+      /(fill|stroke)="(?!none|url\(|currentColor|transparent)([^"]*)"/g,
+      '$1="currentColor"',
+    )
   }
-
-  return out.trim()
-}
-
-// Full-color logos: only camelCase the attributes — colors are preserved as-is.
-function toJsxLogo(svg: string): string {
-  let out = svg
-    .replace(/<\?xml[^>]*\?>\s*/g, '')
-    .replace(/<!--[\s\S]*?-->\s*/g, '')
-    .replace(/\s+xmlns:xlink="[^"]*"/g, '')
-    .replace(/xlink:href/g, 'href')
 
   for (const [from, to] of Object.entries(ATTR_MAP)) {
     out = out.replace(new RegExp(`\\b${from}=`, 'g'), `${to}=`)
@@ -108,37 +95,16 @@ function extractInner(svg: string): string {
     .trim()
 }
 
-function makeComponent(name: string, viewBox: string, inner: string): string {
-  const indented = inner.split('\n').map(l => `      ${l}`).join('\n')
+function makeComponent(name: string, jsx: string, size: number, svgAttr: string): string {
+  const indented = extractInner(jsx).split('\n').map(l => `      ${l}`).join('\n')
   return [
     `import type { SVGProps } from 'react'`,
     ``,
     `type Props = SVGProps<SVGSVGElement> & { size?: number }`,
     ``,
-    `export function ${name}({ size = 20, ...props }: Props) {`,
+    `export function ${name}({ size = ${size}, ...props }: Props) {`,
     `  return (`,
-    `    <svg width={size} height={size} viewBox="${viewBox}" fill="none" {...props}>`,
-    indented,
-    `    </svg>`,
-    `  )`,
-    `}`,
-    ``,
-  ].join('\n')
-}
-
-// Logo variant: no fill="none" override so colors render correctly.
-// shapeRendering="geometricPrecision" enables sub-pixel anti-aliasing for
-// smooth curves and diagonals at the small sizes logos are displayed at.
-function makeLogoComponent(name: string, viewBox: string, inner: string): string {
-  const indented = inner.split('\n').map(l => `      ${l}`).join('\n')
-  return [
-    `import type { SVGProps } from 'react'`,
-    ``,
-    `type Props = SVGProps<SVGSVGElement> & { size?: number }`,
-    ``,
-    `export function ${name}({ size = 24, ...props }: Props) {`,
-    `  return (`,
-    `    <svg width={size} height={size} viewBox="${viewBox}" shapeRendering="geometricPrecision" {...props}>`,
+    `    <svg width={size} height={size} viewBox="${extractViewBox(jsx)}" ${svgAttr} {...props}>`,
     indented,
     `    </svg>`,
     `  )`,
@@ -167,11 +133,11 @@ const iconBarrel: string[] = []
 
 for (const file of svgFiles) {
   const name = toPascalCase(path.basename(file, '.svg'))
-  const jsx  = toJsx(fs.readFileSync(path.join(RAW_DIR, file), 'utf8'))
+  const jsx  = toJsx(fs.readFileSync(path.join(RAW_DIR, file), 'utf8'), true)
 
   fs.writeFileSync(
     path.join(COMP_DIR, `${name}.tsx`),
-    makeComponent(name, extractViewBox(jsx), extractInner(jsx)),
+    makeComponent(name, jsx, 20, 'fill="none"'),
   )
 
   iconBarrel.push(`export { ${name} } from './components/${name}'`)
@@ -195,11 +161,13 @@ const registryEntries: { key: string; name: string }[] = []
 for (const file of logoFiles) {
   const key  = path.basename(file, '.svg') // e.g. "NVDA.US" or "iShares"
   const name = toPascalCase(key)
-  const jsx  = toJsxLogo(fs.readFileSync(path.join(LOGO_RAW_DIR, file), 'utf8'))
+  const jsx  = toJsx(fs.readFileSync(path.join(LOGO_RAW_DIR, file), 'utf8'), false)
 
+  // No fill="none", so colors render as drawn. geometricPrecision turns on sub-pixel
+  // anti-aliasing: smooth curves and diagonals at the small sizes logos are shown at.
   fs.writeFileSync(
     path.join(LOGO_COMP_DIR, `${name}.tsx`),
-    makeLogoComponent(name, extractViewBox(jsx), extractInner(jsx)),
+    makeComponent(name, jsx, 24, 'shapeRendering="geometricPrecision"'),
   )
 
   registryEntries.push({ key, name })
