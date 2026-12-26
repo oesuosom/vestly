@@ -6,7 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { v4 as uuidv4 } from 'uuid'
@@ -169,6 +171,18 @@ function findHolding(accounts: Account[], holdingId: string): Holding | undefine
   return accounts
     .flatMap((a) => [...a.holdings, ...(a.closedHoldings ?? [])])
     .find((h) => h.id === holdingId)
+}
+
+/**
+ * Update state and return the value that was committed, for work that depends
+ * on it (relinking dividends, recalculating Cash). flushSync guarantees the
+ * updater runs before this returns: without it React defers the updater when
+ * another update is pending, such as one queued earlier in the same handler.
+ */
+function commit<T>(setState: Dispatch<SetStateAction<T>>, update: (prev: T) => T): T {
+  const committed = {} as { value: T }
+  flushSync(() => setState((prev) => (committed.value = update(prev))))
+  return committed.value
 }
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {
@@ -414,12 +428,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         createdAt: now,
         updatedAt: now,
       }
-      // Capture next accounts in a ref so we can relink after the updater runs.
-      // flushSync guarantees the updater executes before we read the ref —
-      // without it React defers the updater when another update is pending,
-      // skipping the relink.
-      const nextAccountsRef = { current: null as Account[] | null }
-      flushSync(() => setAccounts((prev) => {
+      const nextAccounts = commit(setAccounts, (prev) => {
         const next = prev.map((a) =>
           a.id === accountId
             ? {
@@ -429,19 +438,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               }
             : a
         )
-        nextAccountsRef.current = next
         refreshSnapshot(next)
         return next
-      }))
+      })
       // Re-resolve dividend links now that a new holding exists.
-      if (nextAccountsRef.current) {
-        const relinked = resolveDividendLinks(transactionsRef.current, nextAccountsRef.current)
-        setTransactionsState(
-          data.category === 'bond'
-            ? upsertBondBuyTransaction(relinked, newHolding)
-            : relinked
-        )
-      }
+      const relinked = resolveDividendLinks(transactionsRef.current, nextAccounts)
+      setTransactionsState(
+        findHolding(nextAccounts, newHolding.id)?.category === 'bond'
+          ? upsertBondBuyTransaction(relinked, newHolding)
+          : relinked
+      )
     },
     [refreshSnapshot]
   )
@@ -451,9 +457,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       // Cash is recalculated from the log; an edit would only last until reload.
       if (findHolding(accountsRef.current, holdingId)?.isSynthetic) return
       const now = new Date().toISOString()
-      // flushSync: see addHolding — guarantees nextAccountsRef is populated below.
-      const nextAccountsRef = { current: null as Account[] | null }
-      flushSync(() => setAccounts((prev) => {
+      const nextAccounts = commit(setAccounts, (prev) => {
         const next = prev.map((a) => ({
           ...a,
           holdings: a.holdings.map((h) =>
@@ -461,20 +465,17 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           ),
           lastUpdated: a.holdings.some((h) => h.id === holdingId) ? now : a.lastUpdated,
         }))
-        nextAccountsRef.current = next
         refreshSnapshot(next)
         return next
-      }))
+      })
       // Re-resolve dividend links in case the ticker changed and matches unlinked transactions.
-      if (nextAccountsRef.current) {
-        const relinked = resolveDividendLinks(transactionsRef.current, nextAccountsRef.current)
-        const updatedHolding = nextAccountsRef.current.flatMap(a => a.holdings).find(h => h.id === holdingId)
-        setTransactionsState(
-          updatedHolding?.category === 'bond'
-            ? upsertBondBuyTransaction(relinked, updatedHolding)
-            : relinked
-        )
-      }
+      const relinked = resolveDividendLinks(transactionsRef.current, nextAccounts)
+      const updatedHolding = nextAccounts.flatMap(a => a.holdings).find(h => h.id === holdingId)
+      setTransactionsState(
+        updatedHolding?.category === 'bond'
+          ? upsertBondBuyTransaction(relinked, updatedHolding)
+          : relinked
+      )
     },
     [refreshSnapshot]
   )
@@ -488,18 +489,11 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
       // Remove the transactions that belong to the holding (counted by the
       // confirm dialog with the same matching) and re-link the dividends that
-      // stay. flushSync: see addHolding — it runs the updater now, against the
-      // latest log (including a delete queued earlier in the same handler, as
-      // Activity does), so the cash recalculation below sees exactly what was kept.
-      const nextTransactionsRef = { current: null as Transaction[] | null }
-      if (holding) {
-        flushSync(() => setTransactionsState((prev) => {
-          const next = deleteHoldingFromLog(holding, accountsRef.current, prev)
-          nextTransactionsRef.current = next
-          return next
-        }))
-      }
-      const nextTransactions = nextTransactionsRef.current
+      // stay, against the latest log (including a delete queued earlier in the
+      // same handler, as Activity does), so the cash recalculation below sees
+      // exactly what was kept.
+      const nextTransactions = holding &&
+        commit(setTransactionsState, (prev) => deleteHoldingFromLog(holding, accountsRef.current, prev))
 
       setAccounts((prev) => {
         const withoutHolding = prev.map((a) => {
@@ -534,15 +528,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       // mint two sets of ids.
       const plan = planClose(holding, account, transactionsRef.current, input, now, [], loadSplitBook(accountsRef.current))
 
-      // flushSync: see addHolding — Cash below is recalculated from exactly
-      // the log that was committed.
-      const nextTransactionsRef = { current: null as Transaction[] | null }
-      flushSync(() => setTransactionsState((prev) => {
-        const next = [...prev, ...plan.transactions]
-        nextTransactionsRef.current = next
-        return next
-      }))
-      const nextTransactions = nextTransactionsRef.current ?? [...transactionsRef.current, ...plan.transactions]
+      const nextTransactions = commit(setTransactionsState, (prev) => [...prev, ...plan.transactions])
 
       setAccounts((prev) => {
         const closed = moveToClosed(prev, holdingId, input.date, now)
@@ -562,13 +548,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       if (!account || !holding || findSharedPositionHolding(holding, account)) return false
 
       const now = new Date().toISOString()
-      const nextTransactionsRef = { current: null as Transaction[] | null }
-      flushSync(() => setTransactionsState((prev) => {
-        const next = removeCloseTransactions(holding, prev)
-        nextTransactionsRef.current = next
-        return next
-      }))
-      const nextTransactions = nextTransactionsRef.current ?? removeCloseTransactions(holding, transactionsRef.current)
+      const nextTransactions = commit(setTransactionsState, (prev) => removeCloseTransactions(holding, prev))
 
       setAccounts((prev) => {
         const reopened = moveToOpen(prev, holdingId, now)
@@ -585,119 +565,50 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     (accountId: string, actions: ImportAction[]): { updated: number; added: number } => {
       const now = new Date().toISOString()
 
-      // Pre-generate stable UUIDs for add actions OUTSIDE the updater
-      // so StrictMode double-invocation uses the same IDs both times
-      const addIds = actions
-        .filter((a): a is Extract<ImportAction, { type: 'add' }> => a.type === 'add')
-        .map(() => uuidv4())
+      // Made once, outside the updater, so StrictMode's double-run can't mint
+      // two sets of ids.
+      const steps = actions.map((action) => ({ action, id: action.type === 'add' ? uuidv4() : action.existingId }))
 
-      // Use a ref to capture the counts from the updater without closure mutation issues.
-      // The updater is pure: it rebuilds these each time, so StrictMode re-runs are safe.
-      const resultRef = {
-        updated: 0,
-        added: 0,
-      }
-
-      flushSync(() => setAccounts((prev) => {
-        // Reset — makes updater safe for StrictMode double-invocation
-        let updated = 0
-        let added = 0
-
-        const next = [...prev]
-
-        const accountIndex = next.findIndex((a) => a.id === accountId)
-        if (accountIndex === -1) return prev
-
-        const account = { ...next[accountIndex] }
-        let holdings = [...account.holdings]
-
-        for (const action of actions) {
-          if (action.type !== 'update') continue
-          const existing = holdings.find((h) => h.id === action.existingId)
-          if (existing) {
-            holdings = holdings.map((h) =>
-              h.id === action.existingId
-                ? {
-                    ...h,
-                    quantity: action.quantity,
-                    currentPrice: action.currentPrice,
-                    ...(action.purchasePrice !== undefined && { purchasePrice: action.purchasePrice }),
-                    ...(action.currency && { currency: action.currency, currencySource: action.currencySource }),
-                    updatedAt: now,
-                  }
-                : h
-            )
-            updated++
+      const nextAccounts = commit(setAccounts, (prev) => {
+        if (!prev.some((a) => a.id === accountId)) return prev
+        const next = prev.map((account) => {
+          if (account.id !== accountId) return account
+          let holdings = account.holdings
+          for (const { action, id } of steps) {
+            if (action.type === 'add') {
+              holdings = [...holdings, { ...action.holding, id, accountId, createdAt: now, updatedAt: now }]
+              continue
+            }
+            holdings = holdings.map((h) => (h.id !== id ? h : {
+              ...h,
+              quantity: action.quantity,
+              currentPrice: action.currentPrice,
+              ...(action.purchasePrice !== undefined && { purchasePrice: action.purchasePrice }),
+              ...(action.currency && { currency: action.currency, currencySource: action.currencySource }),
+              updatedAt: now,
+            }))
           }
-        }
-
-        // Adds use pre-generated stable IDs
-        let addIndex = 0
-        for (const action of actions) {
-          if (action.type !== 'add') continue
-          const newHolding: Holding = {
-            ...action.holding,
-            id: addIds[addIndex++],
-            accountId,
-            createdAt: now,
-            updatedAt: now,
-          }
-          holdings = [...holdings, newHolding]
-          added++
-        }
-
-        account.holdings = holdings
-        account.lastUpdated = now
-        next[accountIndex] = account
-
-        // Write results to ref (last invocation wins, which is what React uses)
-        resultRef.updated = updated
-        resultRef.added = added
-
+          return { ...account, holdings, lastUpdated: now }
+        })
         refreshSnapshot(next)
         return next
-      }))
+      })
 
-      // Sync bond buy transactions for any bond-related import actions
-      {
-        let nextTxs = transactionsRef.current
-        let addIdx = 0
-
-        for (const action of actions) {
-          if (action.type === 'add') {
-            if (action.holding.category === 'bond' && !action.holding.isSynthetic) {
-              const newHolding: Holding = {
-                ...action.holding,
-                id: addIds[addIdx],
-                accountId,
-                createdAt: now,
-                updatedAt: now,
-              }
-              nextTxs = upsertBondBuyTransaction(nextTxs, newHolding)
-            }
-            addIdx++
-          } else if (action.type === 'update') {
-            const original = accountsRef.current.flatMap(a => a.holdings).find(h => h.id === action.existingId)
-            if (original?.category === 'bond' && !original.isSynthetic) {
-              const updatedHolding: Holding = {
-                ...original,
-                quantity: action.quantity,
-                currentPrice: action.currentPrice,
-                ...(action.purchasePrice !== undefined && { purchasePrice: action.purchasePrice }),
-                updatedAt: now,
-              }
-              nextTxs = upsertBondBuyTransaction(nextTxs, updatedHolding)
-            }
-          }
-        }
-
-        if (nextTxs !== transactionsRef.current) {
-          setTransactionsState(nextTxs)
-        }
+      // What was committed: nothing when the account is gone.
+      const saved = nextAccounts.find((a) => a.id === accountId)?.holdings ?? []
+      const done = steps.flatMap(({ action, id }) => {
+        const holding = saved.find((h) => h.id === id)
+        return holding ? [{ type: action.type, holding }] : []
+      })
+      const bonds = done.filter(({ holding }) => holding.category === 'bond' && !holding.isSynthetic)
+      if (bonds.length > 0) {
+        setTransactionsState(bonds.reduce((log, { holding }) => upsertBondBuyTransaction(log, holding), transactionsRef.current))
       }
 
-      // flushSync above ensures the updater ran synchronously, so resultRef is populated
-      return { updated: resultRef.updated, added: resultRef.added }
+      return {
+        updated: done.filter(({ type }) => type === 'update').length,
+        added: done.filter(({ type }) => type === 'add').length,
+      }
     },
     [refreshSnapshot]
   )
@@ -735,15 +646,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
       if (closed.length === 0) return []
 
-      // flushSync: see addHolding — Cash below is recalculated from exactly
-      // the log that was committed, including what the import queued before.
-      const nextTransactionsRef = { current: null as Transaction[] | null }
-      flushSync(() => setTransactionsState((prev) => {
-        const next = added.length > 0 ? [...prev, ...added] : prev
-        nextTransactionsRef.current = next
-        return next
-      }))
-      const nextTransactions = nextTransactionsRef.current ?? log
+      // Includes what the import queued before.
+      const nextTransactions = commit(setTransactionsState, (prev) => (added.length > 0 ? [...prev, ...added] : prev))
 
       setAccounts((prev) => {
         const moved = closed.reduce((acc, c) => moveToClosed(acc, c.id, c.date, now), prev)
@@ -757,20 +661,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   )
 
   const deleteTransaction = useCallback((id: string) => {
-    // flushSync: see addHolding — the updater runs now, so the refs below hold
-    // the log as committed and Cash can be recalculated from it straight away.
-    const nextTransactionsRef = { current: null as Transaction[] | null }
-    const accountIdRef = { current: null as string | null }
-    flushSync(() => setTransactionsState((prev) => {
+    const removed: { from?: string } = {}
+    const nextTransactions = commit(setTransactionsState, (prev) => {
       const target = prev.find((t) => t.id === id)
-      accountIdRef.current = target?.accountId ?? null
-      const next = target ? prev.filter((t) => t.id !== id) : prev
-      nextTransactionsRef.current = next
-      return next
-    }))
-    const accountId = accountIdRef.current
-    const nextTransactions = nextTransactionsRef.current
-    if (!accountId || !nextTransactions) return
+      removed.from = target?.accountId
+      return target ? prev.filter((t) => t.id !== id) : prev
+    })
+    const accountId = removed.from
+    if (!accountId) return
 
     setAccounts((prev) => {
       const next = upsertSyntheticCashHolding(prev, nextTransactions, accountId)

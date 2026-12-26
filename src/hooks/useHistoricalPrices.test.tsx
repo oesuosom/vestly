@@ -111,6 +111,29 @@ describe('opening a page with the chart', () => {
   })
 })
 
+describe('a holding with no price history to fetch', () => {
+  const bond = makeHolding({ id: 'bond', category: 'bond', purchaseDate: '2026-01-31', purchasePrice: 100, currentPrice: 130 })
+  const withBond = [makeAccount({ holdings: [stock('AAA'), bond] })]
+
+  it('isn’t stored, and doesn’t make every open build again', async () => {
+    const page = await open(settings, withBond)
+    expect(page.result.current.historicalPrices?.histories.map((h) => h.holdingId)).toEqual(['AAA'])
+    const { fetchedAt } = loadHistoricalPricesCache()!
+    page.unmount()
+    vi.setSystemTime(new Date(2026, 1, 2, 12, 0))
+    ;(await open(settings, withBond)).unmount()
+    expect(loadHistoricalPricesCache()!.fetchedAt).toBe(fetchedAt)
+  })
+
+  it('is fetched at once when it gets a ticker', async () => {
+    ;(await open(settings, withBond)).unmount()
+    askedSince()
+    const listed = makeHolding({ ...bond, category: 'stock', ticker: 'BBB', exchange: 'PL' })
+    ;(await open(settings, [makeAccount({ holdings: [stock('AAA'), listed] })])).unmount()
+    expect(askedSince()).toEqual(['splits BBB', 'eod BBB'].sort((a) => (a.startsWith('eod') ? -1 : 1)))
+  })
+})
+
 describe('the weekly full refresh', () => {
   const pricesOf = (id: string) => loadHistoricalPricesCache()?.histories.find((h) => h.holdingId === id)?.prices.length
   /** The four stocks, with AAA sold since. */

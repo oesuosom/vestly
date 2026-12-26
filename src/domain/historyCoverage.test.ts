@@ -76,6 +76,11 @@ describe('getHistoryCoverage', () => {
     expect(c.missing.map((m) => m.holding.id)).toEqual(['s1'])
   })
 
+  it('draws a bond by its current price, not by a line stored before the price changed', () => {
+    const stale = { ...cache(['b1']), histories: [{ holdingId: 'b1', prices: [{ date: bond.purchaseDate, pricePLN: 1 }] }] }
+    expect(getHistoryCoverage([account([bond])], on, stale).historiesMap.size).toBe(0)
+  })
+
   it('leaves out a holding whose fetch came back empty, without naming a provider', () => {
     const c = getHistoryCoverage([account([stock, bond])], on, { ...cache(['b1']), histories: [...cache(['b1']).histories, { holdingId: 's1', prices: [] }] })
     expect(c.missing).toEqual([{ holding: stock, off: [] }])

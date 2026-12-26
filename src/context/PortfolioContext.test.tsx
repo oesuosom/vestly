@@ -551,4 +551,32 @@ describe('PortfolioProvider — importing holdings (#208)', () => {
     expect(result).toEqual({ updated: 0, added: 0 })
     expect(own(ctx.accounts[0]).map((h) => h.id)).toEqual(['kept'])
   })
+
+  const { ticker: _t, exchange: _e, ...bond } = { ...newHolding, name: 'Test Bond', category: 'bond' as const, quantity: 5, purchasePrice: 100 }
+  const buys = () => ctx.transactions.map((t) => [t.relatedHoldingId, t.quantity, t.amountPLN])
+
+  it('records one buy per bond, and updates it with the bond', () => {
+    seed(makeAccount({ holdings: [makeHolding({ ...bond, id: 'old', quantity: 2 })] }))
+    renderStrict()
+    expect(buys()).toEqual([['old', 2, -200]]) // filled in on load
+
+    act(() => {
+      ctx.importHoldings(TEST_ACCOUNT_ID, [
+        { type: 'add', holding: newHolding },
+        { type: 'add', holding: bond },
+        { type: 'update', existingId: 'old', quantity: 3, currentPrice: 110, purchasePrice: 90 },
+      ])
+    })
+
+    const added = ctx.accounts[0].holdings.find((h) => h.name === 'Test Bond' && h.id !== 'old')!
+    expect(buys()).toEqual([['old', 3, -270], [added.id, 5, -500]])
+  })
+
+  it('records no buy for a bond added to an account that no longer exists', () => {
+    seed(makeAccount())
+    render(<PortfolioProvider><Probe /></PortfolioProvider>)
+    act(() => { ctx.importHoldings('gone', [{ type: 'add', holding: bond }]) })
+    act(() => { ctx.addHolding('gone', bond) })
+    expect(ctx.transactions).toEqual([])
+  })
 })

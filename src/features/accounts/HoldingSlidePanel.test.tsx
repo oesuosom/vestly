@@ -442,3 +442,37 @@ describe('HoldingSlidePanel — changing the ticker (#183)', () => {
     expect(portfolio.applyPrices.mock.calls[0][0]).toEqual([expect.objectContaining({ holdingId: 'h1', price: 50 })])
   })
 })
+
+describe('HoldingSlidePanel — Refresh Price', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const listed: Holding = { ...holding, ticker: 'AAA', exchange: 'PL' }
+
+  /** Clicks Refresh Price with EODHD answering like this; returns the addresses asked. */
+  async function refresh(answer: () => Response) {
+    settings.priceProvider = { id: 'eodhd', enabled: true, apiKey: 'fake-eodhd' }
+    portfolio.accounts = [
+      { id: 'a1', name: 'Test Broker', type: 'brokerage', createdAt: '', lastUpdated: '', holdings: [listed, { ...listed, id: 'h2', ticker: 'BBB' }] },
+    ]
+    const fetchMock = vi.fn(async (_url: unknown) => answer())
+    vi.stubGlobal('fetch', fetchMock)
+    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh Price' })) })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh Price' }).hasAttribute('disabled')).toBe(false))
+    return fetchMock.mock.calls.map(([url]) => String(url))
+  }
+
+  it('asks for this holding alone and saves its price', async () => {
+    expect(await refresh(() => Response.json({ close: 50 }))).toEqual([expect.stringContaining('/real-time/AAA.WAR')])
+    expect(portfolio.applyPrices.mock.calls).toEqual([[[expect.objectContaining({ holdingId: 'h1', price: 50 })]]])
+    expect(screen.queryByText(/^Fetch failed/)).toBeNull()
+  })
+
+  it.each([
+    ['is refused', () => new Response('error', { status: 500 })],
+    ['has no price', () => Response.json({ close: 'NA' })],
+  ])('says so and saves nothing when the request %s', async (_, answer) => {
+    await refresh(answer)
+    expect(portfolio.applyPrices).not.toHaveBeenCalled()
+    expect(screen.getByText(/^Fetch failed/)).toBeTruthy()
+  })
+})

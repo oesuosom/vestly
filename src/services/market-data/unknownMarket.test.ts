@@ -44,7 +44,7 @@ describe.each(['FR', 'Other'])('a stock on the market "%s"', (exchange) => {
 
   it('has no history or splits fetched, and counts in the chart like one without a ticker', async () => {
     const cache = await buildHistoricalPricesCache([makeAccount({ holdings: [holding] })], settings)
-    expect(cache.histories[0].prices.length).toBeGreaterThan(0)
+    expect(cache.histories).toEqual([])
     expect(stocksToLookUp([makeAccount({ holdings: [holding] })], [], null, {})).toEqual([])
     expect(asked).toEqual([])
     expect(needsFetchedHistory(holding)).toBe(false)

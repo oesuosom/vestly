@@ -37,8 +37,8 @@ const DATA_STALE_DAYS = 4
 
 /**
  * True when any ticker/crypto holding's cached price series ends well before today — the
- * signature of a cache that froze and stopped advancing. Bonds (interpolated to today) and
- * holdings with no data (failed fetches, handled by the coverage check) are ignored, and so
+ * signature of a cache that froze and stopped advancing. Holdings with nothing to fetch
+ * (bonds) or no data (failed fetches, handled by the coverage check) are ignored, and so
  * is one that was just asked for: a delisted stock's prices never reach today (#183).
  */
 function cacheDataIsBehind(
@@ -169,8 +169,8 @@ export function useHistoricalPrices(
 
     const cache = loadHistoricalPricesCache()
 
-    // Check if every current holding is covered by the existing cache
-    const allIds = accounts.flatMap((a) => a.holdings.map((h) => h.id))
+    // Check if every current holding with a price history to fetch is in the existing cache
+    const allIds = accounts.flatMap((a) => a.holdings.filter(needsFetchedHistory).map((h) => h.id))
     const cachedIds = new Set(cache?.histories.map((h) => h.holdingId) ?? [])
     const cacheCoversAll = allIds.every((id) => cachedIds.has(id))
 

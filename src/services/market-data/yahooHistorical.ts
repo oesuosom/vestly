@@ -1,4 +1,3 @@
-import { addDays, differenceInDays, format, parseISO } from 'date-fns'
 import type { Account, Holding, HistoricalPricesCache, HistorySource, HoldingPriceHistory, HoldingPricePoint, StockSplit } from '@/types'
 import { stockKey, toEODHDTicker, toYahooTicker } from './tickerUtils'
 import { hasListing } from '@/domain/exchanges'
@@ -7,7 +6,7 @@ import { getNBPRateRange } from '@/services/nbp'
 import { eodhdHasNone, eodhdUrl } from './eodhd'
 import { fetchCoinGeckoHistory, getCoinGeckoId } from './coinGecko'
 import { assertProviderOn, isProviderOn, type ProviderSettings } from '@/services/providers'
-import { canFetchHistory } from '@/domain/historyCoverage'
+import { canFetchHistory, needsFetchedHistory } from '@/domain/historyCoverage'
 import { localDateOf, todayISO } from '@/utils/today'
 import { splitFactorAfter } from '@/domain/splits'
 
@@ -275,35 +274,6 @@ async function fetchEodhdSeries(holding: Holding, settings: ProviderSettings, fr
   return { points, source: 'eodhd', ...(full && { splits }) }
 }
 
-// ─────────────────────────────────────────
-// Non-ticker: linear interpolation (bonds)
-// ─────────────────────────────────────────
-
-function interpolateBondHistory(holding: Holding): HoldingPricePoint[] {
-  const purchaseDate = parseISO(holding.purchaseDate)
-  const today = new Date()
-  const totalDays = differenceInDays(today, purchaseDate)
-
-  if (totalDays <= 0) {
-    return [{ date: holding.purchaseDate, pricePLN: holding.purchasePrice }]
-  }
-
-  const points: HoldingPricePoint[] = []
-
-  // Daily ticks from purchaseDate through today
-  let cursor = purchaseDate
-  while (cursor <= today) {
-    const dateStr = format(cursor, 'yyyy-MM-dd')
-    const days = differenceInDays(cursor, purchaseDate)
-    const t = Math.max(0, Math.min(1, days / totalDays))
-    const price = holding.purchasePrice + (holding.currentPrice - holding.purchasePrice) * t
-    points.push({ date: dateStr, pricePLN: price })
-    cursor = addDays(cursor, 1)
-  }
-
-  return points
-}
-
 /**
  * Merge freshly fetched price points onto an existing series.
  * Points are deduped by date with the fresh value winning on overlap, then
@@ -443,8 +413,8 @@ export async function buildHistoricalPricesCache(
   const fetchTasks: FetchTask[] = []
 
   // A stock or ETF history is fetched again in full, never joined from two
-  // providers (#119), when it has no source (the straight line of a holding that
-  // had no ticker until now), when its provider is off now, or when Yahoo was
+  // providers (#119), when it has no source (the straight line older versions
+  // stored for a holding without a ticker), when its provider is off now, or when Yahoo was
   // switched on since the cache was built and the history came from EODHD. A
   // history from EODHD while Yahoo was on already moves to Yahoo at its next
   // catch-up Yahoo answers (fetchStockHistory).
@@ -453,14 +423,10 @@ export async function buildHistoricalPricesCache(
   const sourceIsStale = (entry: HoldingPriceHistory | undefined): boolean =>
     !entry?.source || !isProviderOn(settings, entry.source) || (entry.source === 'eodhd' && yahooSwitchedOn)
   for (const holding of allHoldings) {
-    const hasTicker = hasListing(holding)
+    // Bonds, cash and holdings without a ticker: the chart draws their straight
+    // line itself (`portfolioDayValue`), so nothing is stored for them.
+    if (!needsFetchedHistory(holding)) continue
     const isCrypto = holding.category === 'crypto'
-
-    if (!hasTicker && !isCrypto) {
-      // Bonds / manually-entered / synthetic holdings — linear interpolation, synchronous.
-      histories.push({ holdingId: holding.id, prices: interpolateBondHistory(holding) })
-      continue
-    }
 
     // Prices for another stock, or starting after the purchase date: not this
     // holding's any more, so they're neither kept nor joined to (#188).
