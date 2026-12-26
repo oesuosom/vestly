@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, HistoricalPricesCache, Holding, Transaction } from '@/types'
-import { getRealizedPnL, recalculateCostBases } from './calculations'
+import { getRealizedPnL } from './calculations'
 import { closedPositionResult, moveToClosed, planClose } from './closePosition'
 import { checkHoldings, type HoldingsStatement } from './holdingsCheck'
 import { planHoldingSync } from './holdingSync'
 import { openPosition, walkPosition } from './position'
 import { buildSplitBook, splitsOf, type SplitBook } from './splits'
-import { computeUnmatchedInstruments } from '@/importers/xtbPostProcessing'
+import { computeCostBasisDiff, computeUnmatchedInstruments } from '@/importers/xtbPostProcessing'
 import { makeAccount, makeHolding, makeTransaction, TEST_ACCOUNT_ID } from '@/test/builders'
 
 // #124: the position walk counts rows before a split in today's share count.
@@ -81,9 +81,8 @@ describe('an XTB import with a split before it', () => {
     expect(rows).toMatchObject([{ kind: 'close', proceedsPLN: 1100, sales: [SELL_ALL] }])
   })
 
-  it('cost bases recalculated from the log stay at 50', () => {
-    const [recalculated] = recalculateCostBases([account([holding({ purchasePrice: 1 })])], [BUY], TEST_ACCOUNT_ID, BOOK)
-    expect(recalculated.holdings[0].purchasePrice).toBe(50)
+  it('the purchase price worked out from the log stays at 50', () => {
+    expect(computeCostBasisDiff([account([holding({ purchasePrice: 1 })])], [BUY], TEST_ACCOUNT_ID, BOOK)).toMatchObject([{ calculatedPricePLN: 50 }])
   })
 })
 

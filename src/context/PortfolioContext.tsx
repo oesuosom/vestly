@@ -128,8 +128,8 @@ type PortfolioActions = {
     nextAccounts: Account[]
   }
   /**
-   * Replace the full accounts array. Used after recalculateCostBases to commit
-   * updated purchase prices from the cost-basis recalculation modal.
+   * Replace the full accounts array. Used to commit the purchase prices
+   * confirmed in the cost-basis step of an XTB import.
    */
   replaceAccounts: (accounts: Account[]) => void
   /**

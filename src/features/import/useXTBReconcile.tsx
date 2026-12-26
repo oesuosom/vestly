@@ -12,7 +12,6 @@ import { useRef, useState, type ReactElement } from 'react'
 import { format } from 'date-fns'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { applyStatementCurrencies, applyStatementPrices, checkHoldings, type HoldingsCheck, type HoldingsStatement } from '@/domain/holdingsCheck'
-import { recalculateCostBases } from '@/domain/calculations'
 import { accountsAfterSync, planHoldingSync, type HoldingSyncRow } from '@/domain/holdingSync'
 import { resolveDividendLinks } from '@/domain/transactions'
 import {
@@ -107,23 +106,16 @@ export function useXTBReconcile({
 
   const [unmatchedRows, setUnmatchedRows] = useState<UnmatchedRow[]>(seed?.unmatchedRows ?? [])
   const [unresolvedRows, setUnresolvedRows] = useState<UnresolvedRow[]>(seed?.unresolvedRows ?? [])
-  const [accountsSnapshot, setAccountsSnapshot] = useState<Account[]>([])
-  const [transactionsSnapshot, setTransactionsSnapshot] = useState<Transaction[]>([])
+  /** The accounts and log as the showing step got them. */
+  const [snapshot, setSnapshot] = useState<{ accounts: Account[]; transactions: Transaction[] }>({ accounts: [], transactions: [] })
   /** The rows this import added, for the holding-changes step. */
   const [importedRows, setImportedRows] = useState<Transaction[]>([])
 
   const [syncRows, setSyncRows] = useState<HoldingSyncRow[]>(seed?.syncRows ?? [])
-  const [syncAccountsSnapshot, setSyncAccountsSnapshot] = useState<Account[]>([])
-  const [syncTransactionsSnapshot, setSyncTransactionsSnapshot] = useState<Transaction[]>([])
-
   const [costBasisRows, setCostBasisRows] = useState<CostBasisDiffRow[]>(seed?.costBasisRows ?? [])
-  const [cbAccountsSnapshot, setCbAccountsSnapshot] = useState<Account[]>([])
-  const [cbTransactionsSnapshot, setCbTransactionsSnapshot] = useState<Transaction[]>([])
 
   const [openPositions, setOpenPositions] = useState<HoldingsStatement | undefined>(undefined)
   const [holdingsCheck, setHoldingsCheck] = useState<HoldingsCheck | null>(seed?.holdingsCheck ?? null)
-  const [hcAccountsSnapshot, setHcAccountsSnapshot] = useState<Account[]>([])
-  const [hcTransactionsSnapshot, setHcTransactionsSnapshot] = useState<Transaction[]>([])
   const [holdingsCheckSummary, setHoldingsCheckSummary] = useState<HoldingsCheckSummary | null>(null)
   /** Holdings chosen to close, waiting for the Close position dialog, first one showing. */
   const [closeQueue, setCloseQueue] = useState<Account['holdings']>([])
@@ -154,8 +146,7 @@ export function useXTBReconcile({
     setHoldingsCheckSummary({ asOf: check.asOf, matching: check.matching.length, allMatch: check.differences.length === 0 })
     if (check.differences.length === 0) return false
     setHoldingsCheck(check)
-    setHcAccountsSnapshot(priced)
-    setHcTransactionsSnapshot(transactionsNow)
+    setSnapshot({ accounts: priced, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('holdings_check')
     return true
@@ -170,8 +161,7 @@ export function useXTBReconcile({
     const diffRows = computeCostBasisDiff(accountsNow, transactionsNow, accountId, loadSplitBook(accountsNow))
     if (diffRows.length === 0) return startHoldingsCheck(accountsNow, transactionsNow, parts, statement)
     setCostBasisRows(diffRows)
-    setCbAccountsSnapshot(accountsNow)
-    setCbTransactionsSnapshot(transactionsNow)
+    setSnapshot({ accounts: accountsNow, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('cost_basis')
     return true
@@ -189,8 +179,7 @@ export function useXTBReconcile({
     const rows = account ? planHoldingSync(account, transactionsNow, imported, loadSplitBook(accountsNow)) : []
     if (rows.length === 0) return beginCostBasis(accountsNow, transactionsNow, parts, statement)
     setSyncRows(rows)
-    setSyncAccountsSnapshot(accountsNow)
-    setSyncTransactionsSnapshot(transactionsNow)
+    setSnapshot({ accounts: accountsNow, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('sync')
     return true
@@ -216,8 +205,7 @@ export function useXTBReconcile({
     if (matched.length > 0 || unresolved.length > 0) {
       setUnmatchedRows(matched)
       setUnresolvedRows(unresolved)
-      setAccountsSnapshot(nextAccounts)
-      setTransactionsSnapshot(mergedTransactions)
+      setSnapshot({ accounts: nextAccounts, transactions: mergedTransactions })
       setExtraParts([])
       setStage('unmatched')
       return true
@@ -271,7 +259,7 @@ export function useXTBReconcile({
 
     const newHoldings = [...matchedHoldings, ...unresolvedHoldings]
 
-    const nextAccounts = accountsSnapshot.map((a) =>
+    const nextAccounts = snapshot.accounts.map((a) =>
       a.id === accountId
         ? { ...a, holdings: [...a.holdings, ...newHoldings], lastUpdated: now }
         : a,
@@ -284,12 +272,12 @@ export function useXTBReconcile({
       if (h.ticker) tickerBackfill.set(h.name, { ticker: h.ticker, exchange: h.exchange })
     }
     const backfilledTransactions = tickerBackfill.size > 0
-      ? transactionsSnapshot.map((t) => {
+      ? snapshot.transactions.map((t) => {
           if (t.ticker || !t.instrument) return t
           const fill = tickerBackfill.get(t.instrument)
           return fill ? { ...t, ticker: fill.ticker, exchange: fill.exchange ?? t.exchange } : t
         })
-      : transactionsSnapshot
+      : snapshot.transactions
 
     const relinked = resolveDividendLinks(backfilledTransactions, nextAccounts)
     replaceAccounts(nextAccounts)
@@ -304,33 +292,41 @@ export function useXTBReconcile({
   }
 
   function handleSkipUnmatched() {
-    if (!beginSync(accountsSnapshot, transactionsSnapshot, importedRows, extraParts)) finish(extraParts)
+    if (!beginSync(snapshot.accounts, snapshot.transactions, importedRows, extraParts)) finish(extraParts)
   }
 
   function handleConfirmSync() {
-    const result = applyHoldingSync(accountId, syncRows, syncTransactionsSnapshot)
+    const result = applyHoldingSync(accountId, syncRows, snapshot.transactions)
     const parts = [...extraParts, ...syncClause(result)]
-    const nextAccounts = accountsAfterSync(syncAccountsSnapshot, syncRows, new Date().toISOString())
-    if (!beginCostBasis(nextAccounts, syncTransactionsSnapshot, parts)) finish(parts)
+    const nextAccounts = accountsAfterSync(snapshot.accounts, syncRows, new Date().toISOString())
+    if (!beginCostBasis(nextAccounts, snapshot.transactions, parts)) finish(parts)
   }
 
   function handleSkipSync() {
-    if (!beginCostBasis(syncAccountsSnapshot, syncTransactionsSnapshot, extraParts)) finish(extraParts)
+    if (!beginCostBasis(snapshot.accounts, snapshot.transactions, extraParts)) finish(extraParts)
   }
 
   function handleConfirmCostBasis() {
-    const recalculated = recalculateCostBases(cbAccountsSnapshot, cbTransactionsSnapshot, accountId, loadSplitBook(cbAccountsSnapshot))
+    const now = new Date().toISOString()
+    const confirmed = new Map(costBasisRows.map((r) => [r.holdingId, r.calculatedPricePLN]))
+    const recalculated = snapshot.accounts.map((a) => a.id !== accountId ? a : {
+      ...a,
+      holdings: a.holdings.map((h) => {
+        const purchasePrice = confirmed.get(h.id)
+        return purchasePrice === undefined ? h : { ...h, purchasePrice, updatedAt: now }
+      }),
+    })
     replaceAccounts(recalculated)
 
     const parts = [...extraParts]
     parts.push(
       `Purchase prices updated for ${costBasisRows.length} holding${costBasisRows.length !== 1 ? 's' : ''}`,
     )
-    if (!startHoldingsCheck(recalculated, cbTransactionsSnapshot, parts)) finish(parts)
+    if (!startHoldingsCheck(recalculated, snapshot.transactions, parts)) finish(parts)
   }
 
   function handleSkipCostBasis() {
-    if (!startHoldingsCheck(cbAccountsSnapshot, cbTransactionsSnapshot, extraParts)) finish(extraParts)
+    if (!startHoldingsCheck(snapshot.accounts, snapshot.transactions, extraParts)) finish(extraParts)
   }
 
   async function handleApplyHoldingsCheck(checked: Set<string>) {
@@ -338,11 +334,11 @@ export function useXTBReconcile({
     const applied = await applyHoldingsCheck({
       check: holdingsCheck,
       checked,
-      accounts: hcAccountsSnapshot,
-      transactions: hcTransactionsSnapshot,
+      accounts: snapshot.accounts,
+      transactions: snapshot.transactions,
       accountId,
       rates: canConvertOpenPrice(settings) ? nbpRates(settings) : null,
-      splits: loadSplitBook(hcAccountsSnapshot),
+      splits: loadSplitBook(snapshot.accounts),
     })
     const relinked = resolveDividendLinks(applied.transactions, applied.accounts)
     replaceAccounts(applied.accounts)
