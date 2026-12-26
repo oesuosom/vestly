@@ -124,6 +124,20 @@ describe('Activity — filter chips (#57)', () => {
   })
 })
 
+describe('Activity — filter panel', () => {
+  it('opens on the menu from the Filter button, also after a chip opened it at its list', () => {
+    renderAt('/activity?account=acc_a')
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Demo Broker, edit filter' }))
+    expect(screen.queryByPlaceholderText('Add filter...')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' }) // back to the menu
+    fireEvent.keyDown(document.body, { key: 'Escape' }) // closed
+    expect(screen.queryByPlaceholderText('Add filter...')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter transactions' }))
+    expect(screen.getByPlaceholderText('Add filter...')).toBeTruthy()
+  })
+})
+
 describe('Activity — delete buttons', () => {
   it('says which transaction each one deletes', () => {
     renderAt('/activity')
