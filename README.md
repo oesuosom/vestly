@@ -87,9 +87,12 @@ Two conventions worth knowing: every internal import uses the `@/` alias
 React 19 · TypeScript · Vite · Tailwind CSS 4 · Recharts · TanStack Table · pdf.js · SheetJS
 
 ```bash
-npm test        # vitest unit tests
-npm run lint    # eslint
-npm run build   # type-check + production build
+npm run check        # lint, types, build and all tests, side by side
+npm run check:quick  # lint, types and only the tests your changes affect
+npm test             # vitest unit tests
+npm run lint         # eslint
+npm run typecheck    # tsc
+npm run build        # type-check + production build
 ```
 
 ## License
