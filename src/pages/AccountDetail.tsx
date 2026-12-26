@@ -223,8 +223,9 @@ export function AccountDetail() {
       transactions: accountTransactions,
       historicalPrices: historicalPrices ?? undefined,
       coverage,
+      splits,
     }),
-    [accountSnapshots, account, accountTransactions, historicalPrices, coverage],
+    [accountSnapshots, account, accountTransactions, historicalPrices, coverage, splits],
   )
   const chartData = useMemo(() => buildChartData({ ...chartInput, dateRange }), [chartInput, dateRange])
   const emptyChart = emptyChartMessage(chartData)
@@ -235,8 +236,8 @@ export function AccountDetail() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage), chartInput.historicalPrices))),
-    [chartData, coverage, chartInput],
+      : rangeChange(chartData, rangeFlows(chartInput.accounts, chartInput.transactions, skippedHoldingIds(coverage), splits))),
+    [chartData, coverage, chartInput, splits],
   )
   // IKE / IKZE: this year's limit, the official one unless another is typed in
   // (#232), and how much of it is used, worked out from all accounts of that

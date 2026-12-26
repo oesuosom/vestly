@@ -1,5 +1,5 @@
 import { differenceInDays, parseISO } from 'date-fns'
-import type { Account, HistoricalPricesCache, Holding, HoldingPricePoint, Transaction } from '@/types'
+import type { Account, Holding, HoldingPricePoint, Transaction } from '@/types'
 import { computeAccountCashBalance } from './calculations'
 import { accountQuantitiesAtDate } from './historicalQuantity'
 import { needsFetchedHistory } from './historyCoverage'
@@ -147,13 +147,4 @@ export function portfolioDayValue(
   return estimated
     ? { kind: 'value', value: total, estimated, ...(seriesForAll && pricedFrom ? { pricedFrom } : {}) }
     : { kind: 'value', value: total, estimated }
-}
-
-/** Build the historiesMap index expected by `portfolioDayValue` from a HistoricalPricesCache. */
-export function buildHistoriesMap(
-  historicalPrices: HistoricalPricesCache | null | undefined,
-): Map<string, HoldingPricePoint[]> | null {
-  return historicalPrices
-    ? new Map(historicalPrices.histories.map((h) => [h.holdingId, h.prices]))
-    : null
 }

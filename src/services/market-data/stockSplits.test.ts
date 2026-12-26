@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type Account, type HistoricalPricesCache, type Holding, type Settings, type Transaction } from '@/types'
 import { buildHistoricalPricesCache } from '@/services/market-data/yahooHistorical'
 import { buildChartData, rangeFlows } from '@/components/charts/chartData'
+import { getHistoryCoverage } from '@/domain/historyCoverage'
+import { buildSplitBook } from '@/domain/splits'
 
 // Issue #123: a stock split doesn't halve the chart's value before or after
 // it. 10 shares bought on 2 Jan are 20 after a 2-for-1 split on 6 Jan.
@@ -83,11 +85,14 @@ const eodhdUrls = () => urls().filter((u) => u.startsWith('/api/eodhd/'))
 const yahooUrls = () => urls().filter((u) => u.includes('/chart/'))
 
 /** The chart's value on each day up to today (8 Jan), with the cache built from `settings`. */
-function chartValues(cache: HistoricalPricesCache, accounts: Account[], transactions: Transaction[]) {
+function chartValues(cache: HistoricalPricesCache, accounts: Account[], transactions: Transaction[], splits = buildSplitBook(accounts, cache, {})) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-01-08T12:00:00.000Z'))
   try {
-    const points = buildChartData({ snapshots: [], accounts, transactions, dateRange: '1M', historicalPrices: cache })
+    const points = buildChartData({
+      snapshots: [], accounts, transactions, dateRange: '1M',
+      historicalPrices: cache, coverage: getHistoryCoverage(accounts, bothOn, cache), splits,
+    })
     return Object.fromEntries(points.map((p) => [p.date, p.totalValue]))
   } finally {
     vi.useRealTimers()
@@ -162,8 +167,19 @@ describe('stock splits and the rest of the chart', () => {
     const rows = [buy('b1', '2026-01-02', 10, -1000), { ...buy('s1', '2026-01-07', 15, 795), type: 'sell' as const }]
     const fiveLeft = account(holding(5))
     const cache = await buildHistoricalPricesCache([fiveLeft], eodhdOn, null)
-    expect(rangeFlows([fiveLeft], rows, new Set(), cache).map((f) => f.amountPLN)).toEqual([1000, -795])
+    expect(rangeFlows([fiveLeft], rows, new Set(), buildSplitBook([fiveLeft], cache, {})).map((f) => f.amountPLN)).toEqual([1000, -795])
     expect(chartValues(cache, [fiveLeft], rows)['2026-01-07']).toBe(5 * 53)
+  })
+
+  it('counts a split that is only known from its own lookup, as for a closed holding with no cached prices', () => {
+    // 10 bought for 1,000, 2-for-1 split, 20 sold for 1,100: 100 PLN gained.
+    const rows = [buy('b1', '2026-01-02', 10, -1000), { ...buy('s1', '2026-01-07', 20, 1100), type: 'sell' as const }]
+    const closed: Account = { ...account(), holdings: [], closedHoldings: [{ ...holding(20), currentPrice: 55, closedAt: '2026-01-07' }] }
+    const noPrices: HistoricalPricesCache = { histories: [], fetchedAt: now, expiresAt: now }
+    const splits = buildSplitBook([closed], noPrices, { EXMP: { splits: SPLITS, from: '2026-01-02', checkedAt: now } })
+    expect(chartValues(noPrices, [closed], rows, splits)['2026-01-06']).toBeCloseTo(20 * 54, 6)
+    // Everything the rows brought in was sold, so the lot moves money only when it was bought and sold.
+    expect(rangeFlows([closed], rows, new Set(), splits).map((f) => f.amountPLN)).toEqual([1000, -1100])
   })
 
   it('a daily catch-up without a split makes no extra EODHD request and keeps the splits', async () => {

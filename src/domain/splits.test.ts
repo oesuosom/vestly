@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, HistoricalPricesCache, Holding, StockSplit, Transaction } from '@/types'
-import { splitAdjustedTransactions, splitFactorAfter } from '@/domain/splits'
-import { makeAccount, makeHolding, makeTransaction, TEST_NOW } from '@/test/builders'
+import type { Account, Holding, Transaction } from '@/types'
+import { NO_SPLITS, splitAdjustedTransactions, splitFactorAfter } from '@/domain/splits'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 
 // #123: buys and sales of a split stock are counted in today's share count.
 // Made-up tickers, quantities and amounts only.
@@ -13,13 +13,8 @@ const account = (holdings: Holding[], closedHoldings: Holding[] = []): Account =
 /** A trade from XTB. */
 const row = (type: Transaction['type'], ticker: string, date: string, quantity: number, amountPLN: number): Transaction =>
   makeTransaction({ type, date, ticker, quantity, amountPLN, source: 'xtb_import' })
-const cache = (splits: Record<string, StockSplit[]>): HistoricalPricesCache => ({
-  histories: Object.entries(splits).map(([holdingId, s]) => ({ holdingId, prices: [], splits: s })),
-  fetchedAt: TEST_NOW,
-  expiresAt: TEST_NOW,
-})
-
 const TWO_FOR_ONE = { date: '2026-03-02', ratio: 2 }
+const EXMP_SPLIT = new Map([['EXMP', [TWO_FOR_ONE]]])
 
 describe('splitFactorAfter', () => {
   it('multiplies the splits after the day, and only those', () => {
@@ -43,7 +38,7 @@ describe('splitAdjustedTransactions', () => {
       row('sell', 'EXMP', '2026-02-02T10:00:00.000Z', 4, 420),
       row('buy', 'EXMP', '2026-03-02T10:00:00.000Z', 6, -330), // on the split day: already new shares
     ]
-    const adjusted = splitAdjustedTransactions([account([holding('h', 'EXMP')])], txs, cache({ h: [TWO_FOR_ONE] }))
+    const adjusted = splitAdjustedTransactions([account([holding('h', 'EXMP')])], txs, EXMP_SPLIT)
     expect(adjusted.map((t) => t.quantity)).toEqual([20, 8, 6])
     expect(adjusted.map((t) => t.amountPLN)).toEqual([-1000, 420, -330])
     expect(txs.map((t) => t.quantity)).toEqual([10, 4, 6]) // not changed in place
@@ -52,16 +47,16 @@ describe('splitAdjustedTransactions', () => {
   it('leaves other stocks alone, and gives the same array back when nothing splits', () => {
     const txs = [row('buy', 'EXMP', '2026-01-02T10:00:00.000Z', 10, -1000), row('buy', 'OTHR', '2026-01-02T10:00:00.000Z', 3, -300)]
     const accounts = [account([holding('h', 'EXMP'), holding('o', 'OTHR')])]
-    expect(splitAdjustedTransactions(accounts, txs, cache({ h: [TWO_FOR_ONE] })).map((t) => t.quantity)).toEqual([20, 3])
-    expect(splitAdjustedTransactions(accounts, txs, cache({ h: [], o: [] }))).toBe(txs)
-    expect(splitAdjustedTransactions(accounts, txs, null)).toBe(txs)
+    expect(splitAdjustedTransactions(accounts, txs, EXMP_SPLIT).map((t) => t.quantity)).toEqual([20, 3])
+    expect(splitAdjustedTransactions(accounts, txs, new Map([['THRD', [TWO_FOR_ONE]]]))).toBe(txs)
+    expect(splitAdjustedTransactions(accounts, txs, NO_SPLITS)).toBe(txs)
   })
 
-  it('uses the splits of any lot of the position, each once', () => {
+  it('counts a row once when the position has several lots', () => {
     const closed = holding('old', 'EXMP', { closedAt: '2026-02-01' })
     const open = holding('new', 'EXMP', { purchaseDate: '2026-02-15' })
     const txs = [row('buy', 'EXMP', '2026-01-02T10:00:00.000Z', 10, -1000)]
-    const adjusted = splitAdjustedTransactions([account([open], [closed])], txs, cache({ old: [TWO_FOR_ONE], new: [TWO_FOR_ONE] }))
+    const adjusted = splitAdjustedTransactions([account([open], [closed])], txs, EXMP_SPLIT)
     expect(adjusted[0].quantity).toBe(20)
   })
 })

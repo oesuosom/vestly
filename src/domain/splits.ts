@@ -18,30 +18,21 @@ export function splitFactorAfter(splits: readonly StockSplit[], day: string): nu
  * without this a holding's rows give the old share count after one, while
  * its prices (split-adjusted) and its recorded quantity are in the new one.
  *
- * A position's splits are those of its lots' cached histories (see
- * `HoldingPriceHistory.splits`). Amounts are left as they are, and so is every
- * row of a position without splits; the array is returned as it is when no
- * row changes.
+ * Amounts are left as they are, and so is every row of a position without
+ * splits; the array is returned as it is when no row changes.
  */
 export function splitAdjustedTransactions(
   accounts: Account[],
   transactions: Transaction[],
-  historicalPrices: HistoricalPricesCache | null | undefined,
+  book: SplitBook,
 ): Transaction[] {
-  const splitsByHolding = new Map<string, StockSplit[]>()
-  for (const h of historicalPrices?.histories ?? []) {
-    if (h.splits && h.splits.length > 0) splitsByHolding.set(h.holdingId, h.splits)
-  }
-  if (splitsByHolding.size === 0) return transactions
+  if (book.size === 0) return transactions
 
   const factors = new Map<string, number>()
   for (const account of accounts) {
     for (const { holdings, rows } of accountPositionLots(account, transactions)) {
-      // Lots of one position are the same stock: each split once, by its date.
-      const byDate = new Map<string, StockSplit>()
-      for (const h of holdings) for (const s of splitsByHolding.get(h.id) ?? []) byDate.set(s.date, s)
-      if (byDate.size === 0) continue
-      const splits = [...byDate.values()]
+      const splits = splitsOf(book, holdingPositionKey(holdings[0]))
+      if (splits.length === 0) continue
       for (const t of rows) {
         if (t.quantity === undefined) continue
         const factor = splitFactorAfter(splits, transactionDay(t))

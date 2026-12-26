@@ -103,9 +103,9 @@ export function Overview() {
   const chartData = useMemo(
     () => buildChartData({
       snapshots, accounts, transactions, dateRange,
-      historicalPrices: historicalPrices ?? undefined, coverage,
+      historicalPrices: historicalPrices ?? undefined, coverage, splits,
     }),
-    [snapshots, accounts, transactions, dateRange, historicalPrices, coverage],
+    [snapshots, accounts, transactions, dateRange, historicalPrices, coverage, splits],
   )
 
   // Change over the selected range, from the first point with a value to today,
@@ -115,8 +115,8 @@ export function Overview() {
   const change = useMemo(
     () => (coverage.noHistory || coverage.allFailed
       ? null
-      : rangeChange(chartData, rangeFlows(accounts, transactions, skippedHoldingIds(coverage), historicalPrices))),
-    [chartData, coverage, accounts, transactions, historicalPrices],
+      : rangeChange(chartData, rangeFlows(accounts, transactions, skippedHoldingIds(coverage), splits))),
+    [chartData, coverage, accounts, transactions, splits],
   )
   const delta = change?.delta ?? 0
   const deltaPercent = change?.deltaPercent ?? null

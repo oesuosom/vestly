@@ -1,14 +1,14 @@
 import { addDays, addMonths, format, parseISO, startOfMonth, subMonths } from 'date-fns'
 import type { Account, DateRange, HistoricalPricesCache, Holding, HoldingPricePoint, Snapshot, Transaction } from '@/types'
 import { affectsCash, getHoldingValue, getTotalValue } from '@/domain/calculations'
-import { buildHistoriesMap, portfolioDayValue } from '@/domain/portfolioValue'
+import { portfolioDayValue } from '@/domain/portfolioValue'
 import { accountPositionLots, isLotActive, lotQuantities, rowQuantityDelta, type PositionLots } from '@/domain/historicalQuantity'
 import type { HistoryCoverage } from '@/domain/historyCoverage'
 import { withSoldPositions } from '@/domain/soldPositions'
 import { QUANTITY_EPSILON } from '@/domain/position'
 import { pairTradeFees } from '@/domain/tradeFees'
 import { transactionDay } from '@/domain/transactionDay'
-import { splitAdjustedTransactions } from '@/domain/splits'
+import { NO_SPLITS, splitAdjustedTransactions, type SplitBook } from '@/domain/splits'
 import { todayISO } from '@/utils/today'
 
 export type ChartPoint = {
@@ -38,14 +38,20 @@ export type ChartDataInput = {
   accounts: Account[]
   transactions: Transaction[]
   dateRange: DateRange
-  historicalPrices?: HistoricalPricesCache
-  /**
-   * Which holdings have price history (getHistoryCoverage). Holdings in
-   * `coverage.missing` are left out of the line rather than drawn as a straight
-   * line from purchase to today, and series from providers that are off aren't used.
-   */
-  coverage?: HistoryCoverage
-}
+  /** Every stock's splits, so rows from before one are counted in today's share count (#123). */
+  splits?: SplitBook
+} & (
+  | {
+    historicalPrices: HistoricalPricesCache | undefined
+    /**
+     * Which holdings have price history (getHistoryCoverage). Holdings in
+     * `coverage.missing` are left out of the line rather than drawn as a straight
+     * line from purchase to today, and series from providers that are off aren't used.
+     */
+    coverage: HistoryCoverage
+  }
+  | { historicalPrices?: undefined; coverage?: undefined }
+)
 
 function getCutoffDate(range: DateRange): string | null {
   switch (range) {
@@ -179,10 +185,11 @@ export function buildChartData({
   dateRange,
   historicalPrices,
   coverage,
+  splits = NO_SPLITS,
 }: ChartDataInput): ChartPoint[] {
   const accounts = withSoldPositions(savedAccounts, allTransactions)
   // Buys and sales in today's share count, as the prices are (#123).
-  const transactions = splitAdjustedTransactions(accounts, allTransactions, historicalPrices)
+  const transactions = splitAdjustedTransactions(accounts, allTransactions, splits)
   const snapshotsSorted = [...snapshots].sort((a, b) => a.date.localeCompare(b.date))
   const snapshotMap = new Map(snapshotsSorted.map((s) => [s.date, s.totalValue]))
 
@@ -216,7 +223,7 @@ export function buildChartData({
   const filtered = cutoffStr ? allDates.filter((d) => d >= cutoffStr) : allDates
   if (filtered.length === 0) return []
 
-  const historiesMap = historicalPrices && coverage ? coverage.historiesMap : buildHistoriesMap(historicalPrices)
+  const historiesMap = historicalPrices && coverage ? coverage.historiesMap : null
 
   // Holdings without price history are left out of every point, today's
   // included, so the line doesn't jump at the end. Snapshots and anchors hold
@@ -362,22 +369,22 @@ const hasCashRow = (a: Account) => a.holdings.some((h) => h.isSynthetic && h.cat
  * A position sold out that no holding stands for is valued as a closed holding
  * (`withSoldPositions`), here as in `buildChartData`.
  *
- * `historicalPrices`: the chart's, so a split stock's rows are counted in
- * today's share count as the chart counts them (`splitAdjustedTransactions`),
- * and a split isn't units coming from nowhere.
+ * `splits`: the chart's, so a split stock's rows are counted in today's share
+ * count as the chart counts them (`splitAdjustedTransactions`), and a split
+ * isn't units coming from nowhere.
  */
 export function rangeFlows(
   savedAccounts: Account[],
   transactions: Transaction[],
   skip: ReadonlySet<string> = new Set(),
-  historicalPrices?: HistoricalPricesCache | null,
+  splits: SplitBook = NO_SPLITS,
 ): MoneyFlow[] {
   const accounts = withSoldPositions(savedAccounts, transactions)
   const withCash = new Set(accounts.filter(hasCashRow).map((a) => a.id))
   const tradeFees = pairTradeFees(transactions)
   const flows: MoneyFlow[] = []
   const leftOut = new Set<string>()
-  const adjusted = splitAdjustedTransactions(accounts, transactions, historicalPrices)
+  const adjusted = splitAdjustedTransactions(accounts, transactions, splits)
   for (const account of accounts) {
     for (const lots of accountPositionLots(account, adjusted)) {
       const { valued, leftOutRows } = splitLeftOut(lots, skip)
