@@ -115,7 +115,7 @@ Parser: `importers/xtbParser.ts`. Post-import steps inside `importTransactions`:
 2. `resolveDividendLinks` — attach dividends to holdings by ticker.
 3. `upsertSyntheticCashHolding` — derive the XTB cash balance and write it as a synthetic holding.
 
-Buy rows carry no ticker, so it is resolved through a **five-level fallback chain** — comment, then a dividend-row pre-pass, then user aliases, then a static map, then existing holding names. Each level and its failure mode is documented in [transaction-system.md](transaction-system.md#ticker-resolution-for-buy-rows), alongside the numbered comment at the resolution site in `xtbParser.ts`.
+Only some trade rows carry a ticker, so it is resolved through a **five-level fallback chain** — the `Ticker` column, then the comment, then the other rows of the same file, then a static map, then existing holding names. Each level and its failure mode is documented in [transaction-system.md](transaction-system.md#ticker-resolution-for-trade-rows), alongside the numbered comment at the resolution site in `xtbParser.ts`.
 
 ### XTB daily confirmations
 

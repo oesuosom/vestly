@@ -56,6 +56,11 @@ describe('migrateSettings', () => {
     expect(s.theme).toBe('dark')
     expect('timezone' in s).toBe(false)
   })
+
+  it('loads settings saved with a list of instrument names, dropping it', () => {
+    const saved = { ...DEFAULT_SETTINGS, theme: 'dark', instrumentAliases: { 'Example Global ETF': { ticker: 'EXGL', exchange: 'XETRA' } } }
+    expect(migrateSettings(JSON.stringify(saved))).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
+  })
 })
 
 describe('migrateSettings — saved photo (#106)', () => {

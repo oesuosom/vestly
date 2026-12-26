@@ -77,7 +77,6 @@ export function XTBTransactionFlow({
 }: XTBTransactionFlowProps) {
   const { transactions, accounts, importTransactions } = usePortfolio()
   const settings = useSettings()
-  const { instrumentAliases } = settings
 
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? 'Account'
 
@@ -121,7 +120,7 @@ export function XTBTransactionFlow({
     async function parse() {
       try {
         const existingIds = new Set(transactions.map((t) => t.externalId))
-        const parsed = await parseXTBCashOperations(file, accountId, existingIds, accounts, instrumentAliases, transactions)
+        const parsed = await parseXTBCashOperations(file, accountId, existingIds, accounts, transactions)
         // Each instrument's price currency, from its PLN rate in Open Positions (NBP's table; never asked while NBP is off).
         const result = parsed.openPositions
           ? { ...parsed, openPositions: await withStatementCurrencies(parsed.openPositions, canConvertOpenPrice(settings) ? nbpRates(settings) : null) }

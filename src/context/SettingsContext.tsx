@@ -10,7 +10,6 @@ import {
   DEFAULT_SETTINGS,
   type AllocationGroup,
   type ExchangeRateProviderId,
-  type InstrumentAlias,
   type PriceProviderId,
   type Settings,
   type ThemeMode,
@@ -24,7 +23,6 @@ type SettingsActions = {
   updateClaudeApiKey: (key: string) => void
   updatePriceProvider: (id: PriceProviderId, apiKey: string, enabled: boolean) => void
   updateExchangeRateProvider: (id: ExchangeRateProviderId, apiKey: string | undefined, enabled: boolean) => void
-  updateInstrumentAliases: (aliases: Record<string, InstrumentAlias>) => void
   updateUserName: (name: string) => void
   updateUserAvatar: (avatar: string | undefined) => void
   updateTheme: (theme: ThemeMode) => void
@@ -44,11 +42,13 @@ const SettingsContext = createContext<SettingsContextValue | null>(null)
  * Parse saved settings. Values that were saved are kept as they are; only
  * missing ones take the defaults — so a provider someone switched off stays off,
  * and AI stays off for anyone who never switched it on, even with a key saved.
- * A `timezone` saved by earlier versions (the setting did nothing) is dropped.
+ * `timezone` and `instrumentAliases`, saved by earlier versions (neither did
+ * anything), are dropped.
  */
 export function migrateSettings(raw: string): Settings {
-  const { timezone: _timezone, ...parsed } = JSON.parse(raw) as Settings & {
+  const { timezone: _timezone, instrumentAliases: _instrumentAliases, ...parsed } = JSON.parse(raw) as Settings & {
     timezone?: unknown
+    instrumentAliases?: unknown
   }
 
   return {
@@ -124,7 +124,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       updateClaudeApiKey: (claudeApiKey) => patch({ claudeApiKey }),
       updatePriceProvider: (id, apiKey, enabled) => patch({ priceProvider: { id, apiKey, enabled } }),
       updateExchangeRateProvider: (id, apiKey, enabled) => patch({ exchangeRateProvider: { id, apiKey, enabled } }),
-      updateInstrumentAliases: (instrumentAliases) => patch({ instrumentAliases }),
       updateUserName: (name) => patch({ userName: name || undefined }),
       updateUserAvatar: (userAvatar) => patch({ userAvatar }),
       updateTheme: (theme) => patch({ theme }),

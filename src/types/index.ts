@@ -112,11 +112,6 @@ export type CategoryAllocation = Record<AssetCategory, number>
 export type PriceProviderId = 'eodhd'
 export type ExchangeRateProviderId = 'yahoo'
 
-export type InstrumentAlias = {
-  ticker: string
-  exchange: string
-}
-
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export type Settings = {
@@ -137,8 +132,6 @@ export type Settings = {
   }
   nbpEnabled: boolean
   coinGeckoEnabled: boolean
-  /** Map of XTB instrument names → { ticker, exchange } for import resolution */
-  instrumentAliases: Record<string, InstrumentAlias>
   userName?: string
   userAvatar?: string
   theme: ThemeMode
@@ -169,7 +162,6 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   nbpEnabled: true,
   coinGeckoEnabled: true,
-  instrumentAliases: {},
   userName: undefined,
   userAvatar: undefined,
   theme: 'light',

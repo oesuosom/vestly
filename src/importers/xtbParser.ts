@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
-import type { Account, InstrumentAlias, Transaction, TransactionType } from '@/types'
+import type { Account, Transaction, TransactionType } from '@/types'
 import { excelSerialToISO, isWorkbookFile, readTextFile, readWorkbook, type WorkbookSheet } from './xlsReader'
 import {
   assertHomeCurrency,
@@ -12,7 +12,7 @@ import {
   type Cell,
 } from './xtbStatement'
 import { splitCSVLine } from './csvParser'
-import { resolveInstrumentName } from '@/domain/instrumentLookup'
+import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { EXCHANGE_CODES, exchangeFromXTBSuffix } from '@/domain/exchanges'
 import type { HoldingsStatement } from '@/domain/holdingsCheck'
 import { feesChargedWith, findClosedByHandSales, findDuplicateTradeGroups, type TradeDuplicate } from './tradeDedup'
@@ -370,7 +370,6 @@ export async function parseXTBCashOperations(
   accountId: string,
   existingExternalIds: Set<string>,
   accounts?: Account[],
-  instrumentAliases?: Record<string, InstrumentAlias>,
   existingTransactions?: Transaction[]
 ): Promise<ParseResult> {
   let table: CashOperationsTable
@@ -380,13 +379,13 @@ export async function parseXTBCashOperations(
     const sheet = findCashOperationsSheet(workbook)
     if (!sheet) throw new Error('This file has no Cash Operations sheet.')
     table = cashOperationsFromSheet(sheet, workbook.date1904)
-    const parsed = parseCashOperationsTable(table, accountId, existingExternalIds, accounts, instrumentAliases, existingTransactions)
+    const parsed = parseCashOperationsTable(table, accountId, existingExternalIds, accounts, existingTransactions)
     const openPositions = readOpenPositions(workbook)
     return openPositions ? { ...parsed, openPositions } : parsed
   }
   assertHomeCurrency(null, file.name)
   table = cashOperationsFromCSV(await readTextFile(file))
-  return parseCashOperationsTable(table, accountId, existingExternalIds, accounts, instrumentAliases, existingTransactions)
+  return parseCashOperationsTable(table, accountId, existingExternalIds, accounts, existingTransactions)
 }
 
 /** The parser proper, on the table from either source. */
@@ -395,7 +394,6 @@ function parseCashOperationsTable(
   accountId: string,
   existingExternalIds: Set<string>,
   accounts?: Account[],
-  instrumentAliases?: Record<string, InstrumentAlias>,
   existingTransactions?: Transaction[]
 ): ParseResult {
   const cell = (row: RawRow, name: string) => String(row.cells[name] ?? '')
@@ -529,14 +527,13 @@ function parseCashOperationsTable(
       //   1. Ticker column, when the layout has one
       //   2. Comment ("OPEN BUY ACME.US 2 @ 10.00"); only some rows name it
       //   3. instrumentTickerMap — other rows of the same instrument in this file (Pass 1)
-      //   4. instrumentAliases  — user-defined name→ticker map from Settings
-      //   5. staticLookupInstrument — built-in map for common ETFs
-      //   6. holdingNameMap — case-insensitive name match against existing holdings
+      //   4. staticLookupInstrument — built-in map for common ETFs
+      //   5. holdingNameMap — case-insensitive name match against existing holdings
       const instrumentKey = rawInstrument.trim()
       const fromFile = tickerCell(row)
         ?? (parsed.ticker ? { ticker: parsed.ticker, exchange: parsed.exchange } : undefined)
         ?? (instrumentKey ? instrumentTickerMap.get(instrumentKey) : undefined)
-      const tickerInfo = fromFile ?? (instrumentKey ? resolveInstrumentName(instrumentKey, instrumentAliases) : undefined)
+      const tickerInfo = fromFile ?? (instrumentKey ? staticLookupInstrument(instrumentKey) : undefined)
       const ticker = tickerInfo?.ticker ?? holdingNameMap.get(instrumentKey.toLowerCase())
       const exchange = tickerInfo?.exchange  // not available from holding name match
       const originalCurrency = exchange === 'PL' ? 'PLN' : exchange === 'US' ? 'USD' : undefined
