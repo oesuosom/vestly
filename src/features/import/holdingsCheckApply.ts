@@ -4,19 +4,17 @@ import { holdingPositionKey } from '@/domain/closePosition'
 import { NO_SPLITS, splitFactorAfter, splitsOf, type SplitBook } from '@/domain/splits'
 import {
   applyStatementPrices,
-  currencyForRate,
   isHoldingsCheckRow,
   lotExternalId,
   type HoldingDifference,
   type HoldingMatch,
   type HoldingsCheck,
   type HoldingsStatement,
-  type PriceCurrency,
   type StatementHolding,
   type StatementLot,
 } from '@/domain/holdingsCheck'
 import { round8 } from '@/domain/position'
-import { currencyFromStatement, rateCurrency, unitsPerRateUnit } from '@/domain/priceCurrency'
+import { currencyFromStatement, priceToPLN, rateCurrency } from '@/domain/priceCurrency'
 import { getNBPTable, latestNBPRate } from '@/services/nbp'
 import { isProviderOn, type ProviderSettings } from '@/services/providers'
 import type { Account, Holding, Transaction } from '@/types'
@@ -153,13 +151,11 @@ export async function applyHoldingsCheck({
   const fixed: StatementHolding[] = []
 
   let table: ReadonlyMap<string, number> | null = null
-  const currencyOf = async (s: StatementHolding): Promise<PriceCurrency> => {
-    if (s.currency === 'PLN') return { currency: 'PLN', divisor: 1 }
-    if (s.currency && rates) return { currency: rateCurrency(s.currency), divisor: unitsPerRateUnit(s.currency) }
-    const rate = s.rateToPLN
+  const currencyOf = async (s: StatementHolding): Promise<string> => {
+    if (s.currency && (s.currency === 'PLN' || rates)) return s.currency
     if (!rates) throw new Error('NBP is off, so the open price can’t be converted to PLN.')
     table ??= await rates.table(check.asOf)
-    const found = rate !== undefined ? currencyForRate(rate, table) : null
+    const found = currencyFromStatement(s.rateToPLN, table)
     if (!found) throw new Error(`Couldn’t tell which currency ${s.name} is priced in, so nothing was changed.`)
     return found
   }
@@ -187,19 +183,19 @@ export async function applyHoldingsCheck({
       }
       fixed.push(d.statement)
     } else if (d.kind === 'broker_more') {
-      const { currency, divisor } = await currencyOf(d.statement)
+      const currency = await currencyOf(d.statement)
       for (const lot of d.lots) {
-        const rate = currency === 'PLN' ? 1 : await rates!.rate(currency, lot.openDate)
-        const unitPLN = (lot.openPrice / divisor) * rate
+        const rate = currency === 'PLN' ? 1 : await rates!.rate(rateCurrency(currency), lot.openDate)
+        const unitPLN = priceToPLN(lot.openPrice, currency, rate)
         const costPLN = Math.round(unitPLN * lot.quantity * 100) / 100
         added.push({
           ...base(d.statement, lot),
           type: 'buy',
           amountPLN: -costPLN,
           pricePerUnitPLN: unitPLN * factorAt(d.statement, lot),
-          originalCurrency: divisor === 100 ? 'GBX' : currency,
+          originalCurrency: currency,
           pricePerUnitOriginal: lot.openPrice * factorAt(d.statement, lot),
-          comment: `Added from XTB’s Open Positions: ${fmt(lot.quantity)} @ ${lot.openPrice} ${divisor === 100 ? 'GBX' : currency}`,
+          comment: `Added from XTB’s Open Positions: ${fmt(lot.quantity)} @ ${lot.openPrice} ${currency}`,
         })
       }
       fixed.push(d.statement)

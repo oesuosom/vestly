@@ -115,9 +115,9 @@ describe('Modal — Escape with nested overlays', () => {
 })
 
 describe('Modal — close button', () => {
-  it.each(['default', 'card'] as const)('is named Close and closes the %s modal', (variant) => {
+  it('is named Close and closes the modal', () => {
     const onClose = vi.fn()
-    render(<Modal isOpen onClose={onClose} title="Solo" variant={variant}><p>Body</p></Modal>)
+    render(<Modal isOpen onClose={onClose} title="Solo"><p>Body</p></Modal>)
     const close = screen.getByRole('button', { name: 'Close' })
     expect(close.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     fireEvent.click(close)
@@ -138,7 +138,7 @@ function Page({ autoFocusField = false }: { autoFocusField?: boolean }) {
     <>
       <button onClick={() => setOpen(true)}>Open</button>
       <button>Behind</button>
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="Edit Holding" variant="card">
+      <Modal isOpen={open} onClose={() => setOpen(false)} title="Edit Holding">
         <input aria-label="Amount" autoFocus={autoFocusField} />
         <button onClick={() => setConfirm(true)}>Delete</button>
         <button onClick={() => setOpen(false)}>Save</button>
@@ -159,20 +159,13 @@ function openWith(name: string) {
 }
 
 describe('Modal — announced as a dialog, keeping keyboard focus (#207)', () => {
-  it('is a modal dialog named by its title, in both variants', () => {
-    render(
-      <>
-        <Modal isOpen onClose={() => {}} title="Plain"><p>Body</p></Modal>
-        <Modal isOpen onClose={() => {}} title="Card" variant="card"><p>Body</p></Modal>
-      </>,
-    )
-    for (const name of ['Plain', 'Card']) {
-      expect(screen.getByRole('dialog', { name }).getAttribute('aria-modal')).toBe('true')
-    }
+  it('is a modal dialog named by its title', () => {
+    render(<Modal isOpen onClose={() => {}} title="Solo"><p>Body</p></Modal>)
+    expect(screen.getByRole('dialog', { name: 'Solo' }).getAttribute('aria-modal')).toBe('true')
   })
 
   it('is still named without a header', () => {
-    render(<Modal isOpen onClose={() => {}} title="Import complete" variant="card" hideHeader><p>Done</p></Modal>)
+    render(<Modal isOpen onClose={() => {}} title="Import complete" hideHeader><p>Done</p></Modal>)
     expect(screen.getAllByRole('dialog', { name: 'Import complete' })).toHaveLength(1)
   })
 

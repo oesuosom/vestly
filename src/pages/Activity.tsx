@@ -1,11 +1,10 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { Fragment, useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { DatePickerInput } from '@/components/ui/DatePickerInput'
 import type { DateRange } from '@/components/ui/DatePickerInput'
-import { DropdownItem, DropdownMenu, DropdownMenuGroup } from '@/components/ui/Dropdown'
-import { z } from '@/utils/tokens'
+import { DropdownItem, DropdownMenuGroup } from '@/components/ui/Dropdown'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { Toast } from '@/components/ui/Toast'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterItem } from '@/components/ui/FilterItem'
@@ -20,9 +19,7 @@ import { localDate } from '@/utils/today'
 import { toggled } from '@/utils/toggled'
 import { transactionDay } from '@/domain/transactionDay'
 import { usePortfolio } from '@/context/PortfolioContext'
-import { useFilterShortcut } from '@/hooks/useFilterShortcut'
-import { useEscapeKey } from '@/hooks/useEscapeKey'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { useFilterPanel, type FilterPanelState } from '@/hooks/useFilterPanel'
 import type { Account, Holding, Transaction, TransactionType } from '@/types'
 import { holdingOnlyFrom } from '@/domain/holdingDeletion'
 import { holdingsCheckNote } from '@/features/import/holdingsCheckApply'
@@ -59,7 +56,7 @@ const TYPE_META: Record<TransactionType, TypeMeta> = {
 /** A holdings-check adjustment (a 0 PLN receive or send), whatever its type. */
 const ADJUSTMENT_META: TypeMeta = { label: 'Adjustment', variant: 'neutral' }
 
-type View = 'root' | 'type' | 'instrument' | 'account'
+type View = 'type' | 'instrument' | 'account'
 
 const TYPE_GROUPS: { types: TransactionType[]; divider: boolean }[] = [
   { types: ['buy', 'sell'], divider: true },
@@ -68,12 +65,7 @@ const TYPE_GROUPS: { types: TransactionType[]; divider: boolean }[] = [
 ]
 
 type ActivityFilterPanelProps = {
-  anchorEl: HTMLElement | null
-  open: boolean
-  onClose: () => void
-  /** Gets focus back on close, whichever element the panel was anchored to. */
-  returnFocusTo: RefObject<HTMLElement | null>
-  initialView?: View
+  panel: FilterPanelState<View>
   typeFilter: Set<TransactionType>
   onTypeChange: (v: Set<TransactionType>) => void
   accountFilter: string
@@ -85,55 +77,12 @@ type ActivityFilterPanelProps = {
 }
 
 function ActivityFilterPanel({
-  anchorEl, open, onClose, returnFocusTo, initialView,
+  panel,
   typeFilter, onTypeChange,
   accountFilter, onAccountChange, accountOptions,
   instrumentFilter, onInstrumentChange, instrumentOptions,
 }: ActivityFilterPanelProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [view, setView] = useState<View>('root')
-  const [search, setSearch] = useState('')
-
-  // Reset the view when the panel opens (or is re-aimed while open), and the
-  // search when it closes — adjusted during render, so a reopened panel never
-  // paints a frame of its previous view.
-  const [prevInputs, setPrevInputs] = useState({ open, anchorEl, initialView })
-  if (open !== prevInputs.open || anchorEl !== prevInputs.anchorEl || initialView !== prevInputs.initialView) {
-    setPrevInputs({ open, anchorEl, initialView })
-    if (open && anchorEl) setView(initialView ?? 'root')
-    if (!open) {
-      setView('root')
-      setSearch('')
-    }
-  }
-
-  // Anchored under the trigger button. Measured while rendering the open panel
-  // (the anchor is already on screen) rather than stored from an effect, which
-  // painted one frame at the previous open's position first.
-  const anchorRect = open ? anchorEl?.getBoundingClientRect() : undefined
-  const pos = anchorRect ? { top: anchorRect.bottom + 8, left: anchorRect.left + anchorRect.width / 2 - 88 } : null
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(e: PointerEvent) {
-      const target = e.target as Node
-      if (!panelRef.current?.contains(target) && !anchorEl?.contains(target)) {
-        onClose()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open, anchorEl, onClose])
-
-  // Escape steps back to the root view first, then closes the panel
-  useEscapeKey(open, () => {
-    if (view !== 'root') { setView('root'); setSearch('') }
-    else onClose()
-  })
-
-  // Portaled to the end of <body>, so without a trap Tab leaves the panel for
-  // whatever follows (or precedes) it in the document while it stays open.
-  useFocusTrap(panelRef, open, { returnFocusTo })
+  const { view, search, setSearch } = panel
 
   function toggleType(type: TransactionType) {
     onTypeChange(toggled(typeFilter, type))
@@ -143,128 +92,87 @@ function ActivityFilterPanel({
     onInstrumentChange(toggled(instrumentFilter, key))
   }
 
-  if (!open || !pos) return null
-
-  const rootCategories = [
-    { key: 'type' as View, icon: <ProjectsBold size={16} />, label: 'Type' },
-    { key: 'instrument' as View, icon: <ComponentsBold size={16} />, label: 'Instrument' },
-    { key: 'account' as View, icon: <Wallet2Bold size={16} />, label: 'Account' },
-  ].filter(c => !search || c.label.toLowerCase().includes(search.toLowerCase()))
-
-  return createPortal(
-    <div
-      ref={panelRef}
-      style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: z.popover }}
+  return (
+    <FilterPanel
+      panel={panel}
+      align="center"
+      menu={[
+        { view: 'type', icon: <ProjectsBold size={16} />, label: 'Type' },
+        { view: 'instrument', icon: <ComponentsBold size={16} />, label: 'Instrument' },
+        { view: 'account', icon: <Wallet2Bold size={16} />, label: 'Account' },
+      ]}
     >
-      <DropdownMenu>
-        {view === 'root' && (
-          <>
-            <DropdownMenuGroup divider>
-              <DropdownItem type="search" placeholder="Add filter..." value={search} onChange={v => { setSearch(v) }} autoFocus />
-            </DropdownMenuGroup>
-            <DropdownMenuGroup>
-              {rootCategories.map(c => (
-                <DropdownItem
-                  key={c.key}
-                  type="default"
-                  icon={c.icon}
-                  label={c.label}
-                  showArrow
-                  onClick={() => { setView(c.key); setSearch('') }}
-                />
-              ))}
-            </DropdownMenuGroup>
-          </>
-        )}
-
-        {view === 'type' && (
-          <>
-            <DropdownMenuGroup divider>
-              <DropdownItem type="search" placeholder="Filter..." value={search} onChange={setSearch} autoFocus />
-            </DropdownMenuGroup>
-            {TYPE_GROUPS.map((group, i) => {
-              const items = group.types
-                .filter(t => !search || TYPE_META[t].label.toLowerCase().includes(search.toLowerCase()))
-              if (items.length === 0) return null
-              return (
-                <DropdownMenuGroup key={i} divider={group.divider && i < TYPE_GROUPS.length - 1}>
-                  {items.map(t => (
-                    <DropdownItem
-                      key={t}
-                      type="checkbox"
-                      label={TYPE_META[t].label}
-                      checked={typeFilter.has(t)}
-                      onChange={() => toggleType(t)}
-                    />
-                  ))}
-                </DropdownMenuGroup>
-              )
-            })}
-          </>
-        )}
-
-        {view === 'instrument' && (
-          <>
-            <DropdownMenuGroup divider>
-              <DropdownItem type="search" placeholder="Filter..." value={search} onChange={setSearch} autoFocus />
-            </DropdownMenuGroup>
-            <DropdownMenuGroup>
-              {instrumentOptions
-                .filter(k => !search || k.toLowerCase().includes(search.toLowerCase()))
-                .map(k => (
+      {view === 'type' && (
+        <>
+          <DropdownMenuGroup divider>
+            <DropdownItem type="search" placeholder="Filter..." value={search} onChange={setSearch} autoFocus />
+          </DropdownMenuGroup>
+          {TYPE_GROUPS.map((group, i) => {
+            const items = group.types
+              .filter(t => !search || TYPE_META[t].label.toLowerCase().includes(search.toLowerCase()))
+            if (items.length === 0) return null
+            return (
+              <DropdownMenuGroup key={i} divider={group.divider && i < TYPE_GROUPS.length - 1}>
+                {items.map(t => (
                   <DropdownItem
-                    key={k}
+                    key={t}
                     type="checkbox"
-                    label={k}
-                    checked={instrumentFilter.has(k)}
-                    onChange={() => toggleInstrument(k)}
+                    label={TYPE_META[t].label}
+                    checked={typeFilter.has(t)}
+                    onChange={() => toggleType(t)}
                   />
                 ))}
-            </DropdownMenuGroup>
-          </>
-        )}
+              </DropdownMenuGroup>
+            )
+          })}
+        </>
+      )}
 
-        {view === 'account' && (
+      {view === 'instrument' && (
+        <>
+          <DropdownMenuGroup divider>
+            <DropdownItem type="search" placeholder="Filter..." value={search} onChange={setSearch} autoFocus />
+          </DropdownMenuGroup>
           <DropdownMenuGroup>
-            {accountOptions
-              .filter(o => o.value !== 'all')
-              .map(o => (
+            {instrumentOptions
+              .filter(k => !search || k.toLowerCase().includes(search.toLowerCase()))
+              .map(k => (
                 <DropdownItem
-                  key={o.value}
-                  type="radio"
-                  label={o.label}
-                  checked={accountFilter === o.value}
-                  onChange={() => onAccountChange(accountFilter === o.value ? 'all' : o.value)}
+                  key={k}
+                  type="checkbox"
+                  label={k}
+                  checked={instrumentFilter.has(k)}
+                  onChange={() => toggleInstrument(k)}
                 />
               ))}
           </DropdownMenuGroup>
-        )}
-      </DropdownMenu>
-    </div>,
-    document.body,
+        </>
+      )}
+
+      {view === 'account' && (
+        <DropdownMenuGroup>
+          {accountOptions
+            .filter(o => o.value !== 'all')
+            .map(o => (
+              <DropdownItem
+                key={o.value}
+                type="radio"
+                label={o.label}
+                checked={accountFilter === o.value}
+                onChange={() => onAccountChange(accountFilter === o.value ? 'all' : o.value)}
+              />
+            ))}
+        </DropdownMenuGroup>
+      )}
+    </FilterPanel>
   )
 }
 
 export function Activity() {
   const { transactions, accounts, deleteTransaction, deleteHolding, setTransactions, replaceAccounts } = usePortfolio()
 
-  // ── Filter panel ──────────────────────
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [filterOpenView, setFilterOpenView] = useState<View>('root')
-  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null)
-  const filterButtonRef = useRef<HTMLButtonElement>(null)
-
-  function openFilterAt(view: View, anchor?: HTMLElement) {
-    setFilterAnchorEl(anchor ?? filterButtonRef.current)
-    setFilterOpenView(view)
-    setFilterOpen(true)
-  }
-
-  /** Removes a filter from its chip, then moves focus to the Filter button, since the chip is gone (#57). */
-  function removeFilter(clear: () => void) {
-    clear()
-    filterButtonRef.current?.focus()
-  }
+  const noTransactions = transactions.length === 0
+  const { panel, filterButtonRef, toggleFilter, openFilterAt, removeFilter } = useFilterPanel<View>({ disabled: noTransactions })
 
   // ── Delete with undo ─────────────────
   // deleteHolding cascades to the transactions that belong to the holding
@@ -426,16 +334,8 @@ export function Activity() {
     }
   }, [filteredRows])
 
-  const noTransactions = transactions.length === 0
   const hasActiveFilters =
     typeFilter.size > 0 || accountFilter !== 'all' || instrumentFilter.size > 0 || dateRange !== undefined
-
-  // "F" toggles the filter panel (matches the filter button, which is disabled when empty)
-  useFilterShortcut(useCallback(() => {
-    if (noTransactions) return
-    setFilterAnchorEl(filterButtonRef.current)
-    setFilterOpen(v => !v)
-  }, [noTransactions]))
 
   return (
     <div className="mx-auto max-w-[896px] w-full">
@@ -497,7 +397,7 @@ export function Activity() {
               iconPosition="only"
               icon={Filter}
               disabled={noTransactions}
-              onClick={() => { setFilterAnchorEl(filterButtonRef.current); setFilterOpen(v => !v) }}
+              onClick={toggleFilter}
               aria-label="Filter transactions"
             />
             <DatePickerInput
@@ -512,11 +412,7 @@ export function Activity() {
       />
 
       <ActivityFilterPanel
-        anchorEl={filterAnchorEl}
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        returnFocusTo={filterButtonRef}
-        initialView={filterOpenView}
+        panel={panel}
         typeFilter={typeFilter}
         onTypeChange={setTypeFilter}
         accountFilter={accountFilter}

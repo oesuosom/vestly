@@ -36,10 +36,7 @@ function expectedFeeId(trade: Transaction): string | undefined {
  * every other source either has no trade fees or already includes them in the
  * trade's amount (XTB confirmations), so its trades get no entry here.
  *
- * Pairing never crosses accounts. Should several trades ever point at the same
- * fee id, the fees recorded under it are split evenly between them. However
- * the rows pair up, the fees handed out add up to exactly the fee rows that
- * were matched: no fee is counted twice.
+ * Pairing never crosses accounts.
  *
  * A fee row with no matching trade (the trade was deleted, or the fee has
  * nothing to do with a trade) is left out.
@@ -47,29 +44,18 @@ function expectedFeeId(trade: Transaction): string | undefined {
 export function pairTradeFees(transactions: Transaction[]): TradeFees {
   const key = (accountId: string, feeId: string) => `${accountId}\n${feeId}`
 
-  const tradeIdsByFee = new Map<string, string[]>()
-  for (const t of transactions) {
-    const feeId = expectedFeeId(t)
-    if (!feeId) continue
-    const k = key(t.accountId, feeId)
-    const tradeIds = tradeIdsByFee.get(k)
-    if (tradeIds) tradeIds.push(t.id)
-    else tradeIdsByFee.set(k, [t.id])
-  }
-
-  const fees = new Map<string, number>()
-  if (tradeIdsByFee.size === 0) return fees
-
-  const feeTotals = new Map<string, number>()
+  const amounts = new Map<string, number>()
   for (const t of transactions) {
     if (t.type !== 'fee') continue
     const k = key(t.accountId, t.externalId)
-    if (tradeIdsByFee.has(k)) feeTotals.set(k, (feeTotals.get(k) ?? 0) + Math.abs(t.amountPLN))
+    amounts.set(k, (amounts.get(k) ?? 0) + Math.abs(t.amountPLN))
   }
 
-  for (const [k, total] of feeTotals) {
-    const tradeIds = tradeIdsByFee.get(k)!
-    for (const id of tradeIds) fees.set(id, total / tradeIds.length)
+  const fees = new Map<string, number>()
+  for (const t of transactions) {
+    const feeId = expectedFeeId(t)
+    const amount = feeId === undefined ? undefined : amounts.get(key(t.accountId, feeId))
+    if (amount !== undefined) fees.set(t.id, amount)
   }
   return fees
 }

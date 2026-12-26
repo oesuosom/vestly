@@ -1,6 +1,5 @@
 import type { Account, CurrencySource, HoldingPriceHistory, Holding } from '@/types'
 import { currencyForExchange } from '@/services/market-data/tickerUtils'
-import { currencyForRate } from './holdingsCheck'
 
 /**
  * The currency a holding's price is quoted in, and how a price in it becomes PLN.
@@ -113,16 +112,30 @@ export function currencyCode(raw: string | null | undefined): string | undefined
   return /^[A-Z]{3}$/.test(value) ? value : undefined
 }
 
+/** A rate within this share of a currency's rate is that currency. */
+const RATE_TOLERANCE = 0.04
+
 /**
- * The currency an instrument in the statement is priced in, from its PLN rate
- * at report time and NBP's table for that day (`currencyForRate`): GBX for
- * pence. Undefined when no currency in the table is close enough.
+ * The currency an instrument in a statement is priced in, from its PLN rate at
+ * report time and NBP's table for that day: the table currency whose rate is
+ * closest, within 4%. A rate of about 1 is PLN; about a hundredth of the
+ * pound's is pence (GBX). Undefined when nothing is that close.
  */
 export function currencyFromStatement(rateToPLN: number | undefined, table: ReadonlyMap<string, number>): string | undefined {
-  if (rateToPLN === undefined) return undefined
-  const found = currencyForRate(rateToPLN, table)
-  if (!found) return undefined
-  return found.divisor === 100 ? PENCE : found.currency
+  if (rateToPLN === undefined || !(rateToPLN > 0)) return undefined
+  const rates = new Map([['PLN', 1], ...table])
+  const pound = table.get('GBP')
+  if (pound !== undefined) rates.set(PENCE, pound / 100)
+  let best: string | undefined
+  let bestError = Infinity
+  for (const [currency, rate] of rates) {
+    const error = Math.abs(rateToPLN / rate - 1)
+    if (error <= RATE_TOLERANCE && error < bestError) {
+      best = currency
+      bestError = error
+    }
+  }
+  return best
 }
 
 /**

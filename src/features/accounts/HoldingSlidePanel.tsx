@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Holding, Transaction } from '@/types'
 import {
@@ -30,7 +30,7 @@ import { AlertTriangle, CircleCheck, CircleInfo, Loader, SidebarRightBold } from
 import { useEnterExit } from '@/hooks/useEnterExit'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
-import { focusOpener, useFocusTrap } from '@/hooks/useFocusTrap'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 
 type HoldingSlidePanelProps = {
   holding: Holding | null
@@ -258,13 +258,9 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // Reset sub-modals and price status when the panel closes or the holding
   // changes — adjusted during render, same "store previous value" pattern as
   // `holding` below, rather than in an effect that renders stale state first.
-  // It also remembers what had focus on open (the holding's row), so closing
-  // can hand it back.
-  const [opener, setOpener] = useState<HTMLElement | null>(null)
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen)
-    if (isOpen) setOpener(focusOpener())
     if (!isOpen) {
       setEditOpen(false)
       setDeleteConfirmOpen(false)
@@ -284,18 +280,9 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   // pattern — re-renders synchronously before paint, so there's no flicker.
   const [holding, setHolding] = useState(holdingProp)
   if (holdingProp && holdingProp !== holding) setHolding(holdingProp)
-  // Move focus into the panel on open, so a screen reader announces it by the
-  // holding's name, and keep it there: the panel is portalled to the end of
-  // <body>, so without a trap Tab walks the page behind it. A dialog opened
-  // from the panel (Edit, Close position, Delete) traps on top of it.
+  // A dialog opened from the panel (Edit, Close position, Delete) traps on top of it.
   const panelRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!isOpen) return
-    const panel = panelRef.current
-    if (panel && !panel.contains(document.activeElement)) panel.focus()
-  }, [isOpen])
-  const openerRef = useMemo(() => ({ current: opener }), [opener])
-  useFocusTrap(panelRef, isOpen, { returnFocusTo: openerRef, modal: true })
+  useDialogFocus(panelRef, isOpen)
   const titleId = useId()
 
   if (!holding) return null
@@ -339,52 +326,22 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         return
       }
 
-      setPriceStatus('fetching')
-
-      // Build the updated holding in memory — React state from updateHolding
-      // hasn't flushed yet, so we need to construct the updated snapshot ourselves.
-      // Only this holding is asked for: the others' prices didn't change (#183).
-      const updatedHolding: Holding = { ...holding!, ...edit.patch }
-      const editedOnly = accounts
-        .filter((a) => a.id === holding!.accountId)
-        .map((a) => ({ ...a, holdings: [updatedHolding] }))
-
-      try {
-        const result = await fetchAllPrices(editedOnly, settings, { forceRefresh: true })
-        if (result.updates) {
-          // Check whether our specific holding received a price update
-          const updated = result.updates.find((u) => u.holdingId === holding!.id)
-          setPriceStatus(updated && updated.price > 0 ? 'ok' : 'error')
-          applyPrices(result.updates)
-        } else {
-          setPriceStatus('error')
-        }
-      } catch {
-        setPriceStatus('error')
-      }
+      // React state from updateHolding hasn't flushed yet: ask with the edit applied.
+      await fetchPrice({ ...holding!, ...edit.patch })
     }
   }
 
-  async function handleRefreshPrice() {
-    if (!priceProviderOn) return
+  /** Fetch and save the price of this holding alone, so it's one request (#183). */
+  async function fetchPrice(target: Holding) {
     setPriceStatus('fetching')
-    // Pass only this holding so we make exactly one API call
-    const singleHoldingAccounts = accounts
-      .map((a) => ({ ...a, holdings: a.holdings.filter((h) => h.id === holding!.id) }))
-      .filter((a) => a.holdings.length > 0)
+    const onlyTarget = accounts
+      .filter((a) => a.id === target.accountId)
+      .map((a) => ({ ...a, holdings: [target] }))
     try {
-      const result = await fetchAllPrices(singleHoldingAccounts, settings, { forceRefresh: true })
-      if (result.updates) {
-        const updated = result.updates.find((u) => u.holdingId === holding!.id)
-        if (updated && updated.price > 0) {
-          applyPrices([updated])
-          setPriceStatus('ok')
-        } else {
-          setPriceStatus('error')
-        }
-      } else {
-        setPriceStatus('error')
-      }
+      const { updates } = await fetchAllPrices(onlyTarget, settings, { forceRefresh: true })
+      const update = updates?.find((u) => u.holdingId === target.id && u.price > 0)
+      if (update) applyPrices([update])
+      setPriceStatus(update ? 'ok' : 'error')
     } catch {
       setPriceStatus('error')
     }
@@ -685,7 +642,7 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
           {priceProviderOn && (
             <Button
               variant="secondary"
-              onClick={handleRefreshPrice}
+              onClick={() => fetchPrice(holding)}
               disabled={priceStatus === 'fetching'}
             >
               Refresh Price
@@ -707,7 +664,6 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
         onClose={() => setEditOpen(false)}
         title="Edit Holding"
         size="md"
-        variant="card"
       >
         <HoldingForm
           {...holdingFormDefaults(holding)}

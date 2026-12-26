@@ -37,7 +37,7 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm" variant="card">
+    <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
       <div className="bg-surface rounded-lg shadow-xs overflow-hidden flex flex-col">
         <div className="p-5 flex flex-col gap-4">
           {message && <p className="text-sm text-foregroundMuted leading-normal tracking-[-0.35px]">{message}</p>}

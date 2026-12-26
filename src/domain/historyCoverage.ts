@@ -85,11 +85,8 @@ export function getHistoryCoverage(
     for (const holding of account.holdings) {
       if (holding.isSynthetic) continue
       invested++
+      if (!needsFetchedHistory(holding)) continue
       const prices = cached.get(holding.id)
-      if (!needsFetchedHistory(holding)) {
-        if (prices) historiesMap.set(holding.id, prices)
-        continue
-      }
       const off = offProvidersFor(holding, settings)
       if (off.length === 0 && prices && prices.length > 0) historiesMap.set(holding.id, prices)
       // A holding whose provider is on but that has no cache entry yet (no history

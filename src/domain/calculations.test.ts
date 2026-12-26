@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import type { Account, AssetCategory, Transaction } from '@/types'
+import type { AssetCategory, Transaction } from '@/types'
 import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import {
   getHoldingValue,
@@ -10,7 +10,6 @@ import {
   getCategoryAllocation,
   getGroupDrift,
   calculateAverageCostBasis,
-  recalculateCostBases,
   getDividendIncomeForHolding,
   getTotalReturn,
   getAllTimeSummary,
@@ -260,58 +259,6 @@ describe('calculateAverageCostBasis', () => {
     expect(result.quantity).toBeCloseTo(0.68, 10)
     expect(result.costPLN).toBeCloseTo(4292.5, 6)
     expect(result.averageCostPLN).toBeCloseTo(6312.5, 6)
-  })
-})
-
-describe('recalculateCostBases', () => {
-  /** Two accounts that each hold 10 ETFW with a stale purchase price of 1. */
-  function twoAccounts(): Account[] {
-    return [
-      makeAccount({ id: 'acc1', holdings: [makeHolding({ id: 'h1', accountId: 'acc1', ticker: 'ETFW', quantity: 10, purchasePrice: 1 })] }),
-      makeAccount({ id: 'acc2', holdings: [makeHolding({ id: 'h2', accountId: 'acc2', ticker: 'ETFW', quantity: 10, purchasePrice: 1 })] }),
-    ]
-  }
-  const transactions = [
-    makeTransaction({ id: 't1', accountId: 'acc1', ticker: 'ETFW', quantity: 10, amountPLN: -1000 }),
-    makeTransaction({ id: 't2', accountId: 'acc2', ticker: 'ETFW', quantity: 10, amountPLN: -3000 }),
-  ]
-
-  it("gives the same ticker in two accounts each account's own cost", () => {
-    const accounts = twoAccounts()
-    const afterFirst = recalculateCostBases(accounts, transactions, 'acc1')
-    const afterBoth = recalculateCostBases(afterFirst, transactions, 'acc2')
-    expect(afterBoth[0].holdings[0].purchasePrice).toBe(100) // not the blended 200
-    expect(afterBoth[1].holdings[0].purchasePrice).toBe(300)
-  })
-
-  it('changes only the given account', () => {
-    const accounts = twoAccounts()
-    const result = recalculateCostBases(accounts, transactions, 'acc1')
-    expect(result[0].holdings[0].purchasePrice).toBe(100)
-    expect(result[1]).toBe(accounts[1]) // same object: nothing rewritten, updatedAt not bumped
-    expect(result[1].holdings[0].purchasePrice).toBe(1)
-  })
-
-  it('leaves holdings alone when the log has no open position for them', () => {
-    const untouched = [
-      makeHolding({ id: 'h-cash', ticker: 'CASH', isSynthetic: true, purchasePrice: 1 }),
-      makeHolding({ id: 'h-noticker', ticker: undefined, purchasePrice: 2 }),
-      makeHolding({ id: 'h-notx', ticker: 'NOTX', purchasePrice: 3 }),
-      makeHolding({ id: 'h-sold', ticker: 'SOLD', purchasePrice: 4 }),
-    ]
-    const accounts = [makeAccount({ holdings: untouched })]
-    const log = [
-      makeTransaction({ id: 't1', type: 'buy',  date: '2025-01-10', ticker: 'CASH', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't2', type: 'buy',  date: '2025-01-10', ticker: 'SOLD', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't3', type: 'sell', date: '2025-02-10', ticker: 'SOLD', quantity: 10, amountPLN: 1500 }),
-    ]
-    const result = recalculateCostBases(accounts, log, 'acc1')
-    expect(result[0].holdings).toEqual(untouched)
-  })
-
-  it('returns the accounts unchanged for an unknown account id', () => {
-    const accounts = twoAccounts()
-    expect(recalculateCostBases(accounts, transactions, 'missing')).toEqual(accounts)
   })
 })
 

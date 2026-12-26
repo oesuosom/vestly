@@ -2,6 +2,7 @@ import type { Account, AssetCategory, Holding, Transaction } from '@/types'
 import { positionKey } from './calculations'
 import { holdingPositionKey } from './closePosition'
 import { round8, walkPosition } from './position'
+import { withLearnedCurrency } from './priceCurrency'
 import { NO_SPLITS, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
@@ -288,46 +289,13 @@ export function applyStatementCurrencies(accounts: Account[], accountId: string,
       if (h.isSynthetic || h.category === 'bond') return h
       const currency = byKey.get(holdingPositionKey(h))
       if (!currency) return h
-      if (h.currency === currency && h.currencySource === 'xtb') return h
-      touched = true
-      // The learned currency only (as `withLearnedCurrency` in priceCurrency.ts,
-      // which imports this module): a currency chosen by hand stays, and wins.
-      return { ...h, currency, currencySource: 'xtb' as const }
+      const updated = withLearnedCurrency(h, currency, 'xtb')
+      if (updated !== h) touched = true
+      return updated
     })
     if (!touched) return a
     changed = true
     return { ...a, holdings }
   })
   return changed ? next : accounts
-}
-
-/** How a price in some currency becomes PLN: × `rate` ÷ `divisor` (100 for prices in pence). */
-export type PriceCurrency = { currency: string; divisor: number }
-
-/** A rate within this share of a currency's rate is that currency. */
-const RATE_TOLERANCE = 0.04
-
-/**
- * The currency an instrument is priced in, from its PLN rate at report time
- * (see {@link StatementHolding.rateToPLN}) and NBP's table for that day: the
- * table currency whose rate is closest, within 4%. A rate of about 1 is PLN;
- * about a hundredth of the pound's is pence. Null when nothing is that close.
- */
-export function currencyForRate(rateToPLN: number, table: ReadonlyMap<string, number>): PriceCurrency | null {
-  if (!(rateToPLN > 0)) return null
-  const candidates: { currency: string; divisor: number; rate: number }[] = [{ currency: 'PLN', divisor: 1, rate: 1 }]
-  for (const [currency, rate] of table) {
-    candidates.push({ currency, divisor: 1, rate })
-    if (currency === 'GBP') candidates.push({ currency, divisor: 100, rate: rate / 100 })
-  }
-  let best: (typeof candidates)[number] | null = null
-  let bestError = Infinity
-  for (const c of candidates) {
-    const error = Math.abs(rateToPLN / c.rate - 1)
-    if (error < bestError) {
-      best = c
-      bestError = error
-    }
-  }
-  return best && bestError <= RATE_TOLERANCE ? { currency: best.currency, divisor: best.divisor } : null
 }

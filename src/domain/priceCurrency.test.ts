@@ -74,6 +74,8 @@ describe('currencyCode', () => {
 describe('currencyFromStatement', () => {
   it('matches the statement’s PLN rate to a currency, pence included', () => {
     expect(currencyFromStatement(4.01, TABLE)).toBe('USD')
+    expect(currencyFromStatement(4.28, TABLE)).toBe('EUR')
+    expect(currencyFromStatement(4.45, TABLE)).toBe('CHF')
     expect(currencyFromStatement(5, TABLE)).toBe('GBP')
     expect(currencyFromStatement(0.05, TABLE)).toBe('GBX')
     expect(currencyFromStatement(1, TABLE)).toBe('PLN')
@@ -81,7 +83,9 @@ describe('currencyFromStatement', () => {
 
   it('is unknown when nothing is close, or there is no rate', () => {
     expect(currencyFromStatement(2, TABLE)).toBeUndefined()
+    expect(currencyFromStatement(5.25, TABLE)).toBeUndefined() // 5% above GBP
     expect(currencyFromStatement(undefined, TABLE)).toBeUndefined()
+    expect(currencyFromStatement(0, TABLE)).toBeUndefined()
   })
 })
 

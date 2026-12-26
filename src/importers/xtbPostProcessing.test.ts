@@ -85,6 +85,15 @@ describe('computeCostBasisDiff', () => {
     expect(rows[0]).toMatchObject({ holdingId: 'h1', currentPricePLN: 90, calculatedPricePLN: 100 })
   })
 
+  it('proposes nothing for the Cash row, or a holding without a ticker or trades', () => {
+    const accounts = [makeAccount('xtb', [
+      makeHolding({ id: 'cash', isSynthetic: true, purchasePrice: 1 }),
+      makeHolding({ id: 'no-ticker', ticker: undefined, purchasePrice: 2 }),
+      makeHolding({ id: 'no-trades', ticker: 'NOTX', purchasePrice: 3 }),
+    ])]
+    expect(computeCostBasisDiff(accounts, [makeTx({ id: 't1', amountPLN: -1000 })], 'xtb')).toEqual([])
+  })
+
   it('proposes nothing for a holding whose position was sold out in the log', () => {
     const accounts = [makeAccount('xtb', [makeHolding({ purchasePrice: 123 })])]
     const transactions = [

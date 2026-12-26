@@ -71,12 +71,6 @@ export type StatementWarning = {
 /** A coin's line in Account summary, in coins. */
 export type SummaryAmounts = { opening: number; out: number; in: number; closing: number }
 
-/** A coin's amount at the end of the period. */
-export type ClosingAmount = {
-  quantity: number
-  source: 'summary' | 'breakdown' | 'not_listed'
-}
-
 export type RevolutStatement = {
   /** The statement's period, local calendar days `yyyy-MM-dd`. Null when it can't be read. */
   period: { from: string; to: string } | null
@@ -88,11 +82,10 @@ export type RevolutStatement = {
   /**
    * Each coin's amount at the end of the period: Account summary's closing
    * value, else Portfolio breakdown's amount. A coin missing from a breakdown
-   * that lists coins still held is `not_listed` (0) when there is no summary.
+   * that lists coins still held is 0 when there is no summary. Check for
+   * `undefined`, not falsiness: 0 is an amount.
    */
-  closing: Record<string, ClosingAmount>
-  /** Coin amount at the start of the period, from Account summary. */
-  opening: Record<string, number>
+  closing: Record<string, number>
   /** Account summary's amounts per coin, when it could be read. */
   summary: Record<string, SummaryAmounts>
   /** Asset names by symbol ("Bitcoin"), from either table. */
@@ -333,7 +326,6 @@ export function parseRevolutStatement(pages: string[][]): RevolutStatement {
     staking: {},
     stakingQuantity: {},
     closing: {},
-    opening: {},
     summary: {},
     names: {},
     prices: {},
@@ -388,7 +380,6 @@ export function parseRevolutStatement(pages: string[][]): RevolutStatement {
         const amounts = readSummaryAmounts(aboveAmounts, coin.coinAmounts)
         if (!amounts) continue
         result.summary[coin.symbol] = amounts
-        result.opening[coin.symbol] = amounts.opening
         summaryClosing[coin.symbol] = amounts.closing
         continue
       }
@@ -450,11 +441,11 @@ export function parseRevolutStatement(pages: string[][]): RevolutStatement {
 
   const coins = new Set([...Object.keys(summaryClosing), ...Object.keys(breakdown), ...result.rows.map((r) => r.symbol)])
   for (const symbol of coins) {
-    if (symbol in summaryClosing) result.closing[symbol] = { quantity: summaryClosing[symbol], source: 'summary' }
-    else if (symbol in breakdown) result.closing[symbol] = { quantity: breakdown[symbol], source: 'breakdown' }
+    if (symbol in summaryClosing) result.closing[symbol] = summaryClosing[symbol]
+    else if (symbol in breakdown) result.closing[symbol] = breakdown[symbol]
     else if (Object.keys(summaryClosing).length === 0 && breakdownSeen) {
       // Portfolio breakdown lists only the coins still held.
-      result.closing[symbol] = { quantity: 0, source: 'not_listed' }
+      result.closing[symbol] = 0
     }
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Holding, Transaction } from '@/types'
-import { applyStatementPrices, checkHoldings, currencyForRate, isHoldingsCheckRow, lotExternalId, missingLots, type HoldingsStatement, type StatementHolding } from './holdingsCheck'
+import { applyStatementPrices, checkHoldings, isHoldingsCheckRow, lotExternalId, missingLots, type HoldingsStatement, type StatementHolding } from './holdingsCheck'
 import { makeAccount, makeHolding, makeTransaction, TEST_ACCOUNT_ID } from '@/test/builders'
 
 const NOW = '2026-11-01T00:00:00.000Z'
@@ -96,20 +96,6 @@ describe('applyStatementPrices', () => {
     expect(next[0].holdings[0]).toMatchObject({ currentPrice: 1742.5, category: 'etf', updatedAt: '2026-11-24T00:00:00.000Z' })
     expect(next[0].holdings[1]).toBe(accounts[0].holdings[1])
     expect(next[1]).toBe(accounts[1])
-  })
-})
-
-describe('currencyForRate', () => {
-  const table = new Map([['USD', 3.65], ['EUR', 4.24], ['GBP', 4.9], ['CHF', 4.55]])
-  it.each([
-    [1.0, { currency: 'PLN', divisor: 1 }],
-    [3.6, { currency: 'USD', divisor: 1 }],
-    [4.27, { currency: 'EUR', divisor: 1 }],
-    [4.5, { currency: 'CHF', divisor: 1 }],
-    [0.049, { currency: 'GBP', divisor: 100 }],
-    [2.0, null],
-  ])('rate %s', (rate, expected) => {
-    expect(currencyForRate(rate, table)).toEqual(expected)
   })
 })
 

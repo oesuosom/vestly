@@ -79,14 +79,13 @@ describe('parseRevolutStatement', () => {
 
   it('takes the closing amounts from Account summary, and names and prices from both tables', () => {
     expect(statement.closing).toEqual({
-      BTC: { quantity: 0.02, source: 'summary' },
-      ETH: { quantity: 0.0199, source: 'summary' },
-      XRP: { quantity: 77.5, source: 'summary' },
-      SOL: { quantity: 2.1, source: 'summary' },
-      ADA: { quantity: 10, source: 'summary' },
-      DOT: { quantity: 0, source: 'summary' },
+      BTC: 0.02,
+      ETH: 0.0199,
+      XRP: 77.5,
+      SOL: 2.1,
+      ADA: 10,
+      DOT: 0,
     })
-    expect(statement.opening).toMatchObject({ SOL: 2, BTC: 0 })
     expect(statement.summary).toEqual({
       BTC: { opening: 0, out: 0.01, in: 0.03, closing: 0.02 },
       ETH: { opening: 0, out: 0, in: 0.0199, closing: 0.0199 },
@@ -106,7 +105,7 @@ describe('parseRevolutStatement', () => {
     it('reads opening and closing above the name line, out and in on it', () => {
       const s = summary(['0.50000000 ETH 0.25000000 ETH', 'ETH Ether 0.50000000 ETH 0.25000000 ETH', '0.00 PLN 0.00 PLN 0.00 PLN 0.00 PLN'])
       expect(s.summary.ETH).toEqual({ opening: 0.5, out: 0.5, in: 0.25, closing: 0.25 })
-      expect(s.closing.ETH).toEqual({ quantity: 0.25, source: 'summary' })
+      expect(s.closing.ETH).toBe(0.25)
       expect(s.names.ETH).toBe('Ether')
     })
 
@@ -124,7 +123,7 @@ describe('parseRevolutStatement', () => {
     })
 
     it('reads both left out as 0 at the start and end', () => {
-      expect(summary(['OXT Orchid 10 OXT 10 OXT', '0.00 PLN 20.00 PLN 20.00 PLN 0.00 PLN']).closing.OXT).toEqual({ quantity: 0, source: 'summary' })
+      expect(summary(['OXT Orchid 10 OXT 10 OXT', '0.00 PLN 20.00 PLN 20.00 PLN 0.00 PLN']).closing.OXT).toBe(0)
     })
 
     it('doesn’t take the line above another coin’s name', () => {
@@ -140,7 +139,7 @@ describe('parseRevolutStatement', () => {
         'Portfolio breakdown',
         'LINK Chainlink 5.00000000 60.00 PLN 300.00 PLN 100%',
       ]])
-      expect(s.closing.LINK).toEqual({ quantity: 5, source: 'breakdown' })
+      expect(s.closing.LINK).toBe(5)
       expect(s.warnings).toEqual([])
     })
   })
@@ -160,8 +159,8 @@ describe('parseRevolutStatement', () => {
       ],
     ]
     expect(parseRevolutStatement(pages).closing).toEqual({
-      BTC: { quantity: 0.02, source: 'breakdown' },
-      XRP: { quantity: 0, source: 'not_listed' },
+      BTC: 0.02,
+      XRP: 0,
     })
   })
 

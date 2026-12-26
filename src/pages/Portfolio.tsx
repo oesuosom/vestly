@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { FilterItem } from '@/components/ui/FilterItem'
-import { DropdownItem, DropdownMenu, DropdownMenuGroup } from '@/components/ui/Dropdown'
-import { z } from '@/utils/tokens'
+import { DropdownItem, DropdownMenuGroup } from '@/components/ui/Dropdown'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import {
   createColumnHelper,
   flexRender,
@@ -15,9 +14,7 @@ import {
 } from '@tanstack/react-table'
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
-import { useFilterShortcut } from '@/hooks/useFilterShortcut'
-import { useEscapeKey } from '@/hooks/useEscapeKey'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { useFilterPanel, type FilterPanelState } from '@/hooks/useFilterPanel'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue } from '@/domain/calculations'
 import { colors } from '@/utils/tokens'
@@ -159,15 +156,10 @@ function buildColumns(transactions: Transaction[]) {
   ])
 }
 
-type FilterView = 'root' | 'category' | 'instrument' | 'account'
+type FilterView = 'category' | 'instrument' | 'account'
 
 type PortfolioFilterPanelProps = {
-  anchorEl: HTMLElement | null
-  open: boolean
-  onClose: () => void
-  /** Gets focus back on close, whichever element the panel was anchored to. */
-  returnFocusTo: RefObject<HTMLElement | null>
-  initialView?: FilterView
+  panel: FilterPanelState<FilterView>
   categoryFilter: Set<AssetCategory>
   onCategoryChange: (v: Set<AssetCategory>) => void
   instrumentFilter: Set<string>
@@ -181,63 +173,12 @@ type PortfolioFilterPanelProps = {
 const CATEGORY_OPTIONS = assetCategoryOptions()
 
 function PortfolioFilterPanel({
-  anchorEl, open, onClose, returnFocusTo, initialView,
+  panel,
   categoryFilter, onCategoryChange,
   instrumentFilter, onInstrumentChange, instrumentOptions,
   accountFilter, onAccountChange, accountOptions,
 }: PortfolioFilterPanelProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [view, setView] = useState<FilterView>('root')
-  const [search, setSearch] = useState('')
-
-  // Reset the view when the panel opens (or is re-aimed while open), and the
-  // search when it closes — adjusted during render, so a reopened panel never
-  // paints a frame of its previous view.
-  const [prevInputs, setPrevInputs] = useState({ open, anchorEl, initialView })
-  if (open !== prevInputs.open || anchorEl !== prevInputs.anchorEl || initialView !== prevInputs.initialView) {
-    setPrevInputs({ open, anchorEl, initialView })
-    if (open && anchorEl) setView(initialView ?? 'root')
-    if (!open) {
-      setView('root')
-      setSearch('')
-    }
-  }
-
-  // Anchored under the trigger button. Measured while rendering the open panel
-  // (the anchor is already on screen) rather than stored from an effect, which
-  // painted one frame at the previous open's position first.
-  const anchorRect = open ? anchorEl?.getBoundingClientRect() : undefined
-  const pos = anchorRect ? { top: anchorRect.bottom + 8, left: anchorRect.right - 176 } : null
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(e: PointerEvent) {
-      const target = e.target as Node
-      if (!panelRef.current?.contains(target) && !anchorEl?.contains(target)) {
-        onClose()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open, anchorEl, onClose])
-
-  // Escape steps back to the root view first, then closes the panel
-  useEscapeKey(open, () => {
-    if (view !== 'root') { setView('root'); setSearch('') }
-    else onClose()
-  })
-
-  // Portaled to the end of <body>, so without a trap Tab leaves the panel for
-  // whatever follows (or precedes) it in the document while it stays open.
-  useFocusTrap(panelRef, open, { returnFocusTo })
-
-  if (!open || !pos) return null
-
-  const navItems = [
-    { key: 'category' as FilterView, icon: <ProjectsBold size={16} />, label: 'Category' },
-    { key: 'instrument' as FilterView, icon: <ComponentsBold size={16} />, label: 'Instrument' },
-    { key: 'account' as FilterView, icon: <Wallet2Bold size={16} />, label: 'Account' },
-  ].filter((c) => !search || c.label.toLowerCase().includes(search.toLowerCase()))
+  const { view, search, setSearch } = panel
 
   const allAccountOptions = [{ value: 'all', label: 'All Accounts' }, ...accountOptions]
 
@@ -249,97 +190,73 @@ function PortfolioFilterPanel({
     onInstrumentChange(toggled(instrumentFilter, name))
   }
 
-  return createPortal(
-    <div
-      ref={panelRef}
-      style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: z.popover }}
+  return (
+    <FilterPanel
+      panel={panel}
+      align="right"
+      menu={[
+        { view: 'category', icon: <ProjectsBold size={16} />, label: 'Category' },
+        { view: 'instrument', icon: <ComponentsBold size={16} />, label: 'Instrument' },
+        { view: 'account', icon: <Wallet2Bold size={16} />, label: 'Account' },
+      ]}
     >
-      <DropdownMenu>
-        {view === 'root' && (
-          <>
-            <DropdownMenuGroup divider>
-              <DropdownItem
-                type="search"
-                placeholder="Add filter..."
-                value={search}
-                onChange={setSearch}
-                autoFocus
-              />
-            </DropdownMenuGroup>
-            <DropdownMenuGroup>
-              {navItems.map((c) => (
+      {view === 'category' && (
+        <DropdownMenuGroup>
+          {CATEGORY_OPTIONS.map((o) => (
+            <DropdownItem
+              key={o.value}
+              type="checkbox"
+              label={o.label}
+              checked={categoryFilter.has(o.value)}
+              onChange={() => toggleCategory(o.value)}
+            />
+          ))}
+        </DropdownMenuGroup>
+      )}
+
+      {view === 'instrument' && (
+        <>
+          <DropdownMenuGroup divider>
+            <DropdownItem
+              type="search"
+              placeholder="Filter..."
+              value={search}
+              onChange={setSearch}
+              autoFocus
+            />
+          </DropdownMenuGroup>
+          <DropdownMenuGroup>
+            {instrumentOptions
+              .filter((name) => !search || name.toLowerCase().includes(search.toLowerCase()))
+              .map((name) => (
                 <DropdownItem
-                  key={c.key}
-                  type="default"
-                  icon={c.icon}
-                  label={c.label}
-                  showArrow
-                  onClick={() => { setView(c.key); setSearch('') }}
+                  key={name}
+                  type="checkbox"
+                  label={name}
+                  checked={instrumentFilter.has(name)}
+                  onChange={() => toggleInstrument(name)}
                 />
               ))}
-            </DropdownMenuGroup>
-          </>
-        )}
-
-        {view === 'category' && (
-          <DropdownMenuGroup>
-            {CATEGORY_OPTIONS.map((o) => (
-              <DropdownItem
-                key={o.value}
-                type="checkbox"
-                label={o.label}
-                checked={categoryFilter.has(o.value)}
-                onChange={() => toggleCategory(o.value)}
-              />
-            ))}
           </DropdownMenuGroup>
-        )}
+        </>
+      )}
 
-        {view === 'instrument' && (
-          <>
-            <DropdownMenuGroup divider>
-              <DropdownItem
-                type="search"
-                placeholder="Filter..."
-                value={search}
-                onChange={setSearch}
-                autoFocus
-              />
-            </DropdownMenuGroup>
-            <DropdownMenuGroup>
-              {instrumentOptions
-                .filter((name) => !search || name.toLowerCase().includes(search.toLowerCase()))
-                .map((name) => (
-                  <DropdownItem
-                    key={name}
-                    type="checkbox"
-                    label={name}
-                    checked={instrumentFilter.has(name)}
-                    onChange={() => toggleInstrument(name)}
-                  />
-                ))}
-            </DropdownMenuGroup>
-          </>
-        )}
-
-        {view === 'account' && (
-          <DropdownMenuGroup>
-            {allAccountOptions.map((o) => (
-              <DropdownItem
-                key={o.value}
-                type="radio"
-                label={o.label}
-                checked={accountFilter === o.value}
-                onChange={() => onAccountChange(o.value)}
-                name="portfolio-account"
-                value={o.value}
-              />
-            ))}
-          </DropdownMenuGroup>
-        )}
-      </DropdownMenu>
-    </div>,
-    document.body,
+      {view === 'account' && (
+        <DropdownMenuGroup>
+          {allAccountOptions.map((o) => (
+            <DropdownItem
+              key={o.value}
+              type="radio"
+              label={o.label}
+              checked={accountFilter === o.value}
+              onChange={() => onAccountChange(o.value)}
+              name="portfolio-account"
+              value={o.value}
+            />
+          ))}
+        </DropdownMenuGroup>
+      )}
+    </FilterPanel>
   )
 }
 
@@ -379,29 +296,7 @@ export function Portfolio() {
   const [instrumentFilter, setInstrumentFilter] = useState<Set<string>>(new Set())
 
   // Filter panel
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [filterOpenView, setFilterOpenView] = useState<FilterView>('root')
-  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null)
-  const filterButtonRef = useRef<HTMLButtonElement>(null)
-
-  function openFilterAt(view: FilterView, anchor?: HTMLElement) {
-    setFilterAnchorEl(anchor ?? filterButtonRef.current)
-    setFilterOpenView(view)
-    setFilterOpen(true)
-  }
-
-  /** Removes a filter from its chip, then moves focus to the Filter button, since the chip is gone (#57). */
-  function removeFilter(clear: () => void) {
-    clear()
-    filterButtonRef.current?.focus()
-  }
-
-  // "F" toggles the filter panel (matches the filter button)
-  useFilterShortcut(useCallback(() => {
-    setFilterAnchorEl(filterButtonRef.current)
-    setFilterOpenView('root')
-    setFilterOpen(v => !v)
-  }, []))
+  const { panel, filterButtonRef, toggleFilter, openFilterAt, removeFilter } = useFilterPanel<FilterView>()
 
   // Columns — rebuilt when transactions change
   const columns = useMemo(() => buildColumns(transactions), [transactions])
@@ -530,7 +425,7 @@ export function Portfolio() {
               variant="secondary"
               iconPosition="only"
               icon={Filter}
-              onClick={() => { setFilterAnchorEl(filterButtonRef.current); setFilterOpenView('root'); setFilterOpen((v) => !v) }}
+              onClick={toggleFilter}
               aria-label="Filter holdings"
             />
           </>
@@ -538,11 +433,7 @@ export function Portfolio() {
       />
 
       <PortfolioFilterPanel
-        anchorEl={filterAnchorEl}
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        returnFocusTo={filterButtonRef}
-        initialView={filterOpenView}
+        panel={panel}
         categoryFilter={categoryFilter}
         onCategoryChange={setCategoryFilter}
         instrumentFilter={instrumentFilter}
