@@ -98,6 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The eMakler preview no longer asks for values it ignores** — on a holding you already have, a
   purchase price you typed or a category you picked did nothing, and an ETF was shown as a stock. Those
   rows now show the price and category the holding keeps.
+- **The eMakler import says what it recorded** — after an order history that only added transactions, it
+  said "No changes were made."
 
 ## [0.0.9] — 2026-12-24
 

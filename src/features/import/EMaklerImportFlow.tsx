@@ -183,6 +183,9 @@ export function EMaklerImportFlow({
   // Done
   const [doneStats, setDoneStats] = useState<SyncStats>(devSeed?.state?.doneStats ?? { updated: 0, added: 0, closed: 0 })
 
+  /** Orders this import recorded as transactions. */
+  const [recorded, setRecorded] = useState(0)
+
   // Order history alone: what its trades change in the holdings it kept.
   const applyHoldingSync = useApplyHoldingSync()
   const [syncRows, setSyncRows] = useState<HoldingSyncRow[]>([])
@@ -374,7 +377,11 @@ export function EMaklerImportFlow({
     const tickers = uploadTickers()
     const txns = eMaklerTransactions(importResult, accountId, (name, exchange) => tickers.get(holdingKey(name, exchange)), new Date().toISOString())
     let log = transactions
-    if (txns.length > 0) log = importTransactions(txns, accountId).mergedTransactions
+    if (txns.length > 0) {
+      const imported = importTransactions(txns, accountId)
+      log = imported.mergedTransactions
+      setRecorded(imported.added)
+    }
 
     // Close what an upload sale sold, and what was marked as sold. Nothing is deleted.
     const closed = closeImportedHoldings(accountId, [
@@ -404,7 +411,7 @@ export function EMaklerImportFlow({
   // ─── Done close ────────────────────────
 
   function handleDoneClose() {
-    onComplete(buildSyncSummary(doneStats, accountName))
+    onComplete(buildSyncSummary(doneStats, accountName, recorded))
   }
 
   // ─── Render ────────────────────────────
@@ -649,7 +656,7 @@ export function EMaklerImportFlow({
   if (step === 'done') {
     return (
       <ImportDoneCard
-        message={buildSyncSummary(doneStats, accountName)}
+        message={buildSyncSummary(doneStats, accountName, recorded)}
         detail="eMakler holdings are now in sync."
         onDone={handleDoneClose}
       />

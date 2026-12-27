@@ -78,3 +78,23 @@ describe('a holding the file updates', () => {
     await waitFor(() => expect(held()).toMatchObject([{ id: 'h1', quantity: 10, currentPrice: 55, purchasePrice: 50, category: 'etf' }]))
   })
 })
+
+describe('the done screen', () => {
+  const foo = () => makeHolding({ id: 'h1', accountId: 'mb', name: 'FOO', ticker: 'FOO', exchange: 'PL', quantity: 8, purchasePrice: 50 })
+
+  it('counts the orders recorded when the holding is left as it was', async () => {
+    // 8 held with no history: one more buy can't explain them, so nothing is updated.
+    renderFlow([ordersFile('FOO;WWA-GPW;K;2;55,00;02.02.2026')], [foo()])
+    await rowOf('FOO')
+    fireEvent.click(confirmButton())
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('1 transaction imported.')).toBeTruthy()
+  })
+
+  it('names the holdings changed after the orders recorded', async () => {
+    renderFlow([portfolioFile('FOO;WWA-GPW;10;55,00;PLN;550,00;PLN'), ordersFile('FOO;WWA-GPW;K;2;55,00;02.02.2026')], [foo()])
+    await rowOf('FOO')
+    fireEvent.click(confirmButton())
+    expect(await screen.findByText('1 transaction imported. Updated 1 holding in Broker M.')).toBeTruthy()
+  })
+})

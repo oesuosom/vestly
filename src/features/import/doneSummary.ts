@@ -84,9 +84,14 @@ export type SyncStats = { updated: number; added: number; closed: number }
  * Lead line for holdings *syncs* (CSV, eMakler) that diff against existing
  * holdings, e.g. "Updated 1, Added 2, Closed 1 holdings in {account}".
  * Distinct from imports: a sync reports a net diff, not what was ingested.
+ * `recorded` transactions, which eMakler's order history brings, come first.
  */
-export function buildSyncSummary(stats: SyncStats, accountName: string): string {
+export function buildSyncSummary(stats: SyncStats, accountName: string, recorded = 0): string {
   const total = stats.updated + stats.added + stats.closed
+  if (recorded > 0) {
+    const { lead } = buildImportSummary({ transaction: recorded })
+    return joinDoneParts(total > 0 ? [lead, buildSyncSummary(stats, accountName)] : [lead])
+  }
   if (total === 0) return 'No changes were made.'
   const parts = [
     stats.updated > 0 && `Updated ${stats.updated}`,
