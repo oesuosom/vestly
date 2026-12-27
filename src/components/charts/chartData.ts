@@ -448,7 +448,7 @@ function splitLeftOut(position: PositionLots, skip: ReadonlySet<string>): { valu
  * to the day before it was closed, at its quantity from `lotQuantities`: the
  * net units of the position's rows (`lotRows`) dated that day or earlier, split
  * between the lots valued that day, or a lot's recorded quantity when there are
- * no rows yet (or they net below zero). Every unit a row brings in or takes out
+ * no trades yet (or they net below zero). Every unit a row brings in or takes out
  * is already accounted for: by cash, by the row's own flow, or as a gain (a
  * receive, a send, a statement adjustment). The rest — what the chart values
  * less the rows' net units — came from nowhere: a stock added by hand has all

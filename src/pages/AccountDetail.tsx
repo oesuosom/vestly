@@ -19,7 +19,7 @@ import { useOpenSettings } from '@/features/settings/openSettings'
 import { AccountInsightPanel, type AiAvailability } from '@/features/accounts/AccountInsightPanel'
 import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFailed, YahooRefusedHistory } from '@/components/charts/HistoryNotices'
 import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
-import { getAccountValue, getHoldingValue, getHoldingPnL } from '@/domain/calculations'
+import { getAccountReturn, getAccountValue, getHoldingValue, getTotalCostBasis, getTotalReturn } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
 import { formatPLN, formatPercent, formatDate, formatQuantity } from '@/utils/formatters'
 import { accountNameTaken, accountPath, findAccountBySlug } from '@/domain/accountSlugs'
@@ -194,18 +194,11 @@ export function AccountDetail() {
     [account]
   )
 
-  // Synthetic cash is uninvested balance, not cost basis — exclude it from both
-  // sides of the return calculation (same rule as getTotalCostBasis).
-  const { costBasisPLN, investedValuePLN } = useMemo(() => {
-    const invested = (account?.holdings ?? []).filter((h) => !h.isSynthetic)
-    return {
-      costBasisPLN: invested.reduce((s, h) => s + h.purchasePrice * h.quantity, 0),
-      investedValuePLN: invested.reduce((s, h) => s + getHoldingValue(h), 0),
-    }
-  }, [account])
-
-  const totalReturnPLN = investedValuePLN - costBasisPLN
-  const totalReturnPct = costBasisPLN > 0 ? (totalReturnPLN / costBasisPLN) * 100 : 0
+  const costBasisPLN = useMemo(() => getTotalCostBasis(account ? [account] : []), [account])
+  const { totalPLN: totalReturnPLN, totalPercent: totalReturnPct } = useMemo(
+    () => (account ? getAccountReturn(account, transactions) : { totalPLN: 0, totalPercent: 0 }),
+    [account, transactions]
+  )
 
   // Map snapshots to account-specific totalValue
   const accountSnapshots: Snapshot[] = useMemo(() => {
@@ -252,6 +245,7 @@ export function AccountDetail() {
   // ── AI Insight ─────────────────────────
   const insight = useAccountInsight({
     account,
+    transactions,
     costBasisPLN,
     totalReturnPLN,
     totalReturnPercent: totalReturnPct,
@@ -343,7 +337,7 @@ export function AccountDetail() {
         },
       }),
 
-      columnHelper.accessor((row) => getHoldingPnL(row), {
+      columnHelper.accessor((row) => getTotalReturn(row, transactions), {
         id: 'return',
         header: 'Total Return',
         meta: { align: 'right' },
@@ -356,16 +350,16 @@ export function AccountDetail() {
               </div>
             )
           }
-          const { pnl, pnlPercent } = info.getValue()
-          const color = pnl > 0 ? 'text-positive' : pnl < 0 ? 'text-negative' : 'text-accent'
-          const sign = pnl > 0 ? '+' : ''
+          const { totalPLN, totalPercent } = info.getValue()
+          const color = totalPLN > 0 ? 'text-positive' : totalPLN < 0 ? 'text-negative' : 'text-accent'
+          const sign = totalPLN > 0 ? '+' : ''
           return (
             <div className="flex flex-col items-end gap-1">
               <p className={`text-sm leading-none tabular-nums whitespace-nowrap ${color}`}>
-                {sign}{formatPLN(pnl)}
+                {sign}{formatPLN(totalPLN)}
               </p>
               <p className="text-xs leading-none text-accent">
-                {formatPercent(pnlPercent, true, 1)}
+                {formatPercent(totalPercent, true, 1)}
               </p>
             </div>
           )
@@ -391,7 +385,7 @@ export function AccountDetail() {
         },
       }),
     ]),
-    [currentValuePLN, setEditingHolding, setClosingHolding, setDeletingHolding]
+    [currentValuePLN, transactions, setEditingHolding, setClosingHolding, setDeletingHolding]
   )
 
   const table = useTable({

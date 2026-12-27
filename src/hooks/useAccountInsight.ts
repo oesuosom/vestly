@@ -1,4 +1,4 @@
-import type { Account, Holding } from '@/types'
+import type { Account, Holding, Transaction } from '@/types'
 import type { ProviderSettings } from '@/services/providers'
 import {
   generateAccountInsight,
@@ -9,7 +9,7 @@ import {
   saveAccountInsightCache,
   type AccountInsightCache,
 } from '@/storage/portfolioStore'
-import { getHoldingValue, getHoldingPnL } from '@/domain/calculations'
+import { getHoldingValue, getTotalReturn } from '@/domain/calculations'
 import type { ContributionStatus } from '@/domain/contributions'
 import { isSmallMove } from '@/hooks/insightNumbers'
 import { useInsight, type UseInsightResult } from '@/hooks/useInsight'
@@ -42,6 +42,7 @@ function fitsSameNumbers(a: AccountInsightNumbers, b: AccountInsightNumbers): bo
 
 type Props = {
   account: Account | undefined
+  transactions: Transaction[]
   costBasisPLN: number
   totalReturnPLN: number
   totalReturnPercent: number
@@ -53,6 +54,7 @@ type Props = {
 
 export function useAccountInsight({
   account,
+  transactions,
   costBasisPLN,
   totalReturnPLN,
   totalReturnPercent,
@@ -84,26 +86,26 @@ export function useAccountInsight({
       costBasisPLN,
       totalReturnPLN,
       totalReturnPercent,
-      holdings: describeHoldings(account!.holdings, currentValuePLN),
+      holdings: describeHoldings(account!.holdings, transactions, currentValuePLN),
       contribution,
     }, current),
   })
 }
 
-function describeHoldings(holdings: Holding[], totalPLN: number): AccountInsightHolding[] {
+function describeHoldings(holdings: Holding[], transactions: Transaction[], totalPLN: number): AccountInsightHolding[] {
   return holdings
     .filter((h) => !h.isSynthetic)
     .map((h) => {
       const value = getHoldingValue(h)
-      const { pnl, pnlPercent } = getHoldingPnL(h)
+      const { totalPLN: returnPLN, totalPercent: returnPercent } = getTotalReturn(h, transactions)
       return {
         name: h.name,
         ticker: h.ticker,
         category: h.category,
         quantity: h.quantity,
         valuePLN: value,
-        returnPLN: pnl,
-        returnPercent: pnlPercent,
+        returnPLN,
+        returnPercent,
         allocationPercent: totalPLN > 0 ? (value / totalPLN) * 100 : 0,
       }
     })

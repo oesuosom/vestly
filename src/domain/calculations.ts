@@ -224,6 +224,16 @@ export function getTotalReturn(
   return { totalPLN, totalPercent }
 }
 
+/** Total return for an account: the sum over its holdings, relative to their cost basis. */
+export function getAccountReturn(
+  account: Account,
+  transactions: Transaction[]
+): { totalPLN: number; totalPercent: number } {
+  const cost = getTotalCostBasis([account])
+  const totalPLN = account.holdings.reduce((sum, h) => sum + getTotalReturn(h, transactions).totalPLN, 0)
+  return { totalPLN, totalPercent: cost > 0 ? (totalPLN / cost) * 100 : 0 }
+}
+
 /** Transaction types that move units in or out of a position. */
 export const TRADE_TYPES: ReadonlySet<TransactionType> = new Set(['buy', 'sell', 'send', 'receive'])
 
