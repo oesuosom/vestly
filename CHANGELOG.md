@@ -75,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that doesn't exist is an error on its row.
 - **Excel holdings files with real dates can be imported** — a date typed into Excel is stored as a
   number, and every row with one was refused.
+- **Polish letters in a holdings CSV stay readable** — a CSV saved by a Polish Excel turned "Spółka" into
+  "Sp□ka", both in the column list and in the saved holding.
 
 ## [0.0.9] — 2026-12-24
 

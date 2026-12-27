@@ -125,4 +125,10 @@ describe('fileToCSVText', () => {
     const [, row] = (await fileToCSVText(holdingsFile('xlsx', { WBProps: { date1904: true } }))).split('\n')
     expect(row).toMatch(/,2026-01-05,/)
   })
+
+  it('reads a CSV a Polish Excel saved in windows-1250', async () => {
+    // "Spółka;Ilość" in windows-1250
+    const bytes = new Uint8Array([0x53, 0x70, 0xf3, 0xb3, 0x6b, 0x61, 0x3b, 0x49, 0x6c, 0x6f, 0x9c, 0xe6])
+    expect(await fileToCSVText(new File([bytes], 'holdings.csv'))).toBe('Spółka;Ilość')
+  })
 })

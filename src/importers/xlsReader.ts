@@ -166,7 +166,7 @@ export function excelSerialToISO(serial: number, date1904 = false): string | nul
 /**
  * Read a File (CSV, XLS, or XLSX) and return its first sheet as CSV text.
  *
- * - CSV files are returned as plain text unchanged.
+ * - CSV files are returned as plain text, decoded by {@link decodeText}.
  * - XLS / XLSX files have their first sheet serialised to CSV via SheetJS,
  *   preserving row order and blank rows so that row-index-sensitive parsers
  *   keep working. Date cells come out as ISO dates. XTB's multi-sheet statement is read by cell instead: see
@@ -176,7 +176,7 @@ export async function fileToCSVText(file: File): Promise<string> {
   const name = file.name.toLowerCase()
 
   if (name.endsWith('.csv')) {
-    return file.text()
+    return readTextFile(file)
   }
 
   // XLS / XLSX path. SheetJS is loaded on demand rather than shipped in the
