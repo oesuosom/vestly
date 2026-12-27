@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { format, parseISO, subMonths, subYears } from 'date-fns'
 import type { AssetCategory, Holding } from '@/types'
 import { todayISO } from '@/utils/today'
+import { decimalMarkIn, numberPart, readNumber, type DecimalMark } from './numbers'
 
 export type ColumnMapping = {
   ticker: string
@@ -202,6 +203,9 @@ export function applyMapping(
   const errors: { row: number; reason: string }[] = []
   const now = new Date().toISOString()
   const today = todayISO()
+  // "1.000" is a thousand in a file that writes "12,50", and one in a file that writes "12.50".
+  const mark = decimalMarkIn(rows.flatMap((row) =>
+    [mapping.quantity, mapping.purchasePrice, mapping.currentPrice].map((column) => row[column] ?? '')))
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -221,15 +225,15 @@ export function applyMapping(
 
       const quantity = transforms?.quantity
         ? Number(transforms.quantity(rawQuantity, row))
-        : parsePolishNumber(rawQuantity)
+        : parsePolishNumber(rawQuantity, mark)
 
       const purchasePrice = transforms?.purchasePrice
         ? Number(transforms.purchasePrice(rawPurchasePrice, row))
-        : parsePolishNumber(rawPurchasePrice)
+        : parsePolishNumber(rawPurchasePrice, mark)
 
       const currentPrice = transforms?.currentPrice
         ? Number(transforms.currentPrice(rawCurrentPrice, row))
-        : parsePolishNumber(rawCurrentPrice)
+        : parsePolishNumber(rawCurrentPrice, mark)
 
       if (isNaN(quantity) || quantity <= 0) {
         errors.push({ row: rowNum, reason: `Invalid quantity: "${rawQuantity}"` })
@@ -278,10 +282,13 @@ export function applyMapping(
 
 /**
  * Read a number as Polish files write it: a comma for decimals and a space
- * (often a non-breaking one) between thousands, e.g. "1 234,50" → 1234.5.
+ * (often a non-breaking one) or a dot between thousands, e.g. "1 234,50" →
+ * 1234.5. A unit after it ("12,50 zł") is left out. Also reads "1,234.50".
+ * `mark` is the decimal mark the rest of the file uses, for a "1.000" that
+ * could be either.
  */
-export function parsePolishNumber(val: string): number {
-  return parseFloat(val.replace(/\s/g, '').replace(',', '.'))
+export function parsePolishNumber(val: string, mark?: DecimalMark): number {
+  return readNumber(numberPart(val), mark)
 }
 
 export type MatchResult = {

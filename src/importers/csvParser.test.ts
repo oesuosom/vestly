@@ -84,6 +84,28 @@ describe('a file with no purchase date column', () => {
   })
 })
 
+describe('numbers with a thousands separator', () => {
+  const numbers = (csv: string) => read(csv).holdings.map((h) => [h.quantity, h.purchasePrice, h.currentPrice])
+
+  it('reads both ways of writing them', () => {
+    expect(numbers('t;q;paid;now\nACME;2;1.234,56;1.300,00')).toEqual([[2, 1234.56, 1300]])
+    expect(numbers('t;q;paid;now\nACME;2;1,234.56;1,300.00')).toEqual([[2, 1234.56, 1300]])
+  })
+
+  it('1.000 is a thousand when the file’s other numbers have a decimal comma', () => {
+    expect(numbers('t;q;paid;now\nACME;1.000;12,50;13,00')).toEqual([[1000, 12.5, 13]])
+  })
+
+  it('1.000 is one when they have a decimal point', () => {
+    expect(numbers('t;q;paid;now\nACME;1.000;12.50;13.00')).toEqual([[1, 12.5, 13]])
+  })
+
+  it('a unit after the number is fine; a number that can’t be read is an error', () => {
+    expect(numbers('t;q;paid;now\nACME;5 szt.;12,50 zł;13,00 PLN')).toEqual([[5, 12.5, 13]])
+    expect(read('t;q;paid;now\nACME;5;1.23.45;13').errors).toEqual([{ row: 2, reason: 'Invalid purchase price: "1.23.45"' }])
+  })
+})
+
 describe('matchHoldings', () => {
   const held = makeHolding({ id: 'held', ticker: 'ACME', purchaseDate: '2025-01-10' })
   const parsed = makeHolding({ id: 'parsed', ticker: 'ACME', purchaseDate: '2026-03-14' })

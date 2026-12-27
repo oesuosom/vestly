@@ -67,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A holdings file without purchase dates can be imported** — leaving Purchase Date as "None" is
   allowed, but every row was then refused. New holdings now get today's date, and ones you already have
   are found by their ticker and keep theirs.
+- **Prices like "1.234,56" are read right** — in a holdings file, and in the purchase price typed in the
+  eMakler preview, it was read as 1.234. "1,234.56" works too, and "1.000" counts as a thousand when the
+  file's other numbers use a decimal comma.
 
 ## [0.0.9] — 2026-12-24
 

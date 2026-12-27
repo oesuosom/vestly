@@ -20,6 +20,7 @@ import {
   type EMaklerHoldingResult,
   type EMaklerImportResult,
 } from '@/importers/eMaklerImport'
+import { parsePolishNumber } from '@/importers/csvParser'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { splitsOf, type SplitBook } from '@/domain/splits'
@@ -334,7 +335,7 @@ export function EMaklerImportFlow({
 
       let purchasePricePLN = h.purchasePrice
       if (h.status === 'missing_cost_basis' && purchasePriceInputs[i]) {
-        const parsed = parseFloat(purchasePriceInputs[i].replace(',', '.'))
+        const parsed = parsePolishNumber(purchasePriceInputs[i])
         if (!isNaN(parsed) && parsed > 0) purchasePricePLN = parsed
       }
 
