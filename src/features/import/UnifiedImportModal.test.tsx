@@ -189,6 +189,30 @@ describe('import window: choosing files', () => {
     expect(continueButton().disabled).toBe(true)
   })
 
+  it('files that can’t go in one import: names the ones left for later', async () => {
+    renderWindow()
+    await choose(xtbCSV('2025.csv'), xtbCSV('2026.csv'), confirmationFile(MONDAY))
+    const note = () => screen.queryByText(/won’t be imported this time/)?.textContent
+    expect(note()).toBe(`2026.csv and ${MONDAY} won’t be imported this time. Import them separately.`)
+    expect(continueButton().disabled).toBe(false)
+
+    fireEvent.click(button(`Remove ${MONDAY}`))
+    expect(note()).toBe('2026.csv won’t be imported this time. Import it separately.')
+    // The first one is what the import takes.
+    fireEvent.click(button('Remove 2025.csv'))
+    expect(note()).toBeUndefined()
+  })
+
+  it('files that go in one import: no such note', async () => {
+    renderWindow()
+    await choose(confirmationFile(MONDAY), confirmationFile(TUESDAY), notes())
+    expect(screen.queryByText(/won’t be imported this time/)).toBeNull()
+    cleanup()
+    renderWindow()
+    await choose(eMaklerOrders(), eMaklerPortfolio())
+    expect(screen.queryByText(/won’t be imported this time/)).toBeNull()
+  })
+
   it('eMakler files: a tip to add both, and a warning when no exchange-rate source is on', async () => {
     seed(ACCOUNTS, { nbpEnabled: false })
     renderWindow()

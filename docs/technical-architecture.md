@@ -88,7 +88,7 @@ A typed wrapper over `Settings`, persisted to `ft_settings` on every change. Mis
 
 ## Import system
 
-`UnifiedImportModal` in `features/import/` is the single entry point. Three steps: **upload** (CSV/XLS/XLSX/PDF, drag-drop or picker, format auto-detected), **account** (target account, pre-filtered to types that suit the detected format; the account the window was opened from is always listed, and the import goes into the account shown), then **flow** (delegates to the matching flow component).
+`UnifiedImportModal` in `features/import/` is the single entry point. Three steps: **upload** (CSV/XLS/XLSX/PDF, drag-drop or picker, format auto-detected; one import takes one file, all the daily confirmations, or eMakler's portfolio with its order history, and the window names the files it leaves for later), **account** (target account, pre-filtered to types that suit the detected format; the account the window was opened from is always listed, and the import goes into the account shown), then **flow** (delegates to the matching flow component).
 
 ### Detected formats
 
