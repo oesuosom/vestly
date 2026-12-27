@@ -105,6 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An account's return is the same on every screen** — the account page left dividends out of Total
   return, at the top and in its table, so it could show a loss where Overview and Portfolio showed a gain.
   It now counts dividends after tax, as they do, and so does the account's AI insight.
+- **A dividend no longer takes a holding off the chart** — a holding with a dividend but no recorded buy,
+  such as one added by hand, was missing from the value chart from the day of its first dividend, and the
+  gain above the chart was too high by what the holding cost.
 
 ## [0.0.9] — 2026-12-24
 

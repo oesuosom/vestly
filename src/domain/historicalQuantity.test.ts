@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Holding, Transaction } from '@/types'
 import { accountQuantitiesAtDate } from '@/domain/historicalQuantity'
-import { makeAccount, makeBuy, makeHolding } from '@/test/builders'
+import { makeAccount, makeBuy, makeHolding, makeSell, makeTransaction } from '@/test/builders'
 
 const DATE = '2026-06-01'
 
@@ -59,6 +59,28 @@ describe('accountQuantitiesAtDate — ticker matching', () => {
       buy('c', 9, { instrument: 'Apple', date: '2026-07-01' }),
     ]
     expect(quantityOf(holding({ id: 'h', name: 'Apple' }), log)).toBe(2)
+  })
+})
+
+describe('accountQuantitiesAtDate — dividends', () => {
+  const dividend = makeTransaction({ type: 'dividend', ticker: 'ACME', quantity: undefined, amountPLN: 50, date: '2026-03-01' })
+
+  it('a holding with dividends but no recorded buy keeps its recorded quantity', () => {
+    expect(quantityOf(holding({ ticker: 'ACME' }), [dividend])).toBe(999)
+  })
+
+  it('so do several lots', () => {
+    const lots = [holding({ id: 'a', ticker: 'ACME', quantity: 3 }), holding({ id: 'b', ticker: 'ACME', quantity: 4 })]
+    expect(accountQuantitiesAtDate(makeAccount({ holdings: lots }), [dividend], DATE)).toEqual(new Map([['a', 3], ['b', 4]]))
+  })
+
+  it('a dividend after everything was sold brings nothing back', () => {
+    const log = [
+      buy('a', 10, { ticker: 'ACME' }),
+      makeSell({ ticker: 'ACME', quantity: 10, date: '2026-02-20' }),
+      dividend,
+    ]
+    expect(quantityOf(holding({ ticker: 'ACME' }), log)).toBe(0)
   })
 })
 

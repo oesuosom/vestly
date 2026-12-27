@@ -60,13 +60,16 @@ export function rowQuantityDelta(t: Transaction): number {
   return 0
 }
 
+/** Whether any row is a trade. A dividend alone says nothing about how many units were held. */
+const hasTrades = (rows: Transaction[]) => rows.some((t) => rowQuantityDelta(t) !== 0)
+
 /**
  * A holding's quantity on a day, from its rows dated that
  * day or earlier (see `holdingRows`): their net units, or the holding's
- * recorded quantity when there are none, or when they net below zero.
+ * recorded quantity when none is a trade, or when they net below zero.
  */
 function quantityFromRows(holding: Holding, rowsUpToDate: Transaction[]): number {
-  if (rowsUpToDate.length === 0) return holding.quantity
+  if (!hasTrades(rowsUpToDate)) return holding.quantity
   const qty = rowsUpToDate.reduce((sum, t) => sum + rowQuantityDelta(t), 0)
   // If qty is negative, transaction history is incomplete (e.g. sells imported
   // without the corresponding buys). Fall back to the holding's recorded quantity
@@ -124,7 +127,7 @@ export function isLotActive(holding: Holding, date: string): boolean {
  * - Several: the rows' net units are split between the lots the chart values
  *   that day (`isLotActive`) in proportion to their recorded quantities (equally
  *   when those are all 0), so each lot keeps its own purchase price and date. A
- *   lot that isn't there yet, or was already closed, gets none. With no rows
+ *   lot that isn't there yet, or was already closed, gets none. With no trades
  *   yet, or rows that net below zero, each lot falls back to its own recorded
  *   quantity, as a single holding would.
  *
@@ -145,7 +148,7 @@ export function lotQuantities(
   const sharing = active.length > 0 ? active : holdings
   const weight = sharing.reduce((sum, h) => sum + Math.max(0, h.quantity), 0)
   const net = rowsUpToDate.reduce((sum, t) => sum + rowQuantityDelta(t), 0)
-  const ownQuantity = rowsUpToDate.length === 0 || net < 0
+  const ownQuantity = !hasTrades(rowsUpToDate) || net < 0
   const result = new Map<string, { quantity: number; rowShare: number }>()
   for (const h of holdings) {
     const rowShare = !sharing.includes(h) ? 0 : weight > 0 ? Math.max(0, h.quantity) / weight : 1 / sharing.length

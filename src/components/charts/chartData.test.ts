@@ -237,6 +237,14 @@ describe('rangeChange: money moved in or out', () => {
     ], rangeFlows([cashAccount(txs)], txs))?.delta).toBe(45)
   })
 
+  it('a dividend on a holding with no recorded buy doesn’t take the holding off the chart', () => {
+    const accounts = [account([bond('2026-09-01'), { ...bond('2026-09-01'), id: 'h2', name: 'Other Bond' }])]
+    const txs: Transaction[] = [{ ...flow('2026-10-10', 50), type: 'dividend', instrument: 'Sample Bond' }]
+    const points = buildChartData({ snapshots: [], accounts, transactions: txs, dateRange: 'ALL' })
+    expect(points.map((p) => p.totalValue).every((v) => v === 2000)).toBe(true)
+    expect(rangeChange(points, rangeFlows(accounts, txs))).toMatchObject({ delta: 0, sinceDate: '2026-09-01' })
+  })
+
   it('a transfer between two accounts nets to zero across both', () => {
     const txs = [flow('2026-11-10', -2000, 'a1'), flow('2026-11-10', 2000, 'a2')]
     expect(rangeChange([
