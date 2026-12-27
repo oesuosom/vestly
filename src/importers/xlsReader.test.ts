@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
-import { decodeText, excelSerialToISO, readWorkbook } from './xlsReader'
+import { decodeText, excelSerialToISO, fileToCSVText, readWorkbook } from './xlsReader'
 import { FAKE_ACCOUNT_NUMBER, serial, xtbStatementFile, xtbStatementXLSX } from './xtbStatement.fixture'
 
 afterEach(() => vi.restoreAllMocks())
@@ -99,5 +99,30 @@ describe('decodeText', () => {
     // "Spółka" in windows-1250: ó = 0xF3, ł = 0xB3.
     const bytes = new Uint8Array([0x53, 0x70, 0xf3, 0xb3, 0x6b, 0x61])
     expect(decodeText(bytes)).toBe('Spółka')
+  })
+})
+
+describe('fileToCSVText', () => {
+  /** A holdings sheet with its dates as real Excel dates, the way Excel saves them. */
+  function holdingsFile(bookType: 'xlsx' | 'xls', props?: XLSX.WorkBook['Workbook']) {
+    const offset = props?.WBProps?.date1904 ? 1462 : 0
+    const sheet = XLSX.utils.aoa_to_sheet([['Name', 'Units', 'Bought', 'Opened'], ['ACME', 46027, 46027 - offset, 46027.609 - offset]])
+    sheet.B2.z = '#,##0.00'
+    sheet.C2.z = 'dd\\.mm\\.yyyy'
+    sheet.D2.z = 'm/d/yy h:mm'
+    const wb = XLSX.utils.book_new()
+    wb.Workbook = props
+    XLSX.utils.book_append_sheet(wb, sheet, 'Sheet1')
+    return new File([XLSX.write(wb, { type: 'array', bookType }) as ArrayBuffer], `holdings.${bookType}`)
+  }
+
+  it.each(['xlsx', 'xls'] as const)('a real date in an .%s file comes out as a date, a number as a number', async (type) => {
+    const [, row] = (await fileToCSVText(holdingsFile(type))).split('\n')
+    expect(row).toMatch(/^ACME,46027,2026-01-05,2026-01-05T14:36:57/)
+  })
+
+  it('counts from 1904 when the file does', async () => {
+    const [, row] = (await fileToCSVText(holdingsFile('xlsx', { WBProps: { date1904: true } }))).split('\n')
+    expect(row).toMatch(/,2026-01-05,/)
   })
 })

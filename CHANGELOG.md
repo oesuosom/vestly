@@ -73,6 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dates in a holdings file are checked** — "12/31/2025" was saved as a date that doesn't exist, and so
   was 31 February. American dates are now read right when the file shows that's what they are, and a day
   that doesn't exist is an error on its row.
+- **Excel holdings files with real dates can be imported** — a date typed into Excel is stored as a
+  number, and every row with one was refused.
 
 ## [0.0.9] — 2026-12-24
 
