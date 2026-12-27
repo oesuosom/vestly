@@ -171,20 +171,34 @@ export function detectFormat(headers: string[]): KnownFormat | null {
   return null
 }
 
-/** Normalise date strings to YYYY-MM-DD. Handles DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD. Returns null if unparseable. */
-function normalizeDate(dateStr: string): string | null {
-  if (!dateStr) return null
+/** "05.01.2026", "5/1/2026" or "05-01-2026", whichever of day and month is first. */
+const YEAR_LAST = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/
 
-  // YYYY-MM-DD already
-  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.substring(0, 10)
+/**
+ * Whether a file's dates have the month first ("12/31/2025"): one of them can't
+ * be read day first, and none can only be read that way.
+ */
+function hasMonthFirst(dates: string[]): boolean {
+  const found = dates.flatMap((d) => { const m = d.match(YEAR_LAST); return m ? [[Number(m[1]), Number(m[2])]] : [] })
+  return found.some(([, second]) => second > 12) && !found.some(([first]) => first > 12)
+}
 
-  // DD.MM.YYYY or DD/MM/YYYY
-  const match = dateStr.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/)
-  if (match) {
-    return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
-  }
-
-  return null
+/**
+ * Normalise a date to YYYY-MM-DD. Reads YYYY-MM-DD (also with slashes or dots)
+ * and DD.MM.YYYY, DD/MM/YYYY and DD-MM-YYYY, or the month first when
+ * `monthFirst`. Null when it isn't a date, or the day doesn't exist.
+ */
+function normalizeDate(dateStr: string, monthFirst: boolean): string | null {
+  const iso = dateStr.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/)
+  const last = dateStr.match(YEAR_LAST)
+  if (!iso && !last) return null
+  const [year, month, day] = iso
+    ? [iso[1], iso[2], iso[3]]
+    : [last![3], ...(monthFirst ? [last![1], last![2]] : [last![2], last![1]])]
+  const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  const parsed = new Date(`${date}T00:00:00Z`)
+  // "2025-02-31" parses as 3 March.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : null
 }
 
 /**
@@ -206,6 +220,7 @@ export function applyMapping(
   // "1.000" is a thousand in a file that writes "12,50", and one in a file that writes "12.50".
   const mark = decimalMarkIn(rows.flatMap((row) =>
     [mapping.quantity, mapping.purchasePrice, mapping.currentPrice].map((column) => row[column] ?? '')))
+  const monthFirst = hasMonthFirst(rows.map((row) => row[mapping.purchaseDate ?? ''] ?? ''))
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -252,7 +267,7 @@ export function applyMapping(
         ? today
         : transforms?.purchaseDate
           ? String(transforms.purchaseDate(rawDate, row))
-          : normalizeDate(rawDate)
+          : normalizeDate(rawDate, monthFirst)
 
       if (purchaseDate === null) {
         errors.push({ row: rowNum, reason: `Unrecognised date format: "${rawDate}"` })

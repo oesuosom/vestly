@@ -70,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Prices like "1.234,56" are read right** — in a holdings file, and in the purchase price typed in the
   eMakler preview, it was read as 1.234. "1,234.56" works too, and "1.000" counts as a thousand when the
   file's other numbers use a decimal comma.
+- **Dates in a holdings file are checked** — "12/31/2025" was saved as a date that doesn't exist, and so
+  was 31 February. American dates are now read right when the file shows that's what they are, and a day
+  that doesn't exist is an error on its row.
 
 ## [0.0.9] — 2026-12-24
 

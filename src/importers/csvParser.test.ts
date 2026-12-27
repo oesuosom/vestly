@@ -106,6 +106,35 @@ describe('numbers with a thousands separator', () => {
   })
 })
 
+describe('purchase dates', () => {
+  const dates = (...cells: string[]) => {
+    const { holdings, errors } = read(['t;q;paid;now;date', ...cells.map((d) => `ACME;1;10;12;${d}`)].join('\n'))
+    return [...holdings.map((h) => h.purchaseDate), ...errors.map((e) => e.reason)]
+  }
+
+  it('reads day first, with dots, slashes or dashes, and year first', () => {
+    expect(dates('5.01.2026', '05/01/2026', '05-01-2026', '2026-01-05', '2026/1/5', '2026-01-05 14:37:04'))
+      .toEqual(Array(6).fill('2026-01-05'))
+  })
+
+  it('reads the month first when a date in the file can’t be anything else', () => {
+    expect(dates('12/31/2025', '01/05/2026')).toEqual(['2025-12-31', '2026-01-05'])
+  })
+
+  it('stays day first when the file has a date that must be', () => {
+    expect(dates('31/12/2025', '01/05/2026', '12/31/2025')).toEqual([
+      '2025-12-31', '2026-05-01', 'Unrecognised date format: "12/31/2025"',
+    ])
+  })
+
+  it('refuses a day that doesn’t exist', () => {
+    expect(dates('2025-02-31', '31.02.2025', '2025-13-01', '29.02.2024')).toEqual([
+      '2024-02-29',
+      'Unrecognised date format: "2025-02-31"', 'Unrecognised date format: "31.02.2025"', 'Unrecognised date format: "2025-13-01"',
+    ])
+  })
+})
+
 describe('matchHoldings', () => {
   const held = makeHolding({ id: 'held', ticker: 'ACME', purchaseDate: '2025-01-10' })
   const parsed = makeHolding({ id: 'parsed', ticker: 'ACME', purchaseDate: '2026-03-14' })
