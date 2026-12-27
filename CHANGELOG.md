@@ -88,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An XTB statement with nothing new still checks your holdings** — importing the same .xlsx again
   showed "Import 0 transactions", switched off, so the comparison with what XTB holds couldn't be
   reached. You can now continue to it.
+- **Prices no longer go back when you confirm an import step** — prices fetched while one of the steps
+  after an XTB or Revolut import was open were replaced by the older ones, in every account.
 
 ## [0.0.9] — 2026-12-24
 

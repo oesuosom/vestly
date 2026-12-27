@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { HEADER, STATEMENT_PAGES, TX_HEADER } from '@/importers/revolutStatement.fixture'
@@ -9,8 +9,9 @@ import type { LayoutPage } from '@/importers/pdfText'
 import type { Holding } from '@/types'
 import { MemoryRouter } from 'react-router-dom'
 import { Activity } from '@/pages/Activity'
-import { makeAccount } from '@/test/builders'
+import { makeAccount, makeHolding } from '@/test/builders'
 import { getRealizedPnL } from '@/domain/calculations'
+import { priceBasis } from '@/domain/priceUpdates'
 
 // The flow from a (made-up) statement to the done screen. The PDF reader is
 // replaced by the statement's lines; everything after it is real.
@@ -177,6 +178,16 @@ describe('holdings check and done', () => {
     expect(portfolio.transactions.some((t) => t.externalId.startsWith('revolut-stmt-adjust-'))).toBe(false)
     expect(holdings().XRP.quantity).toBe(74)
     expect(screen.getByText(/4 of 6 coins match/)).toBeTruthy()
+  })
+
+  it('skipping keeps a price that arrived while the check was open', async () => {
+    const held = makeHolding({ id: 'h1', accountId: 'other', ticker: 'ACME', currentPrice: 50 })
+    seedStore({ accounts: [makeAccount({ id: 'rev', name: 'Revolut Crypto', type: 'crypto' }), makeAccount({ id: 'other', holdings: [held] })] })
+    renderFlow()
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    act(() => portfolio.applyPrices([{ holdingId: 'h1', price: 77, basis: priceBasis(held) }]))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(portfolio.accounts[1].holdings[0].currentPrice).toBe(77)
   })
 })
 

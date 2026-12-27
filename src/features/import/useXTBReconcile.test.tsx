@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
+import type { HoldingsStatement } from '@/domain/holdingsCheck'
+import { priceBasis } from '@/domain/priceUpdates'
 import type { Account, Transaction } from '@/types'
 import { useXTBReconcile, type UseXTBReconcile } from './useXTBReconcile'
 
@@ -180,5 +182,90 @@ describe('useXTBReconcile — trades update their holdings', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(holdingById('h-acme-xtb')!.quantity).toBe(12)
+  })
+})
+
+// ─── Prices that arrive while a step is open ───────────────────────────────────
+
+describe('useXTBReconcile — prices fetched while a step is open', () => {
+  const holdingById = (id: string) => portfolio.accounts.flatMap((a) => a.holdings).find((h) => h.id === id)!
+  const priceArrives = (id: string, price: number) =>
+    act(() => portfolio.applyPrices([{ holdingId: id, price, basis: priceBasis(holdingById(id)) }]))
+  const prices = () => [holdingById('h-acme-xtb').currentPrice, holdingById('h-acme-other').currentPrice]
+  const buy = (fields: Partial<Transaction>): Transaction => ({
+    id: 'n1', accountId: 'xtb', type: 'buy', date: '2025-04-02', amountPLN: -600, ticker: 'ACME', quantity: 5,
+    externalId: 'n1', source: 'xtb_import', createdAt: NOW, ...fields,
+  })
+  function importAndBegin(rows: Transaction[], statement?: HoldingsStatement) {
+    act(() => {
+      const { mergedTransactions, nextAccounts } = portfolio.importTransactions(rows, 'xtb')
+      reconcile.begin(mergedTransactions, nextAccounts, rows, statement)
+    })
+  }
+  function pricesArrive() {
+    priceArrives('h-acme-xtb', 130)
+    priceArrives('h-acme-other', 77)
+  }
+
+  it('confirming new purchase prices keeps them', () => {
+    renderHarness()
+    act(() => { reconcile.begin(portfolio.transactions, portfolio.accounts, []) })
+    pricesArrive()
+    fireEvent.click(screen.getByRole('button', { name: 'Update 2 holdings' }))
+    expect(holdingById('h-acme-xtb').purchasePrice).toBe(100)
+    expect(prices()).toEqual([130, 77])
+  })
+
+  it('confirming changed quantities keeps them, and so does the step after it', () => {
+    renderHarness()
+    importAndBegin([buy({})])
+    pricesArrive()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(prices()).toEqual([130, 77])
+    fireEvent.click(screen.getByRole('button', { name: 'Update 1 holding' }))
+    expect(holdingById('h-acme-xtb').quantity).toBe(15)
+    expect(prices()).toEqual([130, 77])
+  })
+
+  it('creating holdings keeps them', () => {
+    renderHarness()
+    importAndBegin([buy({ ticker: 'NEWCO', instrument: 'Newco' })])
+    pricesArrive()
+    fireEvent.click(screen.getByRole('button', { name: /^Create 1 holding/ }))
+    expect(portfolio.accounts[0].holdings.some((h) => h.ticker === 'NEWCO')).toBe(true)
+    expect(prices()).toEqual([130, 77])
+  })
+
+  it('applying the holdings check keeps them, also ones that arrive while it asks for a rate', async () => {
+    let answer: (() => void) | undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => {
+      answer = () => resolve(Response.json({ rates: [{ effectiveDate: '2025-04-01', mid: 4 }] }))
+    })))
+    // ACME matches the statement; two shares of Sample are missing from the log.
+    const lot = (positionId: string, quantity: number, openPrice: number) => ({ positionId, quantity, openPrice, openDate: '2025-04-02T10:00:00.000Z' })
+    const statement: HoldingsStatement = {
+      asOf: '2025-04-30T12:00:00.000Z',
+      holdings: [
+        { key: 'ACME', ticker: 'ACME', name: 'ACME Corp', quantity: 10, currentPricePLN: 100, lots: [lot('1', 10, 25)] },
+        { key: 'SMPL', ticker: 'SMPL', name: 'Sample', quantity: 2, currentPricePLN: 44, currency: 'USD', rateToPLN: 4, lots: [lot('2', 2, 10)] },
+      ],
+    }
+    const log = TRANSACTIONS.filter((t) => t.ticker === 'ACME')
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(log))
+    renderHarness()
+    act(() => { reconcile.beginHoldingsCheck(portfolio.transactions, portfolio.accounts, statement) })
+    expect(holdingById('h-acme-xtb').currentPrice).toBe(100) // the statement's
+    priceArrives('h-acme-other', 77)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Add 2 shares at XTB’s open price/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1 change' }))
+    await waitFor(() => expect(answer).toBeDefined())
+    priceArrives('h-acme-xtb', 130)
+    await act(async () => answer!())
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalled())
+    expect(portfolio.accounts[0].holdings.find((h) => h.ticker === 'SMPL')).toMatchObject({ quantity: 2, currentPrice: 44 })
+    expect(prices()).toEqual([130, 77])
+    vi.unstubAllGlobals()
   })
 })

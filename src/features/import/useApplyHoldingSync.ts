@@ -21,7 +21,6 @@ export function useApplyHoldingSync() {
               type: 'update' as const,
               existingId: r.holding.id,
               quantity: r.quantity,
-              currentPrice: r.holding.currentPrice,
               purchasePrice: r.averageCostPLN,
             }]
           : [],

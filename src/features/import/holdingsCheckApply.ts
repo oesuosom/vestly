@@ -118,9 +118,12 @@ const fmt = (n: number) => String(round8(n))
 
 /**
  * The accounts and log once the checked rows are applied, plus the statement's
- * prices and categories on every holding that matches (before or after).
+ * prices and categories on the holdings that match it now. Those that matched
+ * before took theirs when the step opened, and may have a newer price since.
  *
  * @param checked Keys (`HoldingDifference.key`) of the rows ticked.
+ * @param current The accounts and log to change. Read once the rates are in:
+ *                prices can arrive while they are asked for.
  * @param splits  The stocks' splits. XTB's lots are in today's share count;
  *                a row dated before a split is saved in its own day's count,
  *                as an import records it, so the walk counts it once (#124).
@@ -129,8 +132,7 @@ const fmt = (n: number) => String(round8(n))
 export async function applyHoldingsCheck({
   check,
   checked,
-  accounts,
-  transactions,
+  current,
   accountId,
   rates,
   now = new Date().toISOString(),
@@ -138,8 +140,7 @@ export async function applyHoldingsCheck({
 }: {
   check: HoldingsCheck
   checked: ReadonlySet<string>
-  accounts: Account[]
-  transactions: Transaction[]
+  current: () => { accounts: Account[]; transactions: Transaction[] }
   splits?: SplitBook
   accountId: string
   rates: RateSource | null
@@ -202,13 +203,14 @@ export async function applyHoldingsCheck({
     }
   }
 
+  const { accounts, transactions } = current()
   const existingIds = new Set(transactions.map((t) => t.externalId))
   const fresh = added.filter((t) => !existingIds.has(t.externalId))
   const nextTransactions = fresh.length > 0 ? [...transactions, ...fresh] : transactions
 
   // Holdings for the instruments the new rows explain.
   let nextAccounts = accounts
-  const matches: HoldingMatch[] = [...check.matching]
+  const matches: HoldingMatch[] = []
   for (const s of fixed) {
     const account = nextAccounts.find((a) => a.id === accountId)
     if (!account) break
@@ -254,7 +256,7 @@ export async function applyHoldingsCheck({
   }
 
   const toClose = rows.flatMap((d: HoldingDifference) => (d.kind === 'gone' && d.holding ? [d.holding] : []))
-  return { accounts: nextAccounts, transactions: nextTransactions, toClose, parts, matching: matches.length }
+  return { accounts: nextAccounts, transactions: nextTransactions, toClose, parts, matching: check.matching.length + matches.length }
 }
 
 /**

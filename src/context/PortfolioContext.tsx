@@ -47,7 +47,8 @@ export type ImportAction =
       type: 'update'
       existingId: string
       quantity: number
-      currentPrice: number
+      /** Left out, the holding keeps its price. */
+      currentPrice?: number
       purchasePrice?: number
       /**
        * The file's price currency; replaces what price data reported, as a
@@ -582,7 +583,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             holdings = holdings.map((h) => (h.id !== id ? h : {
               ...h,
               quantity: action.quantity,
-              currentPrice: action.currentPrice,
+              ...(action.currentPrice !== undefined && { currentPrice: action.currentPrice }),
               ...(action.purchasePrice !== undefined && { purchasePrice: action.purchasePrice }),
               ...(action.currency && { currency: action.currency, currencySource: action.currencySource }),
               updatedAt: now,
