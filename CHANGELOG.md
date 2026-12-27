@@ -82,6 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unsupported and the rest can be imported.
 - **XTB amounts with a decimal comma are read whole** — in a comma-separated Cash Operations file saved
   by another app, "-1234,56" was imported as −1234 and "2 000,00" as 2.
+- **Buying the same amount two days in a row counts twice** — when XTB files were imported each day, the
+  second day's trade was left out as already imported. Trades are now compared only between Cash
+  Operations and daily confirmations, never within one of them.
 
 ## [0.0.9] — 2026-12-24
 

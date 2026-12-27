@@ -33,26 +33,26 @@ describe('findDuplicateTrades', () => {
   })
 
   it('tolerates a settlement date one day later', () => {
-    const next = tx({ id: 'id-2', externalId: 'x', date: '2026-09-09T08:00:00.000Z' })
+    const next = tx({ id: 'id-2', externalId: 'x', source: 'xtb_import', date: '2026-09-09T08:00:00.000Z' })
     expect(findDuplicateTrades([tx()], [next]).get('id-1')).toBe(next)
   })
 
   it('does not match across a two-day gap', () => {
-    const later = tx({ id: 'id-2', externalId: 'x', date: '2026-09-10T09:02:54.000Z' })
+    const later = tx({ id: 'id-2', externalId: 'x', source: 'xtb_import', date: '2026-09-10T09:02:54.000Z' })
     expect(findDuplicateTrades([tx()], [later]).size).toBe(0)
   })
 
   it('does not match a different quantity, ticker, account or direction', () => {
-    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', quantity: 0.5 })]).size).toBe(0)
-    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', ticker: 'CDR' })]).size).toBe(0)
-    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', accountId: 'acc-2' })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', source: 'xtb_import', quantity: 0.5 })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', source: 'xtb_import', ticker: 'CDR' })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', source: 'xtb_import', accountId: 'acc-2' })]).size).toBe(0)
     expect(
-      findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', type: 'sell', amountPLN: 99.125 })]).size,
+      findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', source: 'xtb_import', type: 'sell', amountPLN: 99.125 })]).size,
     ).toBe(0)
   })
 
   it('does not match a materially different amount', () => {
-    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', amountPLN: -105 })]).size).toBe(0)
+    expect(findDuplicateTrades([tx()], [tx({ id: '2', externalId: 'x', source: 'xtb_import', amountPLN: -105 })]).size).toBe(0)
   })
 
   it('ignores rows sharing the candidate externalId — those are exact-ID dupes', () => {
@@ -62,6 +62,21 @@ describe('findDuplicateTrades', () => {
   it('ignores non-trade types and trades with no ticker', () => {
     expect(findDuplicateTrades([tx({ type: 'dividend' })], [tx()]).size).toBe(0)
     expect(findDuplicateTrades([tx({ ticker: undefined })], [tx()]).size).toBe(0)
+  })
+
+  it('two trades from the same kind of document are two trades, however alike', () => {
+    // The same order on Monday and on Tuesday, each file imported on its day.
+    const monday = tx({ id: 'mon', externalId: 'xtb-order:1' })
+    const tuesday = tx({ id: 'tue', externalId: 'xtb-order:2', date: '2026-09-09T08:00:00.000Z' })
+    expect(findDuplicateTrades([tuesday], [monday]).size).toBe(0)
+    const cashOps = (t: Transaction, externalId: string): Transaction => ({ ...t, externalId, source: 'xtb_import' })
+    expect(findDuplicateTrades([cashOps(tuesday, '12')], [cashOps(monday, '11')]).size).toBe(0)
+  })
+
+  it('shares the holdings check added match the same purchase in Cash Operations', () => {
+    const added = tx({ id: 'added', externalId: 'xtb-open-position-7', source: 'xtb_import' })
+    const cashOps = tx({ id: 'co', externalId: '512334455', source: 'xtb_import' })
+    expect(findDuplicateTrades([cashOps], [added]).get('co')).toBe(added)
   })
 
   it('never matches two candidates onto the same existing transaction', () => {
@@ -86,7 +101,7 @@ describe('sales', () => {
   })
 
   it('a sale never matches a buy', () => {
-    const buy = tx({ id: 'co', type: 'buy', amountPLN: 600, quantity: 5, ticker: 'ACME', externalId: '7' })
+    const buy = tx({ id: 'co', type: 'buy', amountPLN: 600, quantity: 5, ticker: 'ACME', externalId: '7', source: 'xtb_import' })
     expect(findDuplicateTrades([buy], [pdfSale]).size).toBe(0)
   })
 })

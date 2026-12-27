@@ -14,11 +14,13 @@
  * This module matches on the trade's economic identity instead — account, type,
  * ticker, quantity, cash amount and date. Callers surface matches in the import
  * preview rather than dropping them silently: the tolerances below are
- * deliberately loose, so a match is a strong hint, not a verdict.
+ * deliberately loose, so a match is a strong hint, not a verdict. Two rows from
+ * the same kind of document never match: there, the ids tell trades apart.
  */
 import type { Transaction } from '@/types'
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { isCloseSale } from '@/domain/closePosition'
+import { isHoldingsCheckRow } from '@/domain/holdingsCheck'
 
 /** Quantity equality tolerance — fractional shares carry 4 decimals. */
 const QTY_EPSILON = 1e-6
@@ -38,6 +40,13 @@ const DATE_TOLERANCE_MS = 24 * 60 * 60 * 1000
 function isTrade(t: Transaction): boolean {
   return t.type === 'buy' || t.type === 'sell'
 }
+
+/**
+ * The document a row was read from. Within one kind of document every trade has
+ * its own id, so two alike are two trades. The holdings check's rows come from
+ * the statement's Open Positions, not its Cash Operations.
+ */
+const documentOf = (t: Transaction) => (isHoldingsCheckRow(t) ? 'xtb_open_positions' : t.source)
 
 // The two documents don't always cut a trade the same way:
 //
@@ -160,6 +169,7 @@ function ordersOf(pool: Transaction[]): Order[] {
 function ordersMatch(candidate: Order, existing: Order): { candidateFees: boolean } | null {
   const a = candidate.rows[0]
   const b = existing.rows[0]
+  if (documentOf(a) === documentOf(b)) return null
   if (a.accountId !== b.accountId || a.type !== b.type) return null
   if (a.ticker!.toUpperCase() !== b.ticker!.toUpperCase()) return null
   if (Math.abs(candidate.quantity - existing.quantity) > QTY_EPSILON) return null
