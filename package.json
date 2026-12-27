@@ -14,6 +14,7 @@
     "check": "node scripts/check.mjs",
     "check:quick": "node scripts/check.mjs --quick",
     "preview": "vite preview",
+    "shot": "node scripts/browser.mjs",
     "test": "vitest",
     "icons": "tsx --tsconfig tsconfig.scripts.json scripts/build-icons.ts",
     "test-pdfs": "tsx --tsconfig tsconfig.scripts.json scripts/make-test-pdfs.mjs"

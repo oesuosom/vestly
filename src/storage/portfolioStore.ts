@@ -166,7 +166,7 @@ function writeCacheKey<T>(key: string, value: T): void {
 }
 
 /** The version stamped on stored data, and so on every backup. */
-const SCHEMA_VERSION = '5.0.0'
+export const SCHEMA_VERSION = '5.0.0'
 
 /** Read the full portfolio store from all localStorage keys. */
 export function getStore(): PortfolioStore {

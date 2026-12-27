@@ -85,14 +85,14 @@ async function fetchStockPrices(
 // v1 → v2: fixed UK→LSE exchange code; added per-exchange EUR/PLN conversion.
 // v2 → v3: each holding converts from its own price currency (GBP, GBX, …); XTB's
 // "DE" became XETRA and Amsterdam was added, so prices cached under v2 may be wrong.
-const CACHE_KEY = 'ft_price_cache_v3'
+export const PRICE_CACHE_KEY = 'ft_price_cache_v3'
 const CACHE_MAX_AGE_MS = 23 * 60 * 60 * 1000  // 23 hours
 /** How long to leave a price alone after a refused or failed request, as the split lookup does. */
 const RETRY_AFTER_MS = 60 * 60 * 1000
 
 function readCache(): PriceCache | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY)
+    const raw = localStorage.getItem(PRICE_CACHE_KEY)
     if (!raw) return null
     const cache = JSON.parse(raw) as PriceCache | null
     return Array.isArray(cache?.entries) ? cache : null
@@ -104,7 +104,7 @@ function readCache(): PriceCache | null {
 /** Save the cache. Best-effort: without it, the prices are fetched again next time. */
 function writeCache(cache: PriceCache): void {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
+    localStorage.setItem(PRICE_CACHE_KEY, JSON.stringify(cache))
   } catch {
     // Storage full or unavailable.
   }
