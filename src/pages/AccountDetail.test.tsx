@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AccountCard } from '@/features/dashboard/AccountCard'
 import { AccountDetail } from '@/pages/AccountDetail'
+import { makeTransaction } from '@/test/builders'
 import type { Account, Holding } from '@/types'
 
 const now = '2026-01-01T00:00:00.000Z'
@@ -237,5 +239,28 @@ describe('AccountDetail — changing a holding’s price currency (#183)', () =>
 
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('/real-time/AAA.US')])
     expect(portfolio.applyPrices.mock.calls[0][0]).toEqual([expect.objectContaining({ holdingId: 'h1', price: 50 })])
+  })
+})
+
+describe('AccountDetail — total return', () => {
+  afterEach(() => { Object.assign(portfolio, { accounts: [account], transactions: [] }) })
+
+  it('counts dividends after tax, in the table and on the card, as Overview does', () => {
+    const accounts = [{ ...account, holdings: [{ ...stock, currentPrice: 90 }, cash] }]
+    const transactions = [
+      makeTransaction({ accountId: 'a1', type: 'dividend', relatedHoldingId: 'h1', amountPLN: 400 }),
+      makeTransaction({ accountId: 'a1', type: 'withholding_tax', relatedHoldingId: 'h1', amountPLN: -60 }),
+    ]
+    Object.assign(portfolio, { accounts, transactions })
+    renderPage()
+
+    // 10 × (90 − 100) + 400 − 60, on a cost of 1 000.
+    expect(row('Example Corp').textContent).toContain('+240 PLN+24,0%')
+    expect(screen.getByText('Total return').parentElement!.parentElement!.textContent).toContain('240')
+
+    cleanup()
+    render(<AccountCard account={accounts[0]} transactions={transactions} onClick={vi.fn()} />)
+    expect(screen.getByText('+240 PLN')).toBeTruthy()
+    expect(screen.getByText('(+24,00%)')).toBeTruthy()
   })
 })

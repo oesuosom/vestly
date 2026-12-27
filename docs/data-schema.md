@@ -166,6 +166,7 @@ interestNet  = Σ(interest amountPLN)  + Σ(interest_tax amountPLN)
 // Total return
 totalReturn  = pnl + dividendsNet(holding.id)
 totalPct     = totalReturn / costBasis × 100
+// An account's is the sum over its holdings (getAccountReturn), on Overview's card and its own page
 
 // Historical quantity, for chart reconstruction
 qtyAtDate(h, d) = Σ(buy + receive qty on or before d) − Σ(sell + send qty on or before d)

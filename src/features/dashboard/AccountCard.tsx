@@ -1,6 +1,6 @@
 import type { Account, Transaction } from '@/types'
 import { ACCOUNT_TYPE_LABELS } from '@/domain/accountTypes'
-import { getAccountValue, getTotalCostBasis, getTotalReturn } from '@/domain/calculations'
+import { getAccountReturn, getAccountValue } from '@/domain/calculations'
 import { getAccountIconDisplay } from '@/utils/holdingIcon'
 import { formatPLN, formatPercent } from '@/utils/formatters'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
@@ -17,9 +17,7 @@ export function AccountCard({ account, transactions, onClick }: AccountCardProps
   const value = getAccountValue(account)
   const display = getAccountIconDisplay(account)
 
-  const costBasis = getTotalCostBasis([account])
-  const returnPLN = account.holdings.reduce((sum, h) => sum + getTotalReturn(h, transactions).totalPLN, 0)
-  const returnPercent = costBasis > 0 ? (returnPLN / costBasis) * 100 : 0
+  const { totalPLN: returnPLN, totalPercent: returnPercent } = getAccountReturn(account, transactions)
   const returnColor = returnPLN > 0 ? 'text-positive' : returnPLN < 0 ? 'text-negative' : 'text-accent'
 
   return (

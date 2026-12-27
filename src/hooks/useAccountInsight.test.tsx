@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS } from '@/types'
+import { DEFAULT_SETTINGS, type Holding, type Transaction } from '@/types'
 import type { AccountInsightInput } from '@/services/claude'
 import type { ContributionStatus } from '@/domain/contributions'
 import { INSIGHT_SETTLE_MS } from '@/hooks/insightNumbers'
 import { useAccountInsight } from '@/hooks/useAccountInsight'
-import { makeAccount } from '@/test/builders'
+import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 
 const generateAccountInsight = vi.fn<(input: AccountInsightInput) => Promise<string>>()
 vi.mock('@/services/claude', async (importOriginal) => ({
@@ -16,14 +16,22 @@ vi.mock('@/services/claude', async (importOriginal) => ({
 
 const settings = { ...DEFAULT_SETTINGS, anthropicEnabled: true, claudeApiKey: 'test-key' }
 
-type Page = { total: number; cost?: number; id?: string; contribution?: ContributionStatus }
+type Page = {
+  total: number
+  cost?: number
+  id?: string
+  contribution?: ContributionStatus
+  holdings?: Holding[]
+  transactions?: Transaction[]
+}
 
 /** The account page at a made-up total, with 10 000 PLN paid in unless `cost` says otherwise. */
 function open(initial: Page) {
   return renderHook(
-    ({ total, cost = 10_000, id = 'a1', contribution }: Page) =>
+    ({ total, cost = 10_000, id = 'a1', contribution, holdings = [], transactions = [] }: Page) =>
       useAccountInsight({
-        account: makeAccount({ id }),
+        account: makeAccount({ id, holdings }),
+        transactions,
         costBasisPLN: cost,
         totalReturnPLN: total - cost,
         totalReturnPercent: ((total - cost) / cost) * 100,
@@ -228,5 +236,17 @@ describe('useAccountInsight — when it asks again (#222)', () => {
     await settle()
     expect(askedTotals()).toEqual([10_000])
     expect(result.current.summary).toBe('Insight for 10000 PLN.')
+  })
+})
+
+describe('useAccountInsight — what is sent', () => {
+  it('counts dividends in each holding’s return, as the page does', async () => {
+    open({
+      total: 1_000,
+      holdings: [makeHolding({ id: 'h1', quantity: 10, purchasePrice: 100, currentPrice: 90 })],
+      transactions: [makeTransaction({ type: 'dividend', relatedHoldingId: 'h1', amountPLN: 300 })],
+    })
+    await settle()
+    expect(generateAccountInsight.mock.calls[0][0].holdings).toMatchObject([{ returnPLN: 200, returnPercent: 20 }])
   })
 })

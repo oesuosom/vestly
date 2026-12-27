@@ -102,6 +102,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   said "No changes were made."
 - **An eMakler order history of finished trades can be imported** — when everything in it had been bought
   and sold again, Confirm Import stayed switched off.
+- **An account's return is the same on every screen** — the account page left dividends out of Total
+  return, at the top and in its table, so it could show a loss where Overview and Portfolio showed a gain.
+  It now counts dividends after tax, as they do, and so does the account's AI insight.
 
 ## [0.0.9] — 2026-12-24
 
