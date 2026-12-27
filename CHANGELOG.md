@@ -85,6 +85,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Buying the same amount two days in a row counts twice** — when XTB files were imported each day, the
   second day's trade was left out as already imported. Trades are now compared only between Cash
   Operations and daily confirmations, never within one of them.
+- **An XTB statement with nothing new still checks your holdings** — importing the same .xlsx again
+  showed "Import 0 transactions", switched off, so the comparison with what XTB holds couldn't be
+  reached. You can now continue to it.
 
 ## [0.0.9] — 2026-12-24
 

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
-import { differencesStatementSheets, xtbStatementFile } from '@/importers/xtbStatement.fixture'
+import { cashOperationsCSV, differencesStatementSheets, xtbStatementFile } from '@/importers/xtbStatement.fixture'
 import { makeAccount } from '@/test/builders'
 import { XTBTransactionFlow } from './XTBTransactionFlow'
 
@@ -171,5 +171,38 @@ describe('the holdings check after an XTB .xlsx import', () => {
     expect(screen.getByText('Imported 13 transactions into Demo Broker. 5 holdings created.')).toBeTruthy()
     expect(screen.getByText('All 5 holdings match XTB’s statement of 20 Nov 2026. Their prices and categories are updated from it.')).toBeTruthy()
     expect(holdings().EXGL.category).toBe('etf')
+  })
+})
+
+describe('importing the same .xlsx statement again', () => {
+  it('adds no transactions, but still checks the holdings', async () => {
+    setup()
+    await importUpToCheck(differences())
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    await screen.findByRole('button', { name: 'Done' })
+    const saved = portfolio.transactions.length
+    cleanup()
+
+    renderFlow(differences())
+    expect(await screen.findByText(/No new transactions found/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByText(/XTB’s statement shows what you held on 20 Nov 2026\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1 change' }))
+    await screen.findByRole('button', { name: 'Done' })
+    await appliedSaved()
+    expect(portfolio.transactions).toHaveLength(saved + 1) // the free shares only
+  })
+
+  it('a CSV with nothing new has nothing to continue to', async () => {
+    setup()
+    const csv = () => new File([cashOperationsCSV()], 'cash.csv')
+    renderFlow(csv())
+    fireEvent.click(await screen.findByRole('button', { name: /^Import \d+ transactions$/ }))
+    await screen.findByRole('button', { name: /^Create \d+ holdings$/ })
+    cleanup()
+
+    renderFlow(csv())
+    expect((await screen.findByRole('button', { name: 'Import 0 transactions' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
