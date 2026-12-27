@@ -266,6 +266,22 @@ describe('PortfolioProvider — deleting holdings and transactions', () => {
     expect(cashOf(ctx.accounts)).toBe(454)
   })
 
+  it('leaves an old dividend with the sold holding when the stock is bought again', () => {
+    seedTwoApples('brokerage', [tx('div', 'acc', { type: 'dividend', amountPLN: 55, relatedTicker: 'AAPL', date: '2026-02-10T10:00:00.000Z' })])
+    renderStrict()
+    act(() => ctx.deleteHolding('apple-2'))
+    act(() => { ctx.closePosition('apple-1', { date: '2026-03-10', saleAmountPLN: 1300, feePLN: 0 }) })
+    act(() => ctx.addHolding('acc', { name: 'Apple', ticker: 'AAPL', category: 'stock', quantity: 1, purchasePrice: 200, currentPrice: 200, purchaseDate: '2026-05-01' }))
+
+    const linkOf = () => ctx.transactions.find((t) => t.id === 'div')!.relatedHoldingId
+    expect(ctx.accounts[0].holdings.filter((h) => !h.isSynthetic)).toHaveLength(1)
+    expect(linkOf()).toBe('apple-1')
+
+    cleanup()
+    renderStrict()
+    expect(linkOf()).toBe('apple-1')
+  })
+
   it('updates Cash as soon as a transaction is deleted', () => {
     seedTwoApples()
     renderStrict()

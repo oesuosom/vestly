@@ -108,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A dividend no longer takes a holding off the chart** — a holding with a dividend but no recorded buy,
   such as one added by hand, was missing from the value chart from the day of its first dividend, and the
   gain above the chart was too high by what the holding cost.
+- **Old dividends stay with the shares that earned them** — after selling a stock and buying it again, its
+  earlier dividends moved to the new holding, which could show a large return on its first day. Each
+  dividend now stays with the holding you had when it was paid. Holdings already affected are put right
+  when Vestly opens.
 
 ## [0.0.9] — 2026-12-24
 
