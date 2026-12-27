@@ -188,7 +188,8 @@ function normalizeDate(dateStr: string): string | null {
 
 /**
  * Apply a column mapping (and optional transforms) to raw CSV rows,
- * producing Holding objects ready for import.
+ * producing Holding objects ready for import. A file with no purchase date
+ * column gets today's date on every row.
  */
 export function applyMapping(
   rows: Record<string, string>[],
@@ -200,6 +201,7 @@ export function applyMapping(
   const holdings: Holding[] = []
   const errors: { row: number; reason: string }[] = []
   const now = new Date().toISOString()
+  const today = todayISO()
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -242,10 +244,11 @@ export function applyMapping(
         continue
       }
 
-      // Apply purchaseDate transform or fall back to normalizeDate
-      const purchaseDate = transforms?.purchaseDate
-        ? String(transforms.purchaseDate(rawDate, row))
-        : normalizeDate(rawDate)
+      const purchaseDate = !mapping.purchaseDate
+        ? today
+        : transforms?.purchaseDate
+          ? String(transforms.purchaseDate(rawDate, row))
+          : normalizeDate(rawDate)
 
       if (purchaseDate === null) {
         errors.push({ row: rowNum, reason: `Unrecognised date format: "${rawDate}"` })
@@ -289,7 +292,8 @@ export type MatchResult = {
 
 /**
  * Match parsed CSV holdings against existing holdings in an account.
- * Match criteria: ticker === ticker AND purchaseDate === purchaseDate.
+ * Match criteria: ticker === ticker AND purchaseDate === purchaseDate. A file
+ * with no purchase dates (`hasDates` false) matches on the ticker alone.
  *
  * - toUpdate: existing holding has a match in parsed (paired together)
  * - toAdd: parsed holding with no match in existing
@@ -297,7 +301,8 @@ export type MatchResult = {
  */
 export function matchHoldings(
   existingHoldings: Holding[],
-  parsedHoldings: Holding[]
+  parsedHoldings: Holding[],
+  hasDates = true,
 ): MatchResult {
   const toUpdate: { existing: Holding; parsed: Holding }[] = []
   const toAdd: Holding[] = []
@@ -309,7 +314,7 @@ export function matchHoldings(
       (ex) =>
         unmatchedExisting.has(ex.id) &&
         ex.ticker === parsed.ticker &&
-        ex.purchaseDate === parsed.purchaseDate
+        (!hasDates || ex.purchaseDate === parsed.purchaseDate)
     )
 
     if (match) {

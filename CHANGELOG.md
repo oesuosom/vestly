@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is ready.
 - **Filter on Activity opens on the full list of filters** — after you edited a filter from its chip, the
   Filter button kept opening that filter's list.
+- **A holdings file without purchase dates can be imported** — leaving Purchase Date as "None" is
+  allowed, but every row was then refused. New holdings now get today's date, and ones you already have
+  are found by their ticker and keep theirs.
 
 ## [0.0.9] — 2026-12-24
 

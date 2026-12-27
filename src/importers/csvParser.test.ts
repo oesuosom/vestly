@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { parseCSVRaw } from './csvParser'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { makeHolding } from '@/test/builders'
+import { applyMapping, detectFormat, matchHoldings, parseCSVRaw } from './csvParser'
+
+afterEach(() => { vi.useRealTimers() })
 
 describe('parseCSVRaw', () => {
   it('parses comma-separated rows', () => {
@@ -44,5 +47,52 @@ describe('parseCSVRaw', () => {
       { a: '1', b: '2', c: '' },
       { a: '4', b: '5', c: '6' },
     ])
+  })
+})
+
+/** Reads a CSV with the columns `t;q;paid;now` and, when it has one, `date`. */
+function read(csv: string) {
+  const { headers, rows } = parseCSVRaw(csv)
+  const mapping = {
+    ticker: 't', quantity: 'q', purchasePrice: 'paid', currentPrice: 'now',
+    ...(headers.includes('date') && { purchaseDate: 'date' }),
+  }
+  return applyMapping(rows, mapping, undefined, 'stock', 'acc-1')
+}
+
+describe('a file with no purchase date column', () => {
+  it('gives every row today’s date', () => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 14, 12), toFake: ['Date'] })
+    const { holdings, errors } = read('t;q;paid;now\nACME;1;10;12\nBETA;2;20;22')
+    expect(errors).toEqual([])
+    expect(holdings.map((h) => [h.ticker, h.purchaseDate])).toEqual([['ACME', '2026-03-14'], ['BETA', '2026-03-14']])
+  })
+
+  it('a PKO file whose date column is set to None is read too', () => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 14, 12), toFake: ['Date'] })
+    const { headers, rows } = parseCSVRaw(
+      'EMISJA;DOSTĘPNA LICZBA OBLIGACJI;WARTOŚĆ NOMINALNA;WARTOŚĆ AKTUALNA;DATA WYKUPU\nEDO0235;10;1000;1100;2035-02-01',
+    )
+    const format = detectFormat(headers)!
+    const { holdings, errors } = applyMapping(rows, { ...format.mapping, purchaseDate: '' }, format.transform, 'bond', 'acc-1')
+    expect(errors).toEqual([])
+    expect(holdings).toMatchObject([{ ticker: 'EDO0235', quantity: 10, purchaseDate: '2026-03-14' }])
+  })
+
+  it('an empty cell in a date column that was picked is still an error', () => {
+    expect(read('t;q;paid;now;date\nACME;1;10;12;').errors).toEqual([{ row: 2, reason: 'Unrecognised date format: ""' }])
+  })
+})
+
+describe('matchHoldings', () => {
+  const held = makeHolding({ id: 'held', ticker: 'ACME', purchaseDate: '2025-01-10' })
+  const parsed = makeHolding({ id: 'parsed', ticker: 'ACME', purchaseDate: '2026-03-14' })
+
+  it('needs the same ticker and purchase date', () => {
+    expect(matchHoldings([held], [parsed])).toEqual({ toUpdate: [], toAdd: [parsed], toRemove: [held] })
+  })
+
+  it('goes by the ticker alone when the file has no dates', () => {
+    expect(matchHoldings([held], [parsed], false)).toEqual({ toUpdate: [{ existing: held, parsed }], toAdd: [], toRemove: [] })
   })
 })
