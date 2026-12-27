@@ -23,6 +23,7 @@ import { useXTBReconcile, type HoldingsCheckSummary, type ReconcileStage } from 
 import type { HoldingsCheck } from '@/domain/holdingsCheck'
 import { CollapsibleWarnings, ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
 import { canConvertOpenPrice, nbpRates, withStatementCurrencies } from './holdingsCheckApply'
+import { useStillOpen } from './useStillOpen'
 import type { ImportFlowProps } from './devSeed'
 import type { HoldingSyncRow } from '@/domain/holdingSync'
 import type { Transaction } from '@/types'
@@ -77,6 +78,7 @@ export function XTBTransactionFlow({
 }: XTBTransactionFlowProps) {
   const { transactions, accounts, importTransactions } = usePortfolio()
   const settings = useSettings()
+  const stillOpen = useStillOpen()
 
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? 'Account'
 
@@ -143,6 +145,7 @@ export function XTBTransactionFlow({
     // Splits of stocks the file trades that aren't known yet, so the holdings
     // it proposes are in today's share count (#124).
     await lookUpMissingSplits(accounts, [...transactions, ...parseResult.transactions], settings)
+    if (!stillOpen()) return
 
     const { added, mergedTransactions, nextAccounts } = importTransactions(
       parseResult.transactions,
@@ -231,7 +234,9 @@ function PreviewStep({
   onConfirm: () => void
   onBack: () => void
 }) {
-  const { transactions, skipped, crossFormatSkipped, crossFormat, internalTransfersSkipped, closedByHand, warnings, period } = parseResult
+  const { transactions, skipped, crossFormatSkipped, crossFormat, internalTransfersSkipped, closedByHand, warnings, period, openPositions } = parseResult
+  // With nothing new to import, an .xlsx statement can still be compared with the holdings.
+  const onlyCheck = transactions.length === 0 && openPositions !== undefined
 
   const dateRange = useMemo(() => {
     if (transactions.length === 0) return null
@@ -295,6 +300,7 @@ function PreviewStep({
         {transactions.length === 0 && (
           <p className="text-sm text-accent text-center py-2">
             No new transactions found — all rows were already imported.
+            {onlyCheck && ' Continue to check your holdings against the statement.'}
           </p>
         )}
       </ImportScrollBody>
@@ -307,11 +313,11 @@ function PreviewStep({
         <Button
           variant="primary"
           onClick={onConfirm}
-          disabled={transactions.length === 0 || isImporting}
+          disabled={(transactions.length === 0 && !onlyCheck) || isImporting}
         >
           {isImporting
             ? 'Importing…'
-            : `Import ${transactions.length} transaction${transactions.length !== 1 ? 's' : ''}`}
+            : onlyCheck ? 'Continue' : `Import ${transactions.length} transaction${transactions.length !== 1 ? 's' : ''}`}
         </Button>
       </div>
     </div>

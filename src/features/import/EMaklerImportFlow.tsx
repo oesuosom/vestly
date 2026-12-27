@@ -20,11 +20,12 @@ import {
   type EMaklerHoldingResult,
   type EMaklerImportResult,
 } from '@/importers/eMaklerImport'
+import { parsePolishNumber } from '@/importers/csvParser'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { splitsOf, type SplitBook } from '@/domain/splits'
 import { lookUpMissingSplits, type SplitStock } from '@/services/market-data/splitLookup'
-import { formatPLN } from '@/utils/formatters'
+import { formatPLN, plural } from '@/utils/formatters'
 import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -38,6 +39,7 @@ import { loadSplitBook } from '@/storage/splitStorage'
 import { buildSyncSummary, type SyncStats } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { useApplyHoldingSync } from './useApplyHoldingSync'
+import { useStillOpen } from './useStillOpen'
 import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard } from './ImportCards'
 import { NotInFile, WrongAccountNote } from './NotInFile'
 import { soldChoiceCloses, soldChoiceErrors, type SoldChoices } from './soldChoices'
@@ -153,6 +155,7 @@ export function EMaklerImportFlow({
 }: EMaklerImportFlowProps) {
   const { accounts, transactions, splits, importHoldings, importTransactions, closeImportedHoldings } = usePortfolio()
   const settings = useSettings()
+  const stillOpen = useStillOpen()
 
   // Wizard state
   const [step, setStep] = useState<Step>(devSeed?.step ?? 'processing')
@@ -179,6 +182,9 @@ export function EMaklerImportFlow({
 
   // Done
   const [doneStats, setDoneStats] = useState<SyncStats>(devSeed?.state?.doneStats ?? { updated: 0, added: 0, closed: 0 })
+
+  /** Orders this import recorded as transactions. */
+  const [recorded, setRecorded] = useState(0)
 
   // Order history alone: what its trades change in the holdings it kept.
   const applyHoldingSync = useApplyHoldingSync()
@@ -282,6 +288,8 @@ export function EMaklerImportFlow({
   }, [step, plan]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeCount = Object.keys(soldChoices).length
+  /** The file's orders not imported yet: trades that are over leave no holding to show. */
+  const orderCount = importResult?.transactions.length ?? 0
   const soldErrors = useMemo(
     () => soldChoiceErrors(soldChoices, missingHoldings, account, transactions, today),
     [soldChoices, missingHoldings, account, transactions, today],
@@ -295,7 +303,8 @@ export function EMaklerImportFlow({
       else if (row.action === 'add') adds++
       else if (row.action === 'sold') sold++
       else if (row.action === 'kept') kept++
-      if (row.action !== 'kept' && row.importHolding?.status === 'missing_cost_basis') missingCostBasis++
+      // Only a new holding takes its purchase price from the import.
+      if (row.action === 'add' && row.importHolding?.status === 'missing_cost_basis') missingCostBasis++
     }
     return { updates, adds, sold, kept, missingCostBasis }
   }, [previewRows])
@@ -320,6 +329,7 @@ export function EMaklerImportFlow({
     setConfirming(true)
     // Splits of the tickers typed since the preview opened (#128).
     await lookUpUploadSplits()
+    if (!stillOpen()) return
     const book = loadSplitBook(accounts)
 
     const actions: ImportAction[] = []
@@ -330,14 +340,6 @@ export function EMaklerImportFlow({
       const h = withRowSplits(row, i, book)
       if (!h || row.action === 'kept') continue
 
-      const category = categoryOverrides[i] ?? h.category
-
-      let purchasePricePLN = h.purchasePrice
-      if (h.status === 'missing_cost_basis' && purchasePriceInputs[i]) {
-        const parsed = parseFloat(purchasePriceInputs[i].replace(',', '.'))
-        if (!isNaN(parsed) && parsed > 0) purchasePricePLN = parsed
-      }
-
       if (row.action === 'update' && row.existingHolding) {
         actions.push({
           type: 'update',
@@ -347,6 +349,11 @@ export function EMaklerImportFlow({
           ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
         })
       } else {
+        let purchasePricePLN = h.purchasePrice
+        if (h.status === 'missing_cost_basis' && purchasePriceInputs[i]) {
+          const parsed = parsePolishNumber(purchasePriceInputs[i])
+          if (!isNaN(parsed) && parsed > 0) purchasePricePLN = parsed
+        }
         const ticker = tickerInputs[i]?.trim().toUpperCase() || undefined
         actions.push({
           type: 'add',
@@ -355,7 +362,7 @@ export function EMaklerImportFlow({
             ticker,
             exchange: h.exchange,
             ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
-            category,
+            category: categoryOverrides[i] ?? h.category,
             quantity: h.quantity,
             purchasePrice: purchasePricePLN,
             currentPrice: h.currentPrice,
@@ -372,7 +379,11 @@ export function EMaklerImportFlow({
     const tickers = uploadTickers()
     const txns = eMaklerTransactions(importResult, accountId, (name, exchange) => tickers.get(holdingKey(name, exchange)), new Date().toISOString())
     let log = transactions
-    if (txns.length > 0) log = importTransactions(txns, accountId).mergedTransactions
+    if (txns.length > 0) {
+      const imported = importTransactions(txns, accountId)
+      log = imported.mergedTransactions
+      setRecorded(imported.added)
+    }
 
     // Close what an upload sale sold, and what was marked as sold. Nothing is deleted.
     const closed = closeImportedHoldings(accountId, [
@@ -402,7 +413,7 @@ export function EMaklerImportFlow({
   // ─── Done close ────────────────────────
 
   function handleDoneClose() {
-    onComplete(buildSyncSummary(doneStats, accountName))
+    onComplete(buildSyncSummary(doneStats, accountName, recorded))
   }
 
   // ─── Render ────────────────────────────
@@ -452,7 +463,9 @@ export function EMaklerImportFlow({
 
           {previewRows.length === 0 && missingHoldings.length === 0 ? (
             <p className="text-sm text-accent text-center py-6">
-              No changes detected — your holdings are already up to date.
+              {orderCount > 0
+                ? `${plural(orderCount, 'order')} to record as transactions. ${orderCount === 1 ? 'It doesn’t' : 'They don’t'} change your holdings.`
+                : 'No changes detected — your holdings are already up to date.'}
             </p>
           ) : previewRows.length > 0 && (
             <div className="border border-border rounded-lg overflow-hidden">
@@ -481,6 +494,9 @@ export function EMaklerImportFlow({
                     {previewRows.map((row, i) => {
                       const h = withRowSplits(row, i, splits)
                       const fxTitle = h ? costHint(h) : undefined
+                      // Only a new holding takes its purchase price and category from
+                      // the import; every other row shows what the holding keeps.
+                      const isNew = row.action === 'add'
                       // Sold and kept rows show the holding as it stands, read as
                       // disabled: dim every cell but the status badge.
                       const fromExisting = row.action === 'sold' || row.action === 'kept'
@@ -507,7 +523,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Ticker */}
-                          {row.action === 'add' ? (
+                          {isNew ? (
                             <td className="h-11 px-3 align-middle border-r border-borderLight">
                               <input
                                 type="text"
@@ -533,7 +549,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Purchase price */}
-                          {fromExisting ? (
+                          {!isNew ? (
                             <td className={`h-11 px-3 align-middle border-r border-borderLight ${dim}`}>
                               <span className="block truncate text-xs text-foreground text-right">
                                 {row.existingHolding ? formatPLN(row.existingHolding.purchasePrice) : '—'}
@@ -581,7 +597,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Category */}
-                          {fromExisting ? (
+                          {!isNew ? (
                             <td className={`h-11 px-3 align-middle ${dim}`}>
                               <span className="block truncate text-xs text-foreground">{row.existingHolding ? ASSET_CATEGORY_LABELS[row.existingHolding.category] : '—'}</span>
                             </td>
@@ -628,7 +644,7 @@ export function EMaklerImportFlow({
           <Button
             variant="primary"
             onClick={() => void handleConfirm()}
-            disabled={(previewRows.length === 0 && closeCount === 0) || soldInvalid || confirming}
+            disabled={(previewRows.length === 0 && closeCount === 0 && orderCount === 0) || soldInvalid || confirming}
           >
             {confirming ? 'Importing…' : 'Confirm Import'}
           </Button>
@@ -644,7 +660,7 @@ export function EMaklerImportFlow({
   if (step === 'done') {
     return (
       <ImportDoneCard
-        message={buildSyncSummary(doneStats, accountName)}
+        message={buildSyncSummary(doneStats, accountName, recorded)}
         detail="eMakler holdings are now in sync."
         onDone={handleDoneClose}
       />

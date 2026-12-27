@@ -169,7 +169,7 @@ export function CSVImportFlow({
     // Synthetic holdings (e.g. the derived Cash row) are managed from the
     // transaction log and are never listed as missing.
     const existingHoldings = (account?.holdings ?? []).filter((h) => !h.isSynthetic)
-    const result = matchHoldings(existingHoldings, holdings)
+    const result = matchHoldings(existingHoldings, holdings, Boolean(mapping.purchaseDate))
     // A holdings CSV lists everything held, so what it lacks may be sold.
     const missing = findMissingHoldings(
       existingHoldings,

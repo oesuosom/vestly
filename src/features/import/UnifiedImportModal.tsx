@@ -52,6 +52,25 @@ type UploadedFile = {
   format: DetectedFormat
 }
 
+/**
+ * The files one import takes, decided by the first supported one: every daily
+ * confirmation, eMakler's portfolio with its order history, or that file alone.
+ */
+function filesToImport(files: UploadedFile[]): UploadedFile[] {
+  const first = files.find((uf) => uf.format.type !== 'unsupported')
+  if (!first) return []
+  const ofType = (type: DetectedFormatType) => files.filter((uf) => uf.format.type === type)
+  switch (first.format.type) {
+    case 'xtb_confirmation':
+      return ofType('xtb_confirmation')
+    case 'emakler_portfolio':
+    case 'emakler_order_history':
+      return [...ofType('emakler_portfolio').slice(0, 1), ...ofType('emakler_order_history').slice(0, 1)]
+    default:
+      return [first]
+  }
+}
+
 /** Card gradient wash colour for each badge variant (matches the account-modal pattern). */
 const VARIANT_ACCENT: Record<BadgeVariant, string> = {
   blue: 'var(--color-blue-foreground)',
@@ -95,12 +114,11 @@ export function UnifiedImportModal({
   // ─── Derived ───────────────────────────
 
   /** The "primary" detected format (first non-unsupported file). */
-  const primaryFormat: DetectedFormat | null = useMemo(() => {
-    for (const uf of uploadedFiles) {
-      if (uf.format.type !== 'unsupported') return uf.format
-    }
-    return null
-  }, [uploadedFiles])
+  const primaryFormat: DetectedFormat | null = useMemo(
+    () => uploadedFiles.find((uf) => uf.format.type !== 'unsupported')?.format ?? null,
+    [uploadedFiles],
+  )
+  const importedFiles = filesToImport(uploadedFiles)
 
   const primaryFormatType: DetectedFormatType | null = primaryFormat?.type ?? null
 
@@ -145,6 +163,10 @@ export function UnifiedImportModal({
   )
 
   const hasUnsupported = uploadedFiles.some((uf) => uf.format.type === 'unsupported')
+  /** Files this import has to leave out: supported, but not together with the first one. */
+  const leftForLater = uploadedFiles
+    .filter((uf) => uf.format.type !== 'unsupported' && !importedFiles.includes(uf))
+    .map((uf) => uf.file.name)
   const allUnsupported = uploadedFiles.length > 0 && uploadedFiles.every((uf) => uf.format.type === 'unsupported')
   const isEMakler = primaryFormatType === 'emakler_portfolio' || primaryFormatType === 'emakler_order_history'
 
@@ -209,13 +231,10 @@ export function UnifiedImportModal({
     // For CSV-based formats, pre-parse the CSV text
     const csvFormats: DetectedFormatType[] = ['pko_ike', 'unknown_csv']
     if (csvFormats.includes(primaryFormat.type)) {
-      const file = uploadedFiles.find((uf) => uf.format.type === primaryFormat.type)?.file
-      if (file) {
-        const text = await fileToCSVText(file)
-        const { headers, rows } = parseCSVRaw(text)
-        setCsvHeaders(headers)
-        setCsvRows(rows)
-      }
+      const text = await fileToCSVText(importedFiles[0].file)
+      const { headers, rows } = parseCSVRaw(text)
+      setCsvHeaders(headers)
+      setCsvRows(rows)
     }
 
     setStep('flow')
@@ -276,6 +295,13 @@ export function UnifiedImportModal({
                   {allUnsupported
                     ? 'None of the selected files are supported'
                     : 'Some files are not supported and will be ignored'}
+                </InlineAlert>
+              )}
+
+              {leftForLater.length > 0 && (
+                <InlineAlert variant="warning">
+                  {new Intl.ListFormat('en').format(leftForLater)} won’t be imported this time.{' '}
+                  {leftForLater.length === 1 ? 'Import it separately.' : 'Import them separately.'}
                 </InlineAlert>
               )}
 
@@ -430,15 +456,10 @@ export function UnifiedImportModal({
     }
 
     if (type === 'emakler_portfolio' || type === 'emakler_order_history') {
-      const emaklerFiles = uploadedFiles
-        .filter(
-          (uf) =>
-            uf.format.type === 'emakler_portfolio' || uf.format.type === 'emakler_order_history',
-        )
-        .map((uf) => ({
-          file: uf.file,
-          type: uf.format.type === 'emakler_portfolio' ? 'portfolio' as const : 'order_history' as const,
-        }))
+      const emaklerFiles = importedFiles.map((uf) => ({
+        file: uf.file,
+        type: uf.format.type === 'emakler_portfolio' ? 'portfolio' as const : 'order_history' as const,
+      }))
 
       return (
         <EMaklerImportFlow
@@ -453,12 +474,10 @@ export function UnifiedImportModal({
     }
 
     if (type === 'xtb_transactions') {
-      const file = uploadedFiles.find((uf) => uf.format.type === 'xtb_transactions')?.file
-      if (!file) return null
       return (
         <XTBTransactionFlow
           accountId={selectedAccount.id}
-          file={file}
+          file={importedFiles[0].file}
           onComplete={handleFlowComplete}
           onBack={handleFlowBack}
           onDoneChange={setFlowDone}
@@ -469,13 +488,10 @@ export function UnifiedImportModal({
     // XTB daily confirmations: several statements can be imported at once, so
     // every confirmation PDF in the upload goes to a single flow.
     if (type === 'xtb_confirmation') {
-      const confirmationFiles = uploadedFiles
-        .filter((uf) => uf.format.type === 'xtb_confirmation')
-        .map((uf) => uf.file)
       return (
         <XTBConfirmationFlow
           accountId={selectedAccount.id}
-          files={confirmationFiles}
+          files={importedFiles.map((uf) => uf.file)}
           onComplete={handleFlowComplete}
           onBack={handleFlowBack}
           onDoneChange={setFlowDone}
@@ -485,12 +501,10 @@ export function UnifiedImportModal({
 
     // Revolut's Crypto Account Statement: one PDF holds every coin.
     if (type === 'revolut_statement') {
-      const file = uploadedFiles.find((uf) => uf.format.type === 'revolut_statement')?.file
-      if (!file) return null
       return (
         <RevolutStatementFlow
           accountId={selectedAccount.id}
-          file={file}
+          file={importedFiles[0].file}
           onComplete={handleFlowComplete}
           onBack={handleFlowBack}
           onDoneChange={setFlowDone}

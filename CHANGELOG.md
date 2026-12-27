@@ -64,6 +64,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is ready.
 - **Filter on Activity opens on the full list of filters** — after you edited a filter from its chip, the
   Filter button kept opening that filter's list.
+- **A holdings file without purchase dates can be imported** — leaving Purchase Date as "None" is
+  allowed, but every row was then refused. New holdings now get today's date, and ones you already have
+  are found by their ticker and keep theirs.
+- **Prices like "1.234,56" are read right** — in a holdings file, and in the purchase price typed in the
+  eMakler preview, it was read as 1.234. "1,234.56" works too, and "1.000" counts as a thousand when the
+  file's other numbers use a decimal comma.
+- **Dates in a holdings file are checked** — "12/31/2025" was saved as a date that doesn't exist, and so
+  was 31 February. American dates are now read right when the file shows that's what they are, and a day
+  that doesn't exist is an error on its row.
+- **Excel holdings files with real dates can be imported** — a date typed into Excel is stored as a
+  number, and every row with one was refused.
+- **Polish letters in a holdings CSV stay readable** — a CSV saved by a Polish Excel turned "Spółka" into
+  "Sp□ka", both in the column list and in the saved holding.
+- **A damaged or password-protected Excel file no longer hides the others** — when one was dropped
+  together with good files, none of them were listed and no message appeared. It's now marked as
+  unsupported and the rest can be imported.
+- **XTB amounts with a decimal comma are read whole** — in a comma-separated Cash Operations file saved
+  by another app, "-1234,56" was imported as −1234 and "2 000,00" as 2.
+- **Buying the same amount two days in a row counts twice** — when XTB files were imported each day, the
+  second day's trade was left out as already imported. Trades are now compared only between Cash
+  Operations and daily confirmations, never within one of them.
+- **An XTB statement with nothing new still checks your holdings** — importing the same .xlsx again
+  showed "Import 0 transactions", switched off, so the comparison with what XTB holds couldn't be
+  reached. You can now continue to it.
+- **Prices no longer go back when you confirm an import step** — prices fetched while one of the steps
+  after an XTB or Revolut import was open were replaced by the older ones, in every account.
+- **Closing the import window cancels the import** — closed while it still said "Importing…", an XTB or
+  eMakler import went on in the background and saved its transactions without a word.
+- **The import window says which files it leaves out** — with two XTB statements, or a statement and a
+  daily confirmation dropped together, only the first was imported and nothing said so. The others are
+  now named, so you can import them next.
+- **The eMakler preview no longer asks for values it ignores** — on a holding you already have, a
+  purchase price you typed or a category you picked did nothing, and an ETF was shown as a stock. Those
+  rows now show the price and category the holding keeps.
+- **The eMakler import says what it recorded** — after an order history that only added transactions, it
+  said "No changes were made."
+- **An eMakler order history of finished trades can be imported** — when everything in it had been bought
+  and sold again, Confirm Import stayed switched off.
 
 ## [0.0.9] — 2026-12-24
 

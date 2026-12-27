@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseCSVRaw } from '@/importers/csvParser'
-import { makeAccount } from '@/test/builders'
+import { makeAccount, makeHolding } from '@/test/builders'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { CSVImportFlow } from './CSVImportFlow'
 
@@ -42,6 +42,29 @@ describe('matching the columns of an unknown CSV file by hand', () => {
 
     expect(portfolio.accounts[0].holdings.filter((h) => !h.isSynthetic)).toMatchObject([
       { ticker: 'EXMP', quantity: 4, purchasePrice: 10.25, currentPrice: 12.5, purchaseDate: '2026-01-15' },
+    ])
+  })
+  it('no date column: a holding you already have is updated and keeps its purchase date', () => {
+    seedStore({ accounts: [makeAccount({
+      id: 'mb', holdings: [makeHolding({ id: 'h1', accountId: 'mb', ticker: 'EXMP', quantity: 1, purchasePrice: 10, purchaseDate: '2025-01-10' })],
+    })] })
+    const { headers, rows } = parseCSVRaw('Symbol;Units;Paid;Now\nEXMP;4;10,25;12,50')
+    renderInProviders(
+      <CSVImportFlow
+        accountId="mb" accountName="Example Broker" accountType="brokerage"
+        headers={headers} rawRows={rows} detectedFormat={null} onComplete={vi.fn()} onBack={vi.fn()}
+      />,
+    )
+    choose('Ticker', 'Symbol')
+    choose('Quantity', 'Units')
+    choose('Purchase Price', 'Paid')
+    choose('Current Price', 'Now')
+    fireEvent.click(previewButton())
+    expect(screen.queryByText(/had errors/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 Selected' }))
+
+    expect(portfolio.accounts[0].holdings.filter((h) => !h.isSynthetic)).toMatchObject([
+      { id: 'h1', quantity: 4, currentPrice: 12.5, purchaseDate: '2025-01-10' },
     ])
   })
 })

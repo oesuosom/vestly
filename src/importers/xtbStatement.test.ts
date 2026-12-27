@@ -210,6 +210,20 @@ describe('detectSeparator', () => {
   })
 })
 
+describe('a comma-separated CSV with decimal commas', () => {
+  it('imports the whole amounts, not up to the comma', async () => {
+    const file = new File([[
+      'Type,Instrument,Time,Amount,ID,Comment,Product',
+      'Deposit,,2026-02-01 08:00:00,"2 000,00",1,Deposit,My Trades',
+      'Withdrawal,,2026-02-02 08:00:00,"-1234,56",2,Withdrawal,My Trades',
+      'Total,,,"765,44",,,',
+    ].join('\n')], 'cash.csv')
+    const { transactions, warnings } = await parseFile(file)
+    expect(transactions.map((t) => t.amountPLN)).toEqual([2000, -1234.56])
+    expect(warnings).toEqual([])
+  })
+})
+
 describe('parseCSVNumber', () => {
   it.each([
     ['-1 234,56', -1234.56],
@@ -219,14 +233,26 @@ describe('parseCSVNumber', () => {
     ['\u221212,5', -12.5],
     ['0,05', 0.05],
     ['12.5', 12.5],
+    ['1,234.56', 1234.56],
+    ['1,234', 1.234],
     ['', Number.NaN],
     ['abc', Number.NaN],
   ])('with ; %s → %s', (text, n) => {
     expect(parseCSVNumber(text, ';')).toBe(n)
   })
 
-  it('with , it reads numbers as it always did', () => {
-    expect(parseCSVNumber('-1234.56', ',')).toBe(-1234.56)
+  it.each([
+    ['-1234.56', -1234.56],
+    ['-1234,56', -1234.56],
+    ['2 000,00', 2000],
+    ['-1,234.56', -1234.56],
+    ['-1.234,56', -1234.56],
+    ['1,234', 1234], // an app set to English
+    ['1.234', 1.234],
+    ['', Number.NaN],
+    ['12abc', Number.NaN],
+  ])('with , %s → %s', (text, n) => {
+    expect(parseCSVNumber(text, ',')).toBe(n)
   })
 })
 

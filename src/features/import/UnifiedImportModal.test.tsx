@@ -5,7 +5,7 @@ import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness
 import type { LayoutPage } from '@/importers/pdfText'
 import { STATEMENT_PAGES } from '@/importers/revolutStatement.fixture'
 import { confirmationFile, confirmationPage, KRU_ROW } from '@/importers/xtbConfirmation.fixture'
-import { cashOperationsCSV, type CashOpRow } from '@/importers/xtbStatement.fixture'
+import { cashOperationsCSV, xtbStatementXLSX, type CashOpRow } from '@/importers/xtbStatement.fixture'
 import type { Account } from '@/types'
 import { makeAccount } from '@/test/builders'
 import { UnifiedImportModal } from './UnifiedImportModal'
@@ -171,12 +171,46 @@ describe('import window: choosing files', () => {
     expect(screen.queryByText(/not supported/)).toBeNull()
   })
 
+  it('a damaged Excel file next to a good one: listed as unsupported, and the good one still imports', async () => {
+    renderWindow()
+    const whole = xtbStatementXLSX()
+    await choose(new File([whole.slice(0, whole.byteLength / 2)], 'damaged.xlsx'), xtbCSV())
+
+    expect(fileRows()).toEqual(['damaged.xlsxUnsupported', 'cash_operations.csvCash Operations'])
+    expect(screen.getByText('Some files are not supported and will be ignored')).toBeTruthy()
+    expect(continueButton().disabled).toBe(false)
+  })
+
   it('only unsupported files: Continue stays off and the window says why', async () => {
     renderWindow()
     await choose(notes())
 
     expect(screen.getByText('None of the selected files are supported')).toBeTruthy()
     expect(continueButton().disabled).toBe(true)
+  })
+
+  it('files that can’t go in one import: names the ones left for later', async () => {
+    renderWindow()
+    await choose(xtbCSV('2025.csv'), xtbCSV('2026.csv'), confirmationFile(MONDAY))
+    const note = () => screen.queryByText(/won’t be imported this time/)?.textContent
+    expect(note()).toBe(`2026.csv and ${MONDAY} won’t be imported this time. Import them separately.`)
+    expect(continueButton().disabled).toBe(false)
+
+    fireEvent.click(button(`Remove ${MONDAY}`))
+    expect(note()).toBe('2026.csv won’t be imported this time. Import it separately.')
+    // The first one is what the import takes.
+    fireEvent.click(button('Remove 2025.csv'))
+    expect(note()).toBeUndefined()
+  })
+
+  it('files that go in one import: no such note', async () => {
+    renderWindow()
+    await choose(confirmationFile(MONDAY), confirmationFile(TUESDAY), notes())
+    expect(screen.queryByText(/won’t be imported this time/)).toBeNull()
+    cleanup()
+    renderWindow()
+    await choose(eMaklerOrders(), eMaklerPortfolio())
+    expect(screen.queryByText(/won’t be imported this time/)).toBeNull()
   })
 
   it('eMakler files: a tip to add both, and a warning when no exchange-rate source is on', async () => {

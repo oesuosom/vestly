@@ -55,7 +55,7 @@ Parser: [`src/importers/xtbParser.ts`](../src/importers/xtbParser.ts). Statement
 ### Sources
 
 - **XTB's original .xlsx statement.** One workbook with **Closed Positions**, **Cash Operations** and **Open Positions** sheets. The Cash Operations sheet is found by name and confirmed by its header row (any sheet with that header row will do), wherever it is in the file. It is read cell by cell ([`xlsReader.ts`](../src/importers/xlsReader.ts) `readWorkbook`), not through CSV: amounts are numbers, ids text, and `Time` cells Excel date serials, converted to UTC with `excelSerialToISO` (to the millisecond, no local time). SheetJS logs "Bad uncompressed size" while unzipping XTB's file; the reader drops that message, as the file reads correctly.
-- **The sheet saved as CSV by hand.** Comma or semicolon separated (found from the header row); with `;`, numbers may use decimal commas and space / non-breaking space thousands separators. A byte-order mark is stripped; text that isn't valid UTF-8 is read as windows-1250.
+- **The sheet saved as CSV by hand.** Comma or semicolon separated (found from the header row). Numbers may use a decimal point or a decimal comma, with a space, non-breaking space, dot or comma between thousands ([`numbers.ts`](../src/importers/numbers.ts)). A byte-order mark is stripped; text that isn't valid UTF-8 is read as windows-1250.
 
 Both sources become the same table of typed rows, and everything after that (type mapping, dedup, transfer pairing, the confirmation and Close position passes, the Total check) is shared.
 
@@ -165,7 +165,7 @@ These PDFs are rotated, so the parser reads by geometric layout rather than text
 
 XTB reports the same purchase through two documents that **share no identifier**: the Cash Operations export dedups on its own `ID` column, while a daily confirmation carries a *Numer zlecenia* (order number). Different ID spaces, so `externalId` equality cannot catch a trade arriving by both routes — and importing a confirmation today plus the monthly export later would double-count the buy, corrupting both quantity and cost basis.
 
-[`src/importers/tradeDedup.ts`](../src/importers/tradeDedup.ts) matches on economic identity instead: account, type, ticker, quantity, cash amount, and date. **Tolerances are deliberately loose, so a match is a strong hint, not a verdict** — matches are surfaced in the import preview, unticked by default, rather than dropped silently. `features/import/useXTBReconcile.tsx` drives that UI.
+[`src/importers/tradeDedup.ts`](../src/importers/tradeDedup.ts) matches on economic identity instead: account, type, ticker, quantity, cash amount, and date. **Tolerances are deliberately loose, so a match is a strong hint, not a verdict** — matches are shown in the import preview rather than dropped silently: unticked in a daily confirmation's list, and named under "skipped (already imported from a daily statement)" for Cash Operations, where they can't be ticked. Two trades from the same kind of document are never matched, however alike: each has its own id there, and buying the same amount two days in a row is two trades.
 
 The two documents don't cut a trade the same way, so the matcher compares **orders**, not rows (`findDuplicateTradeGroups`), in both directions:
 

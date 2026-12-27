@@ -74,8 +74,8 @@ export function RevolutStatementFlow({
   const [check, setCheck] = useState<StatementHoldingsCheck | null>(devSeed?.state?.check ?? null)
   const [syncRows, setSyncRows] = useState<HoldingSyncRow[]>([])
   const [outcome, setOutcome] = useState<StatementOutcome | null>(devSeed?.state?.outcome ?? null)
-  /** The log and accounts as the import left them, and the rows it added, for the later steps. */
-  const [snapshot, setSnapshot] = useState<{ transactions: Transaction[]; accounts: Account[]; imported: Transaction[] } | null>(null)
+  /** The log as the import left it, and the rows it added, for the later steps. */
+  const [snapshot, setSnapshot] = useState<{ transactions: Transaction[]; imported: Transaction[] } | null>(null)
 
   // Ids already in the log, frozen at parse time so the preview doesn't change under the person.
   const [existingIds] = useState(() => new Set(transactions.map((t) => t.externalId)))
@@ -165,7 +165,7 @@ export function RevolutStatementFlow({
     })
     if (changes.length > 0) {
       setSyncRows(changes)
-      setSnapshot({ transactions: log, accounts: nextAccounts, imported: added })
+      setSnapshot({ transactions: log, imported: added })
       setStep('sync')
     } else {
       setStep('done')
@@ -180,7 +180,7 @@ export function RevolutStatementFlow({
     const result = checkStatementHoldings(statement, mergedTransactions, accountId)
     if (result && result.differences.length > 0) {
       setCheck(result)
-      setSnapshot({ transactions: mergedTransactions, accounts: nextAccounts, imported: txs })
+      setSnapshot({ transactions: mergedTransactions, imported: txs })
       setStep('holdings_check')
       return
     }
@@ -197,7 +197,8 @@ export function RevolutStatementFlow({
 
   function handleSkipCheck() {
     if (!check || !snapshot) return
-    finish(snapshot.transactions, snapshot.accounts, snapshot.imported, 0, check, check.matching.length)
+    // The accounts as they are now: prices can arrive while the check is open.
+    finish(snapshot.transactions, accounts, snapshot.imported, 0, check, check.matching.length)
   }
 
   function handleConfirmSync() {

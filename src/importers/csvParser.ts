@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { format, parseISO, subMonths, subYears } from 'date-fns'
 import type { AssetCategory, Holding } from '@/types'
 import { todayISO } from '@/utils/today'
+import { decimalMarkIn, numberPart, readNumber, type DecimalMark } from './numbers'
 
 export type ColumnMapping = {
   ticker: string
@@ -170,25 +171,40 @@ export function detectFormat(headers: string[]): KnownFormat | null {
   return null
 }
 
-/** Normalise date strings to YYYY-MM-DD. Handles DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD. Returns null if unparseable. */
-function normalizeDate(dateStr: string): string | null {
-  if (!dateStr) return null
+/** "05.01.2026", "5/1/2026" or "05-01-2026", whichever of day and month is first. */
+const YEAR_LAST = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?!\d)/
 
-  // YYYY-MM-DD already
-  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.substring(0, 10)
+/**
+ * Whether a file's dates have the month first ("12/31/2025"): one of them can't
+ * be read day first, and none can only be read that way.
+ */
+function hasMonthFirst(dates: string[]): boolean {
+  const found = dates.flatMap((d) => { const m = d.match(YEAR_LAST); return m ? [[Number(m[1]), Number(m[2])]] : [] })
+  return found.some(([, second]) => second > 12) && !found.some(([first]) => first > 12)
+}
 
-  // DD.MM.YYYY or DD/MM/YYYY
-  const match = dateStr.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/)
-  if (match) {
-    return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
-  }
-
-  return null
+/**
+ * Normalise a date to YYYY-MM-DD. Reads YYYY-MM-DD (also with slashes or dots)
+ * and DD.MM.YYYY, DD/MM/YYYY and DD-MM-YYYY, or the month first when
+ * `monthFirst`. Null when it isn't a date, or the day doesn't exist.
+ */
+function normalizeDate(dateStr: string, monthFirst: boolean): string | null {
+  const iso = dateStr.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/)
+  const last = dateStr.match(YEAR_LAST)
+  if (!iso && !last) return null
+  const [year, month, day] = iso
+    ? [iso[1], iso[2], iso[3]]
+    : [last![3], ...(monthFirst ? [last![1], last![2]] : [last![2], last![1]])]
+  const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  const parsed = new Date(`${date}T00:00:00Z`)
+  // "2025-02-31" parses as 3 March.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : null
 }
 
 /**
  * Apply a column mapping (and optional transforms) to raw CSV rows,
- * producing Holding objects ready for import.
+ * producing Holding objects ready for import. A file with no purchase date
+ * column gets today's date on every row.
  */
 export function applyMapping(
   rows: Record<string, string>[],
@@ -200,6 +216,11 @@ export function applyMapping(
   const holdings: Holding[] = []
   const errors: { row: number; reason: string }[] = []
   const now = new Date().toISOString()
+  const today = todayISO()
+  // "1.000" is a thousand in a file that writes "12,50", and one in a file that writes "12.50".
+  const mark = decimalMarkIn(rows.flatMap((row) =>
+    [mapping.quantity, mapping.purchasePrice, mapping.currentPrice].map((column) => row[column] ?? '')))
+  const monthFirst = hasMonthFirst(rows.map((row) => row[mapping.purchaseDate ?? ''] ?? ''))
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -219,15 +240,15 @@ export function applyMapping(
 
       const quantity = transforms?.quantity
         ? Number(transforms.quantity(rawQuantity, row))
-        : parsePolishNumber(rawQuantity)
+        : parsePolishNumber(rawQuantity, mark)
 
       const purchasePrice = transforms?.purchasePrice
         ? Number(transforms.purchasePrice(rawPurchasePrice, row))
-        : parsePolishNumber(rawPurchasePrice)
+        : parsePolishNumber(rawPurchasePrice, mark)
 
       const currentPrice = transforms?.currentPrice
         ? Number(transforms.currentPrice(rawCurrentPrice, row))
-        : parsePolishNumber(rawCurrentPrice)
+        : parsePolishNumber(rawCurrentPrice, mark)
 
       if (isNaN(quantity) || quantity <= 0) {
         errors.push({ row: rowNum, reason: `Invalid quantity: "${rawQuantity}"` })
@@ -242,10 +263,11 @@ export function applyMapping(
         continue
       }
 
-      // Apply purchaseDate transform or fall back to normalizeDate
-      const purchaseDate = transforms?.purchaseDate
-        ? String(transforms.purchaseDate(rawDate, row))
-        : normalizeDate(rawDate)
+      const purchaseDate = !mapping.purchaseDate
+        ? today
+        : transforms?.purchaseDate
+          ? String(transforms.purchaseDate(rawDate, row))
+          : normalizeDate(rawDate, monthFirst)
 
       if (purchaseDate === null) {
         errors.push({ row: rowNum, reason: `Unrecognised date format: "${rawDate}"` })
@@ -275,10 +297,13 @@ export function applyMapping(
 
 /**
  * Read a number as Polish files write it: a comma for decimals and a space
- * (often a non-breaking one) between thousands, e.g. "1 234,50" → 1234.5.
+ * (often a non-breaking one) or a dot between thousands, e.g. "1 234,50" →
+ * 1234.5. A unit after it ("12,50 zł") is left out. Also reads "1,234.50".
+ * `mark` is the decimal mark the rest of the file uses, for a "1.000" that
+ * could be either.
  */
-export function parsePolishNumber(val: string): number {
-  return parseFloat(val.replace(/\s/g, '').replace(',', '.'))
+export function parsePolishNumber(val: string, mark?: DecimalMark): number {
+  return readNumber(numberPart(val), mark)
 }
 
 export type MatchResult = {
@@ -289,7 +314,8 @@ export type MatchResult = {
 
 /**
  * Match parsed CSV holdings against existing holdings in an account.
- * Match criteria: ticker === ticker AND purchaseDate === purchaseDate.
+ * Match criteria: ticker === ticker AND purchaseDate === purchaseDate. A file
+ * with no purchase dates (`hasDates` false) matches on the ticker alone.
  *
  * - toUpdate: existing holding has a match in parsed (paired together)
  * - toAdd: parsed holding with no match in existing
@@ -297,7 +323,8 @@ export type MatchResult = {
  */
 export function matchHoldings(
   existingHoldings: Holding[],
-  parsedHoldings: Holding[]
+  parsedHoldings: Holding[],
+  hasDates = true,
 ): MatchResult {
   const toUpdate: { existing: Holding; parsed: Holding }[] = []
   const toAdd: Holding[] = []
@@ -309,7 +336,7 @@ export function matchHoldings(
       (ex) =>
         unmatchedExisting.has(ex.id) &&
         ex.ticker === parsed.ticker &&
-        ex.purchaseDate === parsed.purchaseDate
+        (!hasDates || ex.purchaseDate === parsed.purchaseDate)
     )
 
     if (match) {

@@ -35,7 +35,7 @@ describe('applying the holdings check with a split', () => {
     expect(check.differences).toMatchObject([{ kind: 'broker_more', missing: 10 }])
 
     const applied = await applyHoldingsCheck({
-      check, checked: new Set(['EXMP']), accounts: [account], transactions: [BUY], accountId: 'a', rates: null, now: NOW, splits: BOOK,
+      check, checked: new Set(['EXMP']), current: () => ({ accounts: [account], transactions: [BUY] }), accountId: 'a', rates: null, now: NOW, splits: BOOK,
     })
     const added = applied.transactions.filter((t) => t.id !== 'b')
     expect(added).toMatchObject([{ type: 'buy', date: '2026-01-03T10:00:00.000Z', quantity: 5, amountPLN: -500, pricePerUnitPLN: 100 }])

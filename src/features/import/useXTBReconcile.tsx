@@ -8,7 +8,7 @@
  * cost bases (XTBReconcileSteps.tsx), then — for an .xlsx statement with Open
  * Positions — check the holdings against what XTB holds (HoldingsCheckStep.tsx).
  */
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { format } from 'date-fns'
 import { ClosePositionDialog } from '@/features/accounts/ClosePositionDialog'
 import { applyStatementCurrencies, applyStatementPrices, checkHoldings, type HoldingsCheck, type HoldingsStatement } from '@/domain/holdingsCheck'
@@ -28,6 +28,7 @@ import type { Account, Holding, Transaction } from '@/types'
 import { holdingClause } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { syncClause, useApplyHoldingSync } from './useApplyHoldingSync'
+import { useStillOpen } from './useStillOpen'
 import { HoldingsCheckStep } from './HoldingsCheckStep'
 import { applyHoldingsCheck, canConvertOpenPrice, nbpRates } from './holdingsCheckApply'
 import {
@@ -97,16 +98,19 @@ export function useXTBReconcile({
   onFinish: (extraParts: string[]) => void
   seed?: ReconcileSeed
 }): UseXTBReconcile {
-  const { replaceAccounts, setTransactions } = usePortfolio()
+  // Each step changes the accounts and log as they are when it is confirmed, not
+  // as they were when it opened: prices can arrive in between.
+  const { accounts, transactions, replaceAccounts, setTransactions } = usePortfolio()
+  const latest = useRef({ accounts, transactions })
+  useEffect(() => { latest.current = { accounts, transactions } })
   const settings = useSettings()
+  const stillOpen = useStillOpen()
   const applyHoldingSync = useApplyHoldingSync()
 
   const [stage, setStage] = useState<ReconcileStage>(seed?.stage ?? 'idle')
 
   const [unmatchedRows, setUnmatchedRows] = useState<UnmatchedRow[]>(seed?.unmatchedRows ?? [])
   const [unresolvedRows, setUnresolvedRows] = useState<UnresolvedRow[]>(seed?.unresolvedRows ?? [])
-  /** The accounts and log as the showing step got them. */
-  const [snapshot, setSnapshot] = useState<{ accounts: Account[]; transactions: Transaction[] }>({ accounts: [], transactions: [] })
   /** The rows this import added, for the holding-changes step. */
   const [importedRows, setImportedRows] = useState<Transaction[]>([])
 
@@ -145,7 +149,6 @@ export function useXTBReconcile({
     setHoldingsCheckSummary({ asOf: check.asOf, matching: check.matching.length, allMatch: check.differences.length === 0 })
     if (check.differences.length === 0) return false
     setHoldingsCheck(check)
-    setSnapshot({ accounts: priced, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('holdings_check')
     return true
@@ -160,7 +163,6 @@ export function useXTBReconcile({
     const diffRows = computeCostBasisDiff(accountsNow, transactionsNow, accountId, loadSplitBook(accountsNow))
     if (diffRows.length === 0) return startHoldingsCheck(accountsNow, transactionsNow, parts, statement)
     setCostBasisRows(diffRows)
-    setSnapshot({ accounts: accountsNow, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('cost_basis')
     return true
@@ -178,7 +180,6 @@ export function useXTBReconcile({
     const rows = account ? planHoldingSync(account, transactionsNow, imported, loadSplitBook(accountsNow)) : []
     if (rows.length === 0) return beginCostBasis(accountsNow, transactionsNow, parts, statement)
     setSyncRows(rows)
-    setSnapshot({ accounts: accountsNow, transactions: transactionsNow })
     setExtraParts(parts)
     setStage('sync')
     return true
@@ -203,7 +204,6 @@ export function useXTBReconcile({
     if (matched.length > 0 || unresolved.length > 0) {
       setUnmatchedRows(matched)
       setUnresolvedRows(unresolved)
-      setSnapshot({ accounts: nextAccounts, transactions: mergedTransactions })
       setExtraParts([])
       setStage('unmatched')
       return true
@@ -257,7 +257,7 @@ export function useXTBReconcile({
 
     const newHoldings = [...matchedHoldings, ...unresolvedHoldings]
 
-    const nextAccounts = snapshot.accounts.map((a) =>
+    const nextAccounts = accounts.map((a) =>
       a.id === accountId
         ? { ...a, holdings: [...a.holdings, ...newHoldings], lastUpdated: now }
         : a,
@@ -270,12 +270,12 @@ export function useXTBReconcile({
       if (h.ticker) tickerBackfill.set(h.name, { ticker: h.ticker, exchange: h.exchange })
     }
     const backfilledTransactions = tickerBackfill.size > 0
-      ? snapshot.transactions.map((t) => {
+      ? transactions.map((t) => {
           if (t.ticker || !t.instrument) return t
           const fill = tickerBackfill.get(t.instrument)
           return fill ? { ...t, ticker: fill.ticker, exchange: fill.exchange ?? t.exchange } : t
         })
-      : snapshot.transactions
+      : transactions
 
     const relinked = resolveDividendLinks(backfilledTransactions, nextAccounts)
     replaceAccounts(nextAccounts)
@@ -290,24 +290,24 @@ export function useXTBReconcile({
   }
 
   function handleSkipUnmatched() {
-    if (!beginSync(snapshot.accounts, snapshot.transactions, importedRows, extraParts)) finish(extraParts)
+    if (!beginSync(accounts, transactions, importedRows, extraParts)) finish(extraParts)
   }
 
   function handleConfirmSync() {
-    const result = applyHoldingSync(accountId, syncRows, snapshot.transactions)
+    const result = applyHoldingSync(accountId, syncRows, transactions)
     const parts = [...extraParts, ...syncClause(result)]
-    const nextAccounts = accountsAfterSync(snapshot.accounts, syncRows, new Date().toISOString())
-    if (!beginCostBasis(nextAccounts, snapshot.transactions, parts)) finish(parts)
+    const nextAccounts = accountsAfterSync(accounts, syncRows, new Date().toISOString())
+    if (!beginCostBasis(nextAccounts, transactions, parts)) finish(parts)
   }
 
   function handleSkipSync() {
-    if (!beginCostBasis(snapshot.accounts, snapshot.transactions, extraParts)) finish(extraParts)
+    if (!beginCostBasis(accounts, transactions, extraParts)) finish(extraParts)
   }
 
   function handleConfirmCostBasis() {
     const now = new Date().toISOString()
     const confirmed = new Map(costBasisRows.map((r) => [r.holdingId, r.calculatedPricePLN]))
-    const recalculated = snapshot.accounts.map((a) => a.id !== accountId ? a : {
+    const recalculated = accounts.map((a) => a.id !== accountId ? a : {
       ...a,
       holdings: a.holdings.map((h) => {
         const purchasePrice = confirmed.get(h.id)
@@ -320,11 +320,11 @@ export function useXTBReconcile({
     parts.push(
       `Purchase prices updated for ${costBasisRows.length} holding${costBasisRows.length !== 1 ? 's' : ''}`,
     )
-    if (!startHoldingsCheck(recalculated, snapshot.transactions, parts)) finish(parts)
+    if (!startHoldingsCheck(recalculated, transactions, parts)) finish(parts)
   }
 
   function handleSkipCostBasis() {
-    if (!startHoldingsCheck(snapshot.accounts, snapshot.transactions, extraParts)) finish(extraParts)
+    if (!startHoldingsCheck(accounts, transactions, extraParts)) finish(extraParts)
   }
 
   async function handleApplyHoldingsCheck(checked: Set<string>) {
@@ -332,12 +332,12 @@ export function useXTBReconcile({
     const applied = await applyHoldingsCheck({
       check: holdingsCheck,
       checked,
-      accounts: snapshot.accounts,
-      transactions: snapshot.transactions,
+      current: () => latest.current,
       accountId,
       rates: canConvertOpenPrice(settings) ? nbpRates(settings) : null,
-      splits: loadSplitBook(snapshot.accounts),
+      splits: loadSplitBook(accounts),
     })
+    if (!stillOpen()) return
     const relinked = resolveDividendLinks(applied.transactions, applied.accounts)
     replaceAccounts(applied.accounts)
     setTransactions(relinked)

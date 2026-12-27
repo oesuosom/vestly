@@ -69,7 +69,8 @@ function parseWorkbook(XLSX: XLSXModule, data: ArrayBuffer): import('xlsx').Work
     original.apply(console, args)
   }
   try {
-    return XLSX.read(data, { type: 'array' })
+    // cellNF keeps each cell's number format, which tells a date from a number.
+    return XLSX.read(data, { type: 'array', cellNF: true })
   } finally {
     console.error = original
   }
@@ -87,9 +88,8 @@ const cache = new WeakMap<File, Promise<Workbook>>()
  * Read every sheet of an .xls/.xlsx file as typed cells. Read once per File:
  * detecting a file's format and then importing it opens the workbook once.
  *
- * Date cells come back as Excel serial numbers (SheetJS doesn't expose their
- * number format), so the caller, which knows which columns are dates, converts
- * them with {@link excelSerialToISO}. Nothing here converts through local time.
+ * Date cells come back as Excel serial numbers: the caller, which knows which
+ * columns are dates, converts them with {@link excelSerialToISO}. Nothing here converts through local time.
  */
 export function readWorkbook(file: File): Promise<Workbook> {
   let pending = cache.get(file)
@@ -166,17 +166,17 @@ export function excelSerialToISO(serial: number, date1904 = false): string | nul
 /**
  * Read a File (CSV, XLS, or XLSX) and return its first sheet as CSV text.
  *
- * - CSV files are returned as plain text unchanged.
+ * - CSV files are returned as plain text, decoded by {@link decodeText}.
  * - XLS / XLSX files have their first sheet serialised to CSV via SheetJS,
  *   preserving row order and blank rows so that row-index-sensitive parsers
- *   keep working. XTB's multi-sheet statement is read by cell instead: see
+ *   keep working. Date cells come out as ISO dates. XTB's multi-sheet statement is read by cell instead: see
  *   {@link readWorkbook}.
  */
 export async function fileToCSVText(file: File): Promise<string> {
   const name = file.name.toLowerCase()
 
   if (name.endsWith('.csv')) {
-    return file.text()
+    return readTextFile(file)
   }
 
   // XLS / XLSX path. SheetJS is loaded on demand rather than shipped in the
@@ -185,6 +185,13 @@ export async function fileToCSVText(file: File): Promise<string> {
   const XLSX = await loadXLSX()
   const workbook = parseWorkbook(XLSX, await file.arrayBuffer())
   const sheet = workbook.Sheets[workbook.SheetNames[0]]
+  // Excel keeps a date as a number (46027); only its format says it is one.
+  const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904)
+  for (const [address, cell] of Object.entries(sheet ?? {}) as [string, import('xlsx').CellObject][]) {
+    if (address.startsWith('!') || cell.t !== 'n' || !cell.z || !XLSX.SSF.is_date(String(cell.z))) continue
+    const iso = excelSerialToISO(cell.v as number, date1904)
+    if (iso) sheet[address] = { t: 's', v: iso }
+  }
   // rawNumbers: true outputs raw numeric values (e.g. 5200) instead of locale-formatted
   // display strings (e.g. "5,200.00"), avoiding RFC 4180 quoted fields that confuse the
   // naive comma-split in parseCSVRaw. blankrows defaults to true — keeps row indices stable.
