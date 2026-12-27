@@ -298,7 +298,8 @@ export function EMaklerImportFlow({
       else if (row.action === 'add') adds++
       else if (row.action === 'sold') sold++
       else if (row.action === 'kept') kept++
-      if (row.action !== 'kept' && row.importHolding?.status === 'missing_cost_basis') missingCostBasis++
+      // Only a new holding takes its purchase price from the import.
+      if (row.action === 'add' && row.importHolding?.status === 'missing_cost_basis') missingCostBasis++
     }
     return { updates, adds, sold, kept, missingCostBasis }
   }, [previewRows])
@@ -334,14 +335,6 @@ export function EMaklerImportFlow({
       const h = withRowSplits(row, i, book)
       if (!h || row.action === 'kept') continue
 
-      const category = categoryOverrides[i] ?? h.category
-
-      let purchasePricePLN = h.purchasePrice
-      if (h.status === 'missing_cost_basis' && purchasePriceInputs[i]) {
-        const parsed = parsePolishNumber(purchasePriceInputs[i])
-        if (!isNaN(parsed) && parsed > 0) purchasePricePLN = parsed
-      }
-
       if (row.action === 'update' && row.existingHolding) {
         actions.push({
           type: 'update',
@@ -351,6 +344,11 @@ export function EMaklerImportFlow({
           ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
         })
       } else {
+        let purchasePricePLN = h.purchasePrice
+        if (h.status === 'missing_cost_basis' && purchasePriceInputs[i]) {
+          const parsed = parsePolishNumber(purchasePriceInputs[i])
+          if (!isNaN(parsed) && parsed > 0) purchasePricePLN = parsed
+        }
         const ticker = tickerInputs[i]?.trim().toUpperCase() || undefined
         actions.push({
           type: 'add',
@@ -359,7 +357,7 @@ export function EMaklerImportFlow({
             ticker,
             exchange: h.exchange,
             ...(h.currency && { currency: h.currency, currencySource: 'emakler' as const }),
-            category,
+            category: categoryOverrides[i] ?? h.category,
             quantity: h.quantity,
             purchasePrice: purchasePricePLN,
             currentPrice: h.currentPrice,
@@ -485,6 +483,9 @@ export function EMaklerImportFlow({
                     {previewRows.map((row, i) => {
                       const h = withRowSplits(row, i, splits)
                       const fxTitle = h ? costHint(h) : undefined
+                      // Only a new holding takes its purchase price and category from
+                      // the import; every other row shows what the holding keeps.
+                      const isNew = row.action === 'add'
                       // Sold and kept rows show the holding as it stands, read as
                       // disabled: dim every cell but the status badge.
                       const fromExisting = row.action === 'sold' || row.action === 'kept'
@@ -511,7 +512,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Ticker */}
-                          {row.action === 'add' ? (
+                          {isNew ? (
                             <td className="h-11 px-3 align-middle border-r border-borderLight">
                               <input
                                 type="text"
@@ -537,7 +538,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Purchase price */}
-                          {fromExisting ? (
+                          {!isNew ? (
                             <td className={`h-11 px-3 align-middle border-r border-borderLight ${dim}`}>
                               <span className="block truncate text-xs text-foreground text-right">
                                 {row.existingHolding ? formatPLN(row.existingHolding.purchasePrice) : '—'}
@@ -585,7 +586,7 @@ export function EMaklerImportFlow({
                           </td>
 
                           {/* Category */}
-                          {fromExisting ? (
+                          {!isNew ? (
                             <td className={`h-11 px-3 align-middle ${dim}`}>
                               <span className="block truncate text-xs text-foreground">{row.existingHolding ? ASSET_CATEGORY_LABELS[row.existingHolding.category] : '—'}</span>
                             </td>

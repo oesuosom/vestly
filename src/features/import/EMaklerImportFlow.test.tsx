@@ -20,6 +20,19 @@ const portfolioFile = (...rows: string[]) => ({
   type: 'portfolio' as const,
 })
 
+/** `rows`: "FOO;WWA-GPW;K;10;55,00;02.01.2026" — name, market, K (buy) or S (sell), quantity, price, day. */
+const ordersFile = (...rows: string[]) => ({
+  file: csv('orders.csv', [
+    ...HEADER_BLOCK,
+    'Stan;Papier;Gielda;K/S;Liczba zlecona;Liczba zrealizowana;Limit ceny;Walute;Limit aktywacji;Data zlecenia',
+    ...rows.map((row) => {
+      const [name, market, side, quantity, price, day] = row.split(';')
+      return `Zrealizowane;${name};${market};${side};${quantity};${quantity};${price};PLN;;${day} 10:00:00`
+    }),
+  ]),
+  type: 'order_history' as const,
+})
+
 type Files = Parameters<typeof EMaklerImportFlow>[0]['files']
 const onComplete = vi.fn()
 
@@ -29,7 +42,7 @@ function renderFlow(files: Files, holdings: Holding[] = []) {
 }
 
 /** The preview's row for an instrument, once the files are read. */
-const rowOf = async (name: string) => (await screen.findByText(name)).closest('tr')!
+const rowOf = async (name: string) => (await screen.findAllByText(name))[0].closest('tr')!
 const held = () => portfolio.accounts[0].holdings.filter((h) => !h.isSynthetic)
 const confirmButton = () => screen.getByRole('button', { name: 'Confirm Import' }) as HTMLButtonElement
 
@@ -45,5 +58,23 @@ describe('a new holding with no order for it', () => {
     fireEvent.change(within(row).getByPlaceholderText('Enter'), { target: { value: '1.234,56' } })
     fireEvent.click(confirmButton())
     await waitFor(() => expect(held()).toMatchObject([{ name: 'FOO', quantity: 10, purchasePrice: 1234.56 }]))
+  })
+})
+
+describe('a holding the file updates', () => {
+  it('shows the purchase price and category it keeps, with nothing to fill in', async () => {
+    const etf = makeHolding({ id: 'h1', accountId: 'mb', name: 'FOO', ticker: 'FOO', exchange: 'PL', category: 'etf', quantity: 8, purchasePrice: 50 })
+    renderFlow([portfolioFile('FOO;WWA-GPW;10;55,00;PLN;550,00;PLN')], [etf])
+    const row = await rowOf('FOO')
+    expect(within(row).getByText('Update')).toBeTruthy()
+    expect(within(row).getByText('50 PLN')).toBeTruthy()
+    expect(within(row).getByText('ETF')).toBeTruthy()
+    expect(within(row).queryByRole('textbox')).toBeNull()
+    expect(within(row).queryByRole('button')).toBeNull()
+    expect(screen.queryByText(/zero cost basis/)).toBeNull()
+    expect(screen.queryByText(/missing cost basis/)).toBeNull()
+
+    fireEvent.click(confirmButton())
+    await waitFor(() => expect(held()).toMatchObject([{ id: 'h1', quantity: 10, currentPrice: 55, purchasePrice: 50, category: 'etf' }]))
   })
 })
