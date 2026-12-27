@@ -89,6 +89,7 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · Recharts · TanStack Table �
 ```bash
 npm run check        # lint, types, build and all tests, side by side
 npm run check:quick  # lint, types and only the tests your changes affect
+npm run shot -- /portfolio --theme dark  # screenshot a page with made-up data
 npm test             # vitest unit tests
 npm run lint         # eslint
 npm run typecheck    # tsc

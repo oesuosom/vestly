@@ -218,6 +218,22 @@ Ids count up per file (`h1`, `t1`…), so records built without one never collid
 - `@/test/priceHistory`: daily prices and the price history the chart takes.
 - `@/test/memoryStorage`: import it to give a test that runs in Node a `localStorage`.
 
+### In a browser
+
+`scripts/browser.mjs` opens Vestly in a real browser with the made-up portfolio in `src/test/samplePortfolio.ts`. It starts its own dev server on a free port, and blocks every request except the font's, so no prices are fetched. It needs Playwright, which cloud sessions have; elsewhere it says how to add it.
+
+- `npm run shot -- /portfolio /activity --theme light,dark --width 1440,1024` saves a screenshot of each, in `node_modules/.cache/screenshots` unless `--out` says otherwise. `--empty` starts with no data.
+- To click through a page, import `browse` in a script of your own. `edit` changes the sample portfolio first, with the builders above:
+
+```js
+await browse({
+  path: '/accounts/example-broker',
+  edit: ({ accounts }, { makeHolding }) => accounts[0].holdings.push(makeHolding({ accountId: 'broker', quantity: 0 })),
+}, async ({ page, shot, errors }) => { … })
+```
+
+A step that can't find its element fails after 3 seconds and saves a screenshot of the page as it was.
+
 ### PDF imports
 
 `src/test/pdfs` holds two made-up XTB order confirmations, one upright and one sideways (text turned a quarter turn, as XTB sends most of them), each two pages long: a green buy and a red sale in PLN, then a green buy in USD on page two. Their orders are the made-up ones in `src/importers/xtbConfirmation.fixture.ts`. `xtbConfirmationPdf.ts` writes them; after changing it, run `npm run test-pdfs`, or a test fails while the files differ. Tests that read them with the real pdf.js import `@/test/pdfs/pdfjsWorker` first.
