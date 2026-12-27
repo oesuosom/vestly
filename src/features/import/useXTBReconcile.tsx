@@ -28,6 +28,7 @@ import type { Account, Holding, Transaction } from '@/types'
 import { holdingClause } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { syncClause, useApplyHoldingSync } from './useApplyHoldingSync'
+import { useStillOpen } from './useStillOpen'
 import { HoldingsCheckStep } from './HoldingsCheckStep'
 import { applyHoldingsCheck, canConvertOpenPrice, nbpRates } from './holdingsCheckApply'
 import {
@@ -103,6 +104,7 @@ export function useXTBReconcile({
   const latest = useRef({ accounts, transactions })
   useEffect(() => { latest.current = { accounts, transactions } })
   const settings = useSettings()
+  const stillOpen = useStillOpen()
   const applyHoldingSync = useApplyHoldingSync()
 
   const [stage, setStage] = useState<ReconcileStage>(seed?.stage ?? 'idle')
@@ -335,6 +337,7 @@ export function useXTBReconcile({
       rates: canConvertOpenPrice(settings) ? nbpRates(settings) : null,
       splits: loadSplitBook(accounts),
     })
+    if (!stillOpen()) return
     const relinked = resolveDividendLinks(applied.transactions, applied.accounts)
     replaceAccounts(applied.accounts)
     setTransactions(relinked)

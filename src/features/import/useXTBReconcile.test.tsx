@@ -236,6 +236,32 @@ describe('useXTBReconcile — prices fetched while a step is open', () => {
     expect(prices()).toEqual([130, 77])
   })
 
+  it('closing the window while the holdings check asks for a rate applies nothing', async () => {
+    let answer: (() => void) | undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => {
+      answer = () => resolve(Response.json({ rates: [{ effectiveDate: '2025-04-01', mid: 4 }] }))
+    })))
+    const { rerender } = renderHarness()
+    act(() => {
+      reconcile.beginHoldingsCheck(portfolio.transactions, portfolio.accounts, {
+        asOf: '2025-04-30T12:00:00.000Z',
+        holdings: [{ key: 'SMPL', ticker: 'SMPL', name: 'Sample', quantity: 2, currency: 'USD', rateToPLN: 4,
+          lots: [{ positionId: '2', quantity: 2, openPrice: 10, openDate: '2025-04-02T10:00:00.000Z' }] }],
+      })
+    })
+    const saved = portfolio.transactions.length
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Add 2 shares at XTB’s open price/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1 change' }))
+    await waitFor(() => expect(answer).toBeDefined())
+
+    rerender(<></>)
+    await act(async () => answer!())
+    await act(async () => {})
+    expect(portfolio.transactions).toHaveLength(saved)
+    expect(onFinish).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it('applying the holdings check keeps them, also ones that arrive while it asks for a rate', async () => {
     let answer: (() => void) | undefined
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => {

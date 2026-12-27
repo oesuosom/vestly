@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
@@ -100,6 +100,15 @@ describe('XTB order confirmations: preview', () => {
     expect(portfolio.transactions.every((t) => t.accountId === 'xtb' && t.source === 'xtb_confirmation')).toBe(true)
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onComplete.mock.calls[0][0]).toBe('2 transactions imported.')
+  })
+
+  it('closing the window while it is importing saves nothing', async () => {
+    const { rerender } = renderFlow()
+    await screen.findByText('2 of 2 trades to import')
+    fireEvent.click(importButton())
+    rerender(<></>)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(saved()).toEqual([])
   })
 
   it('an unticked trade is left out', async () => {

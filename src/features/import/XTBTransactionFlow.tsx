@@ -23,6 +23,7 @@ import { useXTBReconcile, type HoldingsCheckSummary, type ReconcileStage } from 
 import type { HoldingsCheck } from '@/domain/holdingsCheck'
 import { CollapsibleWarnings, ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
 import { canConvertOpenPrice, nbpRates, withStatementCurrencies } from './holdingsCheckApply'
+import { useStillOpen } from './useStillOpen'
 import type { ImportFlowProps } from './devSeed'
 import type { HoldingSyncRow } from '@/domain/holdingSync'
 import type { Transaction } from '@/types'
@@ -77,6 +78,7 @@ export function XTBTransactionFlow({
 }: XTBTransactionFlowProps) {
   const { transactions, accounts, importTransactions } = usePortfolio()
   const settings = useSettings()
+  const stillOpen = useStillOpen()
 
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? 'Account'
 
@@ -143,6 +145,7 @@ export function XTBTransactionFlow({
     // Splits of stocks the file trades that aren't known yet, so the holdings
     // it proposes are in today's share count (#124).
     await lookUpMissingSplits(accounts, [...transactions, ...parseResult.transactions], settings)
+    if (!stillOpen()) return
 
     const { added, mergedTransactions, nextAccounts } = importTransactions(
       parseResult.transactions,

@@ -39,6 +39,7 @@ import { loadSplitBook } from '@/storage/splitStorage'
 import { buildSyncSummary, type SyncStats } from './doneSummary'
 import { HoldingSyncStep } from './HoldingSyncStep'
 import { useApplyHoldingSync } from './useApplyHoldingSync'
+import { useStillOpen } from './useStillOpen'
 import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard } from './ImportCards'
 import { NotInFile, WrongAccountNote } from './NotInFile'
 import { soldChoiceCloses, soldChoiceErrors, type SoldChoices } from './soldChoices'
@@ -154,6 +155,7 @@ export function EMaklerImportFlow({
 }: EMaklerImportFlowProps) {
   const { accounts, transactions, splits, importHoldings, importTransactions, closeImportedHoldings } = usePortfolio()
   const settings = useSettings()
+  const stillOpen = useStillOpen()
 
   // Wizard state
   const [step, setStep] = useState<Step>(devSeed?.step ?? 'processing')
@@ -321,6 +323,7 @@ export function EMaklerImportFlow({
     setConfirming(true)
     // Splits of the tickers typed since the preview opened (#128).
     await lookUpUploadSplits()
+    if (!stillOpen()) return
     const book = loadSplitBook(accounts)
 
     const actions: ImportAction[] = []

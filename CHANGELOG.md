@@ -90,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reached. You can now continue to it.
 - **Prices no longer go back when you confirm an import step** — prices fetched while one of the steps
   after an XTB or Revolut import was open were replaced by the older ones, in every account.
+- **Closing the import window cancels the import** — closed while it still said "Importing…", an XTB or
+  eMakler import went on in the background and saved its transactions without a word.
 
 ## [0.0.9] — 2026-12-24
 

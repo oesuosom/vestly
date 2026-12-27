@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { KEYS } from '@/storage/portfolioStore'
@@ -53,8 +53,8 @@ afterEach(() => {
 async function openPreview({ ordersOnly = false } = {}) {
   const files: { file: File; type: 'portfolio' | 'order_history' }[] = [{ file: ordersFile(), type: 'order_history' }]
   if (!ordersOnly) files.unshift({ file: portfolioFile(), type: 'portfolio' })
-  renderInProviders(<EMaklerImportFlow accountId="mb" accountName="Broker M" files={files} onComplete={vi.fn()} onBack={vi.fn()} />)
-  return screen.findByPlaceholderText('e.g. AAA')
+  const { rerender } = renderInProviders(<EMaklerImportFlow accountId="mb" accountName="Broker M" files={files} onComplete={vi.fn()} onBack={vi.fn()} />)
+  return { ticker: await screen.findByPlaceholderText('e.g. AAA'), rerender }
 }
 
 const example = () => portfolio.accounts[0].holdings.find((h) => h.name === 'EXAMPLE SA')
@@ -63,7 +63,7 @@ const splitCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).startsWi
 
 describe('an eMakler import of a stock that split since it was bought (#128)', () => {
   it('with the portfolio file: looks the split up for the typed ticker and saves 20 shares at 50 PLN', async () => {
-    fireEvent.change(await openPreview(), { target: { value: 'exmp' } })
+    fireEvent.change((await openPreview()).ticker, { target: { value: 'exmp' } })
     confirm()
 
     await waitFor(() => expect(example()).toMatchObject({ ticker: 'EXMP', quantity: 20, purchasePrice: 50 }))
@@ -74,14 +74,14 @@ describe('an eMakler import of a stock that split since it was bought (#128)', (
   })
 
   it('with the order history alone: saves 20 shares at 50 PLN', async () => {
-    fireEvent.change(await openPreview({ ordersOnly: true }), { target: { value: 'EXMP' } })
+    fireEvent.change((await openPreview({ ordersOnly: true })).ticker, { target: { value: 'EXMP' } })
     confirm()
 
     await waitFor(() => expect(example()).toMatchObject({ quantity: 20, purchasePrice: 50 }))
   })
 
   it('the preview shows the cost per share held today once the typed ticker’s split is found', async () => {
-    const ticker = await openPreview({ ordersOnly: true })
+    const { ticker } = await openPreview({ ordersOnly: true })
     const row = ticker.closest('tr')!
     expect(within(row).getByText('10')).toBeTruthy()
     expect(within(row).getByText('100 PLN')).toBeTruthy()
@@ -97,9 +97,25 @@ describe('an eMakler import of a stock that split since it was bought (#128)', (
     expect(splitCalls()).toHaveLength(1)
   })
 
+  it('closing the window while it looks the split up imports nothing', async () => {
+    let answer: (() => void) | undefined
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { answer = () => resolve(Response.json(splitsAnswer)) }))
+    const { ticker, rerender } = await openPreview()
+    fireEvent.change(ticker, { target: { value: 'EXMP' } })
+    confirm()
+    await waitFor(() => expect(answer).toBeDefined())
+
+    rerender(<></>)
+    answer!()
+    await waitFor(() => expect(loadSplitLookups().EXMP).toBeDefined())
+    await act(async () => {})
+    expect(portfolio.transactions).toEqual([])
+    expect(example()).toBeUndefined()
+  })
+
   it('a stock without a split imports as before', async () => {
     splitsAnswer = []
-    fireEvent.change(await openPreview(), { target: { value: 'EXMP' } })
+    fireEvent.change((await openPreview()).ticker, { target: { value: 'EXMP' } })
     confirm()
 
     await waitFor(() => expect(example()).toMatchObject({ quantity: 20, purchasePrice: 100 }))

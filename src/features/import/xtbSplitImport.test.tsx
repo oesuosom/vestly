@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
 import { getRealizedPnL } from '@/domain/calculations'
@@ -78,6 +78,21 @@ describe('an XTB import of a stock that split since it was bought', () => {
     await importStatement()
     const sale = { ...portfolio.transactions.find((t) => t.type === 'buy')!, id: 's', externalId: 's', type: 'sell' as const, date: '2026-01-20T10:00:00.000Z', quantity: 20, amountPLN: 1100 }
     expect(getRealizedPnL([...portfolio.transactions, sale], portfolio.splits)).toBe(100)
+  })
+
+  it('closing the window while it looks the split up imports nothing', async () => {
+    let answer: (() => void) | undefined
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { answer = () => resolve(Response.json(splitsAnswer)) }))
+    const { rerender } = renderInProviders(<XTBTransactionFlow accountId="xtb" file={statement()} onComplete={vi.fn()} onBack={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Import 1 transaction/ }))
+    expect(screen.getByRole('button', { name: 'Importing…' })).toBeTruthy()
+    await waitFor(() => expect(answer).toBeDefined())
+
+    rerender(<></>)
+    answer!()
+    await waitFor(() => expect(loadSplitLookups().EXMP).toBeDefined())
+    await act(async () => {})
+    expect(portfolio.transactions).toEqual([])
   })
 
   it('without the split known, the import still finishes, as before', async () => {

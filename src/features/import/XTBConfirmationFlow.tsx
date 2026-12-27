@@ -42,6 +42,7 @@ import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { lookUpMissingSplits } from '@/services/market-data/splitLookup'
 import { ImportDoneCard, ImportErrorCard, ImportSpinnerCard, InfoRow, StatusLine } from './ImportCards'
+import { useStillOpen } from './useStillOpen'
 import { useXTBReconcile } from './useXTBReconcile'
 import { buildImportSummary, joinDoneParts } from './doneSummary'
 import type { ImportFlowProps } from './devSeed'
@@ -79,6 +80,7 @@ export function XTBConfirmationFlow({
 }: XTBConfirmationFlowProps) {
   const { transactions, accounts, importTransactions } = usePortfolio()
   const settings = useSettings()
+  const stillOpen = useStillOpen()
 
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? 'Account'
 
@@ -203,6 +205,7 @@ export function XTBConfirmationFlow({
     // Splits of stocks the trades are in that aren't known yet, so the
     // holdings they change are in today's share count (#124).
     await lookUpMissingSplits(accounts, [...transactions, ...toImport], settings)
+    if (!stillOpen()) return
     const { added, mergedTransactions, nextAccounts } = importTransactions(toImport, accountId)
 
     const counts: Record<string, number> = {}
