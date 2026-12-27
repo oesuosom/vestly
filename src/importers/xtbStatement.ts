@@ -15,6 +15,7 @@
 import type { HoldingsStatement, StatementHolding, StatementLot } from '@/domain/holdingsCheck'
 import { exchangeFromXTBSuffix } from '@/domain/exchanges'
 import { splitCSVLine } from './csvParser'
+import { readNumber } from './numbers'
 import { excelSerialToISO, type CellValue, type Workbook, type WorkbookSheet } from './xlsReader'
 
 /** A cell the parser reads: text stays text, numbers stay numbers. */
@@ -50,22 +51,15 @@ export function detectSeparator(lines: readonly string[]): Separator {
 }
 
 /**
- * Read a number from a CSV field.
- *
- * Comma-separated files are written by XTB or by an app set to English: a
- * plain "-1234.56", read as it always was. Semicolon-separated files come from
- * an app that writes numbers the local way: "-1 234,56" (space, non-breaking or
- * narrow non-breaking space between thousands, decimal comma), or "-1.234,56".
- * A field with no comma keeps its dot as the decimal point.
+ * Read a number from a CSV field, NaN when it isn't one: "-1234.56" as XTB
+ * writes it, or the local way a spreadsheet app saved it, "-1 234,56" or
+ * "-1.234,56". Only a "1,234" could be two numbers. In a comma-separated file
+ * it is 1234, as an app set to English writes it; in a semicolon-separated one
+ * the comma is the decimal mark.
  */
 export function parseCSVNumber(value: string, separator: Separator): number {
-  if (separator === ',') return parseFloat(value)
-  let v = value.trim().replace(/[\s\u00A0\u202F]/g, '')
-  if (!v) return NaN
-  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.')
-  // A minus sign some apps write as U+2212.
-  v = v.replace(/^\u2212/, '-')
-  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN
+  const text = value.trim()
+  return readNumber(text, separator === ',' && text.includes(',') ? '.' : undefined)
 }
 
 const sheetNamed = (wb: Workbook, name: string) =>

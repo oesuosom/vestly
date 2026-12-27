@@ -55,7 +55,7 @@ Parser: [`src/importers/xtbParser.ts`](../src/importers/xtbParser.ts). Statement
 ### Sources
 
 - **XTB's original .xlsx statement.** One workbook with **Closed Positions**, **Cash Operations** and **Open Positions** sheets. The Cash Operations sheet is found by name and confirmed by its header row (any sheet with that header row will do), wherever it is in the file. It is read cell by cell ([`xlsReader.ts`](../src/importers/xlsReader.ts) `readWorkbook`), not through CSV: amounts are numbers, ids text, and `Time` cells Excel date serials, converted to UTC with `excelSerialToISO` (to the millisecond, no local time). SheetJS logs "Bad uncompressed size" while unzipping XTB's file; the reader drops that message, as the file reads correctly.
-- **The sheet saved as CSV by hand.** Comma or semicolon separated (found from the header row); with `;`, numbers may use decimal commas and space / non-breaking space thousands separators. A byte-order mark is stripped; text that isn't valid UTF-8 is read as windows-1250.
+- **The sheet saved as CSV by hand.** Comma or semicolon separated (found from the header row). Numbers may use a decimal point or a decimal comma, with a space, non-breaking space, dot or comma between thousands ([`numbers.ts`](../src/importers/numbers.ts)). A byte-order mark is stripped; text that isn't valid UTF-8 is read as windows-1250.
 
 Both sources become the same table of typed rows, and everything after that (type mapping, dedup, transfer pairing, the confirmation and Close position passes, the Total check) is shared.
 
