@@ -114,8 +114,12 @@ async function pdfLines(file: File): Promise<string[]> {
 
 /**
  * Detect formats for multiple files (supports eMakler's two-file workflow).
- * Returns one DetectedFormat per file, in the same order as input.
+ * Returns one DetectedFormat per file, in the same order as input. A file that
+ * can't be read (damaged, or an Excel file with a password) is unsupported; it
+ * doesn't stop the others.
  */
 export async function detectFileFormats(files: File[]): Promise<DetectedFormat[]> {
-  return Promise.all(files.map(detectFileFormat))
+  return Promise.all(files.map((file) =>
+    detectFileFormat(file).catch((): DetectedFormat => ({ type: 'unsupported', reason: `Couldn't read ${file.name}` })),
+  ))
 }

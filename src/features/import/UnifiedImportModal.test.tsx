@@ -5,7 +5,7 @@ import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness
 import type { LayoutPage } from '@/importers/pdfText'
 import { STATEMENT_PAGES } from '@/importers/revolutStatement.fixture'
 import { confirmationFile, confirmationPage, KRU_ROW } from '@/importers/xtbConfirmation.fixture'
-import { cashOperationsCSV, type CashOpRow } from '@/importers/xtbStatement.fixture'
+import { cashOperationsCSV, xtbStatementXLSX, type CashOpRow } from '@/importers/xtbStatement.fixture'
 import type { Account } from '@/types'
 import { makeAccount } from '@/test/builders'
 import { UnifiedImportModal } from './UnifiedImportModal'
@@ -169,6 +169,16 @@ describe('import window: choosing files', () => {
     fireEvent.click(button('Remove notes.txt'))
     expect(fileRows()).toEqual(['cash_operations.csvCash Operations'])
     expect(screen.queryByText(/not supported/)).toBeNull()
+  })
+
+  it('a damaged Excel file next to a good one: listed as unsupported, and the good one still imports', async () => {
+    renderWindow()
+    const whole = xtbStatementXLSX()
+    await choose(new File([whole.slice(0, whole.byteLength / 2)], 'damaged.xlsx'), xtbCSV())
+
+    expect(fileRows()).toEqual(['damaged.xlsxUnsupported', 'cash_operations.csvCash Operations'])
+    expect(screen.getByText('Some files are not supported and will be ignored')).toBeTruthy()
+    expect(continueButton().disabled).toBe(false)
   })
 
   it('only unsupported files: Continue stays off and the window says why', async () => {
