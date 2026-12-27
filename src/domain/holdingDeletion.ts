@@ -13,9 +13,9 @@ const TICKER_LINKED_TYPES: ReadonlySet<TransactionType> = new Set(['dividend', '
  *
  * 1. Transactions linked to it by `relatedHoldingId` — except a dividend, tax
  *    or interest row whose link only came from a ticker another holding in the
- *    account shares. `resolveDividendLinks` points those at whichever holding
- *    with the ticker comes last, so the link says nothing about which one
- *    earned it. They stay, and `deleteHoldingFromLog` re-links them.
+ *    account shares. `resolveDividendLinks` picks between those by their dates,
+ *    which doesn't settle two held at the same time, or a wrong purchase date.
+ *    They stay, and `deleteHoldingFromLog` re-links them.
  * 2. Unlinked transactions in the same account whose ticker or instrument name
  *    matches it — but only when no other holding in that account has the same
  *    ticker or name. With two Apple holdings, a buy of AAPL can't be told apart,
