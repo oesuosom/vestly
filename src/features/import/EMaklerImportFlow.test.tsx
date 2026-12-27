@@ -79,6 +79,35 @@ describe('a holding the file updates', () => {
   })
 })
 
+describe('orders that change no holding', () => {
+  const FINISHED = ['FOO;WWA-GPW;K;10;50,00;02.01.2026', 'FOO;WWA-GPW;S;10;60,00;05.01.2026']
+  const trades = () => portfolio.transactions.map((t) => [t.type, t.quantity, t.amountPLN])
+
+  it('an order history of finished trades only can be imported', async () => {
+    renderFlow([ordersFile(...FINISHED)])
+    expect(await screen.findByText('2 orders to record as transactions. They don’t change your holdings.')).toBeTruthy()
+    fireEvent.click(confirmButton())
+
+    expect(await screen.findByText('2 transactions imported.')).toBeTruthy()
+    expect(trades()).toEqual([['buy', 10, -500], ['sell', 10, 600]])
+    expect(held()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onComplete).toHaveBeenCalledWith('2 transactions imported.')
+  })
+
+  it('importing it again has nothing to record', async () => {
+    renderFlow([ordersFile(...FINISHED)])
+    await screen.findByText(/2 orders to record/)
+    fireEvent.click(confirmButton())
+    await screen.findByRole('button', { name: 'Done' })
+    cleanup()
+
+    renderInProviders(<EMaklerImportFlow accountId="mb" accountName="Broker M" files={[ordersFile(...FINISHED)]} onComplete={onComplete} onBack={vi.fn()} />)
+    expect(await screen.findByText('No changes detected — your holdings are already up to date.')).toBeTruthy()
+    expect(confirmButton().disabled).toBe(true)
+  })
+})
+
 describe('the done screen', () => {
   const foo = () => makeHolding({ id: 'h1', accountId: 'mb', name: 'FOO', ticker: 'FOO', exchange: 'PL', quantity: 8, purchasePrice: 50 })
 

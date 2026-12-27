@@ -100,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rows now show the price and category the holding keeps.
 - **The eMakler import says what it recorded** — after an order history that only added transactions, it
   said "No changes were made."
+- **An eMakler order history of finished trades can be imported** — when everything in it had been bought
+  and sold again, Confirm Import stayed switched off.
 
 ## [0.0.9] — 2026-12-24
 

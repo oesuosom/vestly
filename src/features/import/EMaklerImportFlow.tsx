@@ -25,7 +25,7 @@ import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCateg
 import { resolveTransactionTicker } from '@/domain/calculations'
 import { splitsOf, type SplitBook } from '@/domain/splits'
 import { lookUpMissingSplits, type SplitStock } from '@/services/market-data/splitLookup'
-import { formatPLN } from '@/utils/formatters'
+import { formatPLN, plural } from '@/utils/formatters'
 import { staticLookupInstrument } from '@/domain/instrumentLookup'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -288,6 +288,8 @@ export function EMaklerImportFlow({
   }, [step, plan]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeCount = Object.keys(soldChoices).length
+  /** The file's orders not imported yet: trades that are over leave no holding to show. */
+  const orderCount = importResult?.transactions.length ?? 0
   const soldErrors = useMemo(
     () => soldChoiceErrors(soldChoices, missingHoldings, account, transactions, today),
     [soldChoices, missingHoldings, account, transactions, today],
@@ -461,7 +463,9 @@ export function EMaklerImportFlow({
 
           {previewRows.length === 0 && missingHoldings.length === 0 ? (
             <p className="text-sm text-accent text-center py-6">
-              No changes detected — your holdings are already up to date.
+              {orderCount > 0
+                ? `${plural(orderCount, 'order')} to record as transactions. ${orderCount === 1 ? 'It doesn’t' : 'They don’t'} change your holdings.`
+                : 'No changes detected — your holdings are already up to date.'}
             </p>
           ) : previewRows.length > 0 && (
             <div className="border border-border rounded-lg overflow-hidden">
@@ -640,7 +644,7 @@ export function EMaklerImportFlow({
           <Button
             variant="primary"
             onClick={() => void handleConfirm()}
-            disabled={(previewRows.length === 0 && closeCount === 0) || soldInvalid || confirming}
+            disabled={(previewRows.length === 0 && closeCount === 0 && orderCount === 0) || soldInvalid || confirming}
           >
             {confirming ? 'Importing…' : 'Confirm Import'}
           </Button>
