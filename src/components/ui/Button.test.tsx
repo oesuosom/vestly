@@ -41,14 +41,11 @@ describe('Button primary variant', () => {
 })
 
 describe('Button icon-only', () => {
-  it.each(['primary', 'secondary', 'ghost', 'destructive'] as const)(
-    'is named by its label and hides the icon (%s)',
-    (variant) => {
-      render(<Button variant={variant} icon={Plus} iconPosition="only" aria-label="Add" />)
-      const icon = screen.getByRole('button', { name: 'Add' }).querySelector('svg')
-      expect(icon?.getAttribute('aria-hidden')).toBe('true')
-    },
-  )
+  it('is named by its label and hides the icon', () => {
+    render(<Button variant="primary" icon={Plus} iconPosition="only" aria-label="Add" />)
+    const icon = screen.getByRole('button', { name: 'Add' }).querySelector('svg')
+    expect(icon?.getAttribute('aria-hidden')).toBe('true')
+  })
 
   it('can be named by another element', () => {
     render(

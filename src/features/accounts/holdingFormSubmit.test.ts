@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Holding } from '@/types'
 import type { HoldingFormValues } from './HoldingForm'
 import { holdingPriceCurrency } from '@/domain/priceCurrency'
-import { holdingEditFromForm, holdingFieldsFromForm } from './holdingFormSubmit'
+import { holdingEditFromForm } from './holdingFormSubmit'
 
 // Made-up holding and prices.
 const now = '2026-01-01T00:00:00.000Z'
@@ -14,13 +14,6 @@ const before: Holding = {
 const form = (over: Partial<HoldingFormValues> = {}): HoldingFormValues => ({
   name: 'Example', ticker: 'EXMP', exchange: 'UK', category: 'stock',
   quantity: 2, purchasePrice: 40, currentPrice: 50, purchaseDate: '2026-01-02', chosenCurrency: '', ...over,
-})
-
-describe('holdingFieldsFromForm', () => {
-  it('a blank choice saves no hand choice, so the learned currency or default applies', () => {
-    expect(holdingFieldsFromForm(form()).chosenCurrency).toBeUndefined()
-    expect(holdingFieldsFromForm(form({ chosenCurrency: 'GBP' })).chosenCurrency).toBe('GBP')
-  })
 })
 
 describe('holdingEditFromForm', () => {

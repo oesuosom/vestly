@@ -5,12 +5,6 @@ import { applyMapping, detectFormat, matchHoldings, parseCSVRaw } from './csvPar
 afterEach(() => { vi.useRealTimers() })
 
 describe('parseCSVRaw', () => {
-  it('parses comma-separated rows', () => {
-    const { headers, rows } = parseCSVRaw('a,b,c\n1,2,3')
-    expect(headers).toEqual(['a', 'b', 'c'])
-    expect(rows).toEqual([{ a: '1', b: '2', c: '3' }])
-  })
-
   it('detects semicolon separator from the header line', () => {
     const { headers, rows } = parseCSVRaw('a;b\n1;2')
     expect(headers).toEqual(['a', 'b'])

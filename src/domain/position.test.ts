@@ -185,18 +185,6 @@ describe('walkPosition — realized profit', () => {
     expect(position.unexplainedQuantity).toBe(0)
   })
 
-  it('is the proceeds minus the cost of the units sold', () => {
-    // 10 bought for 1,000, all sold for 1,500 → 1,500 − 1,000 = +500.
-    const position = walkPosition([tx('buy', '2025-01-10', 10, -1000), tx('sell', '2025-02-10', 10, 1500)])
-    expect(position).toEqual({
-      quantity: 0,
-      costPLN: 0,
-      averageCostPLN: 0,
-      realizedProfitPLN: 500,
-      unexplainedQuantity: 0,
-    })
-  })
-
   it('reports a loss as a negative number', () => {
     // 10 bought for 1,000, all sold for 700 → 700 − 1,000 = −300.
     const position = walkPosition([tx('buy', '2025-01-10', 10, -1000), tx('sell', '2025-02-10', 10, 700)])

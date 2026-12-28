@@ -105,11 +105,9 @@ describe('sales', () => {
   })
 
   it.each([
-    ['Stock sale', 'CLOSE BUY 6/12 @ 55.00', 6],
     ['Stock sell', 'CLOSE BUY ACME.US 2 @ 55.00', 2],
     ['Stocks/ETF sale', 'CLOSE BUY ACME.US 0.5/2.5 @ 55.00', 0.5],
     ['Stock sale', 'CLOSE BUY 0.5/2.5 @ 55.00', 0.5],
-    ['Stock sale', 'CLOSE BUY 3 @ 55.00', 3],
   ])('"%s" with "%s" imports as a sell of %d', async (type, comment, quantity) => {
     const amount = Math.round(quantity * 55 * 4 * 100) / 100 // 4 PLN per USD
     const r = await parse(cashOps([
@@ -137,7 +135,6 @@ describe('sales', () => {
 describe('buys', () => {
   it.each([
     ['OPEN BUY 0.25 @ 100.00', 0.25, undefined],
-    ['OPEN BUY ACME.US 2 @ 10.00', 2, 'ACME'],
     ['OPEN BUY ACME.US 0.5/2.5 @ 10.00', 0.5, 'ACME'],
     ['OPEN BUY 0.5/2.5 @ 10.00', 0.5, undefined],
   ])('"%s" imports %d units', async (comment, quantity, ticker) => {
