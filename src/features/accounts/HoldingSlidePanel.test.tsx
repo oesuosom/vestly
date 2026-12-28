@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
 import { buildBondBuyTransaction } from '@/domain/transactions'
 import { NO_SPLITS, type SplitBook } from '@/domain/splits'
-import { makeAccount, makeBuy, makeHolding, makeSell } from '@/test/builders'
+import { makeAccount, makeBuy, makeHolding, makeSell, makeTransaction } from '@/test/builders'
 import type { Account, Holding, Transaction } from '@/types'
 
 const portfolio = {
@@ -555,5 +555,44 @@ describe('HoldingSlidePanel — purchase history', () => {
       ['10/07/2025', '10', '80,00 PLN', '800,00 PLN'],
       ['Total', '30', '~60,00 PLN', '1 800,00 PLN'],
     ])
+  })
+})
+
+describe('HoldingSlidePanel — dividend history', () => {
+  /** The table's rows after its header, each as its cells' text. */
+  function dividends(...paid: [type: 'dividend' | 'withholding_tax', day: string, amountPLN: number][]) {
+    const stock = makeHolding({ ticker: 'EXMP' })
+    portfolio.accounts = [makeAccount({ holdings: [stock] })]
+    portfolio.transactions = paid.map(([type, day, amountPLN]) =>
+      makeTransaction({ type, date: `${day}T09:00:00.000Z`, amountPLN, relatedTicker: 'EXMP', relatedHoldingId: stock.id }))
+    render(<HoldingSlidePanel onSelect={() => {}} holding={stock} isOpen onClose={() => {}} />)
+    const table = screen.getByText('Dividend History').parentElement!.querySelector('table')!
+    return [...table.querySelectorAll('tr')].slice(1)
+      .map((tr) => [...tr.cells].map((c) => c.textContent!.replace(/\s/g, ' ')))
+  }
+
+  it("splits a day's tax between its dividends by their size", () => {
+    expect(dividends(
+      ['dividend', '2026-02-02', 100], ['withholding_tax', '2026-02-02', -15],
+      ['dividend', '2026-02-02', 50], ['withholding_tax', '2026-02-02', -7.5],
+      ['dividend', '2026-01-02', 40], ['withholding_tax', '2026-01-02', -6],
+    )).toEqual([
+      ['02/02/2026', '+100,00 PLN', '-15,00 PLN', '+85,00 PLN'],
+      ['02/02/2026', '+50,00 PLN', '-7,50 PLN', '+42,50 PLN'],
+      ['02/01/2026', '+40,00 PLN', '-6,00 PLN', '+34,00 PLN'],
+      ['Total (3)', '+190,00 PLN', '-28,50 PLN', '+161,50 PLN'],
+    ])
+  })
+
+  it('loses no grosz to rounding', () => {
+    const rows = dividends(
+      ['dividend', '2026-02-02', 10], ['dividend', '2026-02-02', 10], ['dividend', '2026-02-02', 10],
+      ['withholding_tax', '2026-02-02', -1],
+    )
+    expect(rows.map((r) => r[2])).toEqual(['-0,33 PLN', '-0,34 PLN', '-0,33 PLN', '-1,00 PLN'])
+  })
+
+  it('shows no tax on a day without any', () => {
+    expect(dividends(['dividend', '2026-02-02', 10])[0]).toEqual(['02/02/2026', '+10,00 PLN', '—', '+10,00 PLN'])
   })
 })
