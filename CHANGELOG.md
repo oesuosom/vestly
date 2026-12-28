@@ -142,6 +142,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recorded, reopen the position and close it again.
 - **No false jump where a stock's prices start** — when price history starts later than your purchase, the
   estimated part of the chart now leads to the first known price for stocks and ETFs too, not just crypto.
+- **Closing one of two holdings with the same name** — when they had no ticker, the chart counted the sale
+  against both, so the one you still have went missing. It now counts only against the one you closed.
 
 ## [0.0.9] — 2026-12-24
 

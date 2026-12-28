@@ -1,4 +1,5 @@
 import type { Account, Holding, Transaction } from '@/types'
+import { positionKey } from './calculations'
 import { holdingPositionKey } from './closePosition'
 import { staticLookupInstrument } from './instrumentLookup'
 
@@ -11,8 +12,8 @@ function normalizeName(name: string): string {
  * The transactions the chart counts towards a holding's quantity, on any day:
  * the ones `accountQuantitiesAtDate` sums. Matching rules (in priority order), within
  * the holding's account:
- *   1. a bond buy or sale linked to a holding (`bond_holding` with
- *      `relatedHoldingId`): that holding only
+ *   1. a trade whose position is the holding it's linked to (see `positionKey`:
+ *      a bond lot's, or one without a ticker): that holding only
  *   2. ticker match (case-insensitive)
  *   3. a row without a ticker whose instrument name resolves to the holding's
  *      ticker (static lookup)
@@ -23,10 +24,9 @@ function holdingRows(holding: Holding, accountId: string, transactions: Transact
   return transactions.filter((t) => {
     if (t.accountId !== accountId) return false
 
-    // Bond buy transactions carry an explicit holdingId — match only to their own holding.
-    // Without this, two bond holdings with the same name (e.g. two ED00535 series purchased
-    // in different months) both pick up all transactions for that name, inflating quantities.
-    if (t.source === 'bond_holding' && t.relatedHoldingId) {
+    // Without this, holdings with the same name (two bond lots of one series, or two
+    // purchases of a fund with no ticker) would each count the other's trades too.
+    if (t.relatedHoldingId && positionKey(t) === `#${t.relatedHoldingId}`) {
       return t.relatedHoldingId === holding.id
     }
 

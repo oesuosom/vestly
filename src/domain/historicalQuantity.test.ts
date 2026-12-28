@@ -144,3 +144,34 @@ describe('accountQuantitiesAtDate — lots of the same ticker share its rows', (
     expect(april.get('new')).toBe(15)
   })
 })
+
+describe('accountQuantitiesAtDate — holdings with the same name and no ticker', () => {
+  const fund = (id: string, quantity: number, purchaseDate: string, extra: Partial<Holding> = {}) =>
+    holding({ id, name: 'Example Fund', ticker: undefined, quantity, purchaseDate, ...extra })
+  /** What Close position adds for a holding with no buy in the log. */
+  const closed = (id: string, quantity: number, bought: string, sold: string) => ({
+    lot: fund(id, quantity, bought, { closedAt: sold }),
+    rows: [
+      buy(`buy-${id}`, quantity, { instrument: 'Example Fund', date: bought, relatedHoldingId: id }),
+      makeSell({ id: `sell-${id}`, instrument: 'Example Fund', quantity, date: sold, relatedHoldingId: id }),
+    ],
+  })
+
+  it('closing one leaves the other as it was', () => {
+    const { lot, rows } = closed('a', 7, '2026-01-10', '2026-03-10')
+    const acc = makeAccount({ holdings: [fund('b', 10, '2026-01-10')], closedHoldings: [lot] })
+    expect(accountQuantitiesAtDate(acc, rows, '2026-03-09')).toEqual(new Map([['b', 10], ['a', 7]]))
+    expect(accountQuantitiesAtDate(acc, rows, '2026-04-01').get('b')).toBe(10)
+  })
+
+  it('one added again after it was closed has its own quantity', () => {
+    const { lot, rows } = closed('a', 10, '2026-01-10', '2026-03-10')
+    const acc = makeAccount({ holdings: [fund('b', 4, '2026-05-01')], closedHoldings: [lot] })
+    expect(accountQuantitiesAtDate(acc, rows, DATE).get('b')).toBe(4)
+  })
+
+  it('a trade that isn’t linked to a holding still counts by name', () => {
+    const log = [buy('x', 3, { instrument: 'Example Fund' })]
+    expect(quantityOf(fund('a', 999, '2026-01-10'), log)).toBe(3)
+  })
+})
