@@ -11,66 +11,39 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The checks run side by side, each on a machine of its own, and `verify` sums them up.
 jobs:
-  lint:
+  # main's ruleset requires this job by name. It's one job on purpose: a second
+  # machine takes longer to start and install than the checks it would take over.
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - &checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - &node
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
 
-      - &install
-        name: Install dependencies
+      # The installed packages themselves, so most runs skip `npm ci`
+      - id: packages
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: packages-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: npm ci
 
-      - name: Lint
-        run: npm run lint -- --concurrency auto
-
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      # A failure in one half doesn't hide the failures in the other.
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    steps:
-      - *checkout
-      - *node
-      - *install
-
-      - name: Unit tests
-        run: npx vitest run --shard=${{ matrix.shard }}/2
-
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - *checkout
-      - *node
-      - *install
+      # Files that haven't changed since the last run aren't linted again
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-${{ github.sha }}
+          restore-keys: eslint-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-
 
       # Dev tools are included: Vestly runs on the Vite dev server
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
-      - name: Type-check and build
-        run: npm run build
-
-  # The one check that main's ruleset requires. It runs even when a check above
-  # fails or is cancelled: skipped, it would count as passed.
-  verify:
-    if: always()
-    needs: [lint, test, build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Every check passed
-        run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+      - name: Lint, type-check, build and unit tests
+        run: npm run check
