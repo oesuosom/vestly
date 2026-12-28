@@ -203,11 +203,14 @@ describe('Restore Backup with a recovery file', () => {
 describe('Restore Backup with a normal backup', () => {
   it('still keeps the current session’s API keys when the file has none', async () => {
     seed({ ft_settings: { ...DEFAULT_SETTINGS, claudeApiKey: 'SESSION-KEY' } })
+    sessionStorage.setItem('ft_filters_activity', '{}')
 
     await restore({ accounts, settings: { ...DEFAULT_SETTINGS, theme: 'dark' } })
 
     expect(stored('ft_accounts')).toEqual(accounts)
     expect(stored('ft_settings')).toMatchObject({ theme: 'dark', claudeApiKey: 'SESSION-KEY' })
+    // Filters picked for the replaced data go with it.
+    expect(sessionStorage.getItem('ft_filters_activity')).toBeNull()
   })
 
   it('still refuses a file with no recognised data, writing nothing', async () => {

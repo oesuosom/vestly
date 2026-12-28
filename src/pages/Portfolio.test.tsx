@@ -21,6 +21,7 @@ vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   settings = DEFAULT_SETTINGS
 })
 
@@ -115,5 +116,31 @@ describe('Portfolio — filter panel', () => {
     escape()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Instrument filter' }))
     expect(document.activeElement).toBe(filterButton())
+  })
+})
+
+describe('Portfolio — filters are kept', () => {
+  const chip = (name: string) => screen.queryByRole('button', { name })
+  const open = () => render(<MemoryRouter><Portfolio /></MemoryRouter>)
+
+  it('when you leave the page and come back', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter holdings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Category' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bond' }))
+    cleanup()
+    open()
+    expect(chip('Category: Bond, edit filter')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Category filter' }))
+    cleanup()
+    open()
+    expect(chip('Category: Bond, edit filter')).toBeNull()
+  })
+
+  it('except for an account or instrument that is gone', () => {
+    sessionStorage.setItem('ft_filters_portfolio', JSON.stringify({ account: 'gone', instruments: ['Gone', 'Example Corp'] }))
+    open()
+    expect(chip('Remove Account filter')).toBeNull()
+    expect(chip('Instrument: Example Corp, edit filter')).toBeTruthy()
   })
 })

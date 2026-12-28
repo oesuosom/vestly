@@ -12,7 +12,7 @@
 - **Purchase date only** — a holding stores its cost basis and purchase date, not a price series. Historical prices are fetched and cached separately, keyed by holding.
 - **Holdings are the source of truth for value; transactions are an audit log.** Imports populate `ft_transactions`, but portfolio value is always computed from `Holding.quantity × currentPrice`.
 - **Daily snapshots** — upserted on app open and on every holding change, one per calendar day. Past days are never modified.
-- **localStorage only** — no server, no sync. Everything is per-browser.
+- **localStorage only**, apart from the filters (sessionStorage) — no server, no sync. Everything is per-browser.
 - **IKE/IKZE contribution tracking** — annual limits per Polish tax law: the official ones, unless another is typed in (#232).
 
 ---
@@ -49,6 +49,10 @@ Vestly owns **every key prefixed `ft_`**. That prefix is the authoritative defin
 > **A cache's key carries a version** (`_v3`, `_v7`) when a stored copy can't be read the new way: changing the version makes every browser download it again instead of misreading it. Keys of earlier versions are removed on start (see below).
 
 AI-insight caches also keep the numbers each answer was written for: an answer is no longer used once the total or the change next to it has moved by more than 1% of the total, even while still inside its TTL.
+
+### Filters (sessionStorage)
+
+`ft_filters_portfolio` and `ft_filters_activity` hold the filters picked on each page, defined in `storage/filterStorage.ts`. They are the only keys in **sessionStorage**: they last through a refresh and a visit to another page, and go when the tab closes. An account or instrument that no longer exists is dropped when they are read. They aren't part of a backup, and Restore Backup, Clear All Data and the recovery screen's reset remove them.
 
 ---
 

@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { getStore } from '@/storage/portfolioStore'
 import { applyBackup, validateBackup, type ValidBackup } from '@/storage/backupValidation'
-import { clearAppKeys } from '@/utils/appStorage'
+import { clearAppKeys, clearFilters } from '@/utils/appStorage'
 import { downloadJson } from '@/utils/download'
 import type { Settings } from '@/types'
 
@@ -116,6 +116,7 @@ export function DataManagementSettingsPage() {
       applyBackup(toRestore.backup, toRestore.fields, {
         settings: (value) => mergeApiKeys(value as Settings, currentSettings),
       })
+      clearFilters()
 
       setToRestore(null)
       window.location.reload()

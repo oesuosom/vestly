@@ -18,7 +18,18 @@ export function listAppKeys(): string[] {
   return keys
 }
 
-/** Remove every key the app owns. Irreversible. */
+/** The sessionStorage keys that hold each page's filters (`storage/filterStorage.ts`). */
+export const FILTER_KEY_PREFIX = 'ft_filters_'
+
+/** Forget every page's filters, as the data they were picked for is going. */
+export function clearFilters(): void {
+  Object.keys(sessionStorage)
+    .filter((key) => key.startsWith(FILTER_KEY_PREFIX))
+    .forEach((key) => sessionStorage.removeItem(key))
+}
+
+/** Remove every key the app owns, and the saved filters. Irreversible. */
 export function clearAppKeys(): void {
   listAppKeys().forEach((key) => localStorage.removeItem(key))
+  clearFilters()
 }

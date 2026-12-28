@@ -110,6 +110,7 @@ describe('RecoveryScreen', () => {
   })
 
   it('only erases app data on the second click of the reset button', () => {
+    sessionStorage.setItem('ft_filters_activity', '{}')
     renderScreen()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset all app data' }))
@@ -119,6 +120,7 @@ describe('RecoveryScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Click again to erase everything' }))
     expect(localStorage.getItem('ft_accounts')).toBeNull()
     expect(localStorage.getItem('ft_settings')).toBeNull()
+    expect(sessionStorage.getItem('ft_filters_activity')).toBeNull()
     expect(localStorage.getItem('unrelated')).toBe('keep me')
     expect(reload).toHaveBeenCalledTimes(1)
   })

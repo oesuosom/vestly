@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Activity } from '@/pages/Activity'
 import type { Account, Transaction } from '@/types'
@@ -25,6 +25,7 @@ vi.mock('@/context/PortfolioContext', () => ({ usePortfolio: () => portfolio }))
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -240,6 +241,9 @@ describe('Activity — notes on rows the holdings check added', () => {
       amountPLN: -51.2, comment: 'OPEN BUY SMPL.UK 4 @ 2.50' }),
   ]
 
+  const before = { accounts: portfolio.accounts, transactions: portfolio.transactions }
+  afterEach(() => { Object.assign(portfolio, before) })
+
   function renderNotes() {
     portfolio.accounts = [{ ...account('acc_a', 'Demo Broker'), holdings: [holding('h1', 'Spinco Example', 'SPIN'), holding('h2', 'Sample Holdings', 'SMPL')] }]
     portfolio.transactions = rows
@@ -279,5 +283,62 @@ describe('Activity — notes on rows the holdings check added', () => {
     renderAt('/activity')
     expect(screen.queryByRole('img', { name: 'Note' })).toBeNull()
     expect(document.querySelectorAll('tbody [tabindex="0"]')).toHaveLength(0)
+  })
+})
+
+describe('Activity — filters are kept', () => {
+  const save = (filters: object) => sessionStorage.setItem('ft_filters_activity', JSON.stringify(filters))
+  const chip = (name: string) => screen.queryByRole('button', { name })
+  const typeChip = () => chip('Type: Deposit, edit filter')
+  const accountChip = () => chip('Account: Demo Broker, edit filter')
+
+  it('when you leave the page and come back', () => {
+    renderAt('/activity')
+    fireEvent.click(screen.getByRole('button', { name: 'Filter transactions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Deposit' }))
+    cleanup()
+    renderAt('/activity')
+    expect(typeChip()).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Type filter' }))
+    cleanup()
+    renderAt('/activity')
+    expect(typeChip()).toBeNull()
+  })
+
+  it('with the same days in the date filter', () => {
+    save({ from: '2026-02-01', to: '2026-02-03' })
+    renderAt('/activity')
+    expect(screen.getByText('Feb 1 – Feb 3, 2026')).toBeTruthy()
+    expect(shows('+111,00')).toBe(true)
+    expect(JSON.parse(sessionStorage.getItem('ft_filters_activity')!)).toMatchObject({ from: '2026-02-01', to: '2026-02-03' })
+  })
+
+  it('except for what is gone or can’t be read', () => {
+    save({ account: 'gone', types: ['nope'], instruments: ['GONE'], from: 'never' })
+    renderAt('/activity')
+    expect(screen.queryByRole('button', { name: /edit filter/ })).toBeNull()
+    expect(screen.getByText('All Time')).toBeTruthy()
+    expect(shows('+222,00')).toBe(true)
+  })
+
+  it('on a refresh at an account, but a link to an account replaces them', () => {
+    save({ account: 'acc_a', types: ['deposit'] })
+    renderAt('/activity?account=acc_a')
+    expect(typeChip()).toBeTruthy()
+    expect(accountChip()).toBeTruthy()
+    cleanup()
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Link to="/activity?account=acc_a">View all</Link>} />
+          <Route path="/activity" element={<Activity />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByText('View all'))
+    expect(typeChip()).toBeNull()
+    expect(accountChip()).toBeTruthy()
   })
 })
