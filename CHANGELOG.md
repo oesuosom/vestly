@@ -133,6 +133,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rows added up to less than the total below them. The tax is now split by the size of each dividend.
 - **No warning about cash at exactly zero** — the Cash panel could show "−0,00 PLN" in red and say deposits
   were missing, when the amounts simply added up to nothing.
+- **Small crypto amounts are no longer rounded so roughly** — Portfolio and Activity showed 0,0015 as 0,002.
+  Both now show quantities to four decimal places, like the account page and the holding's panel.
 
 ## [0.0.9] — 2026-12-24
 

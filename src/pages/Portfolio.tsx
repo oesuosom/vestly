@@ -100,7 +100,7 @@ function buildColumns(transactions: Transaction[]) {
           <span
             className="text-sm tracking-tight text-foregroundMuted tabular-nums lining-nums"
           >
-            {formatQuantity(qty, 3)}
+            {formatQuantity(qty)}
           </span>
         )
       },

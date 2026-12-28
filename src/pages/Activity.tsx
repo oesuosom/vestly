@@ -525,7 +525,7 @@ export function Activity() {
                       {accountNames[t.accountId] ?? t.accountId}
                     </td>
                     <td className="w-[120px] px-4 py-2 text-right text-sm tracking-tight text-foregroundMuted tabular-nums lining-nums" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-                      {t.quantity != null ? formatQuantity(t.quantity, 3) : <span className="opacity-50 dark:opacity-100">—</span>}
+                      {t.quantity != null ? formatQuantity(t.quantity) : <span className="opacity-50 dark:opacity-100">—</span>}
                     </td>
                     <td className="pl-4 pr-0 py-2 text-right whitespace-nowrap">
                       <span

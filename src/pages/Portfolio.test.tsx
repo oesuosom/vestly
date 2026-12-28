@@ -32,6 +32,16 @@ describe('Portfolio — allocation toggle', () => {
   })
 })
 
+describe('Portfolio — quantities', () => {
+  it('shows a small amount to four places, as the holding panel does', () => {
+    const [holding] = account.holdings
+    account.holdings = [{ ...holding, category: 'crypto', quantity: 0.0015 }]
+    render(<MemoryRouter><Portfolio /></MemoryRouter>)
+    account.holdings = [holding]
+    expect(screen.getByText('0,0015')).toBeTruthy()
+  })
+})
+
 describe('Portfolio — rebalancing alert', () => {
   // The account holds one stock, so stocks are at 100%.
   const renderWithTarget = (target: number) => {
