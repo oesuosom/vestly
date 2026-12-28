@@ -161,7 +161,8 @@ export function ContributionsSettingsPage() {
   const { limits: official, status } = useOfficialLimits(currentYear)
 
   function update(change: (prev: ContributionTracking) => ContributionTracking) {
-    const updated = { ...change(contributions), updatedAt: new Date().toISOString() }
+    // From what is stored now: another tab may have saved a limit since this page opened.
+    const updated = { ...change(getStore().contributions), updatedAt: new Date().toISOString() }
     saveContributions(updated)
     setContributions(updated)
   }

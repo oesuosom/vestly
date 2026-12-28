@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reopen the position and close it again.
 - **Filtering Activity by an instrument shows everything about it** — the filter left out its dividends,
   taxes and fees, so "Dividends earned" said 0 PLN. They now stay in the list and in the cards above it.
+- **Contribution Limits show the current numbers** — after an import, reopening Settings on that page still
+  showed the old amounts paid in. It now reads them each time Settings opens. Changing a limit also no
+  longer undoes one you changed in another tab.
 
 ## [0.0.9] — 2026-12-24
 
