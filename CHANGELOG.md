@@ -146,6 +146,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against both, so the one you still have went missing. It now counts only against the one you closed.
 - **Changing a ticker on the account page gets the new price** — an edit from the table's menu kept the old
   stock's price until the next refresh. It now asks for the new one right away, like the holding's panel.
+- **The account page says when prices couldn't be updated** — refreshing them there stopped without a word,
+  so old prices looked new. It now shows the same message as Settings, with Retry, or says which price
+  providers are off. The same goes for a price that's asked for after an edit in the table.
 
 ## [0.0.9] — 2026-12-24
 
