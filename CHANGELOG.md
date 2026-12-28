@@ -112,6 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   earlier dividends moved to the new holding, which could show a large return on its first day. Each
   dividend now stays with the holding you had when it was paid. Holdings already affected are put right
   when Vestly opens.
+- **Closing a stock you bought again adds the sale to Cash** — if you had once added the stock by hand and
+  closed it, a later sale of shares bought through XTB never reached Cash, which stayed too low by the
+  whole amount. Only what paid for the shares you're selling counts now. For a sale already recorded,
+  reopen the position and close it again.
 
 ## [0.0.9] — 2026-12-24
 

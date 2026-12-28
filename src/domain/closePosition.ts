@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { Account, Holding, StockSplit, Transaction } from '@/types'
 import { affectsCash, positionKey, resolveTransactionTicker } from './calculations'
-import { QUANTITY_EPSILON, walkClosingSales, walkPosition, walkSales, type SaleResult } from './position'
+import { openPosition, QUANTITY_EPSILON, walkClosingSales, walkPosition, walkSales, type SaleResult } from './position'
 import { NO_SPLITS, splitFactorAfter, splitsOf, type SplitBook } from './splits'
 import { pairTradeFees } from './tradeFees'
 
@@ -139,14 +139,16 @@ export function latestCloseDate(earliest: string, today: string): string {
  * credited for units whose cost was never debited.
  *
  * True when the account has a Cash row (not crypto), every buy and transfer in
- * of the position up to the sale moves cash (`affectsCash`: in practice
- * imported XTB trades), and they cover the whole quantity sold, so no buy had
- * to be filled in. Bonds, eMakler holdings, crypto and holdings entered by
- * hand — even inside an XTB account — leave Cash unchanged.
+ * behind the units sold moves cash (`affectsCash`: in practice imported XTB
+ * trades), and they cover the whole quantity sold, so no buy had to be filled
+ * in. Those are the ones since the position last stood empty: what paid for an
+ * earlier round, sold out since, says nothing about this one. Bonds, eMakler
+ * holdings, crypto and holdings entered by hand — even inside an XTB account —
+ * leave Cash unchanged.
  */
-function closeAddsToCash(account: Account, positionInflows: Transaction[], filledInBuy: boolean): boolean {
+function closeAddsToCash(account: Account, inflows: Transaction[], filledInBuy: boolean): boolean {
   if (account.type === 'crypto' || filledInBuy) return false
-  return positionInflows.length > 0 && positionInflows.every(affectsCash)
+  return inflows.length > 0 && inflows.every(affectsCash)
 }
 
 /**
@@ -175,6 +177,7 @@ export function planClose(
 ): ClosePlan {
   const key = holdingPositionKey(holding)
   const rows = positionRows(transactions, account.id, key)
+  const upToSale = rows.filter((t) => t.date.slice(0, 10) <= input.date)
   const tradeFees = pairTradeFees(transactions)
   const stockSplits = splitsOf(splits, key)
 
@@ -187,7 +190,6 @@ export function planClose(
     filledInBuy = accounted.filledInBuy
     quantity = accounted.remaining
   } else {
-    const upToSale = rows.filter((t) => t.date.slice(0, 10) <= input.date)
     const held = walkPosition(upToSale, tradeFees, stockSplits)
     const missing = holding.quantity - held.quantity
     // Sales after the purchase date that the log can't explain took units too.
@@ -199,7 +201,7 @@ export function planClose(
       : null
   }
 
-  const inflows = rows.filter((t) => t.date.slice(0, 10) <= input.date && (t.type === 'buy' || t.type === 'receive'))
+  const inflows = openPosition(upToSale, tradeFees, stockSplits)?.inflows ?? []
   const addsToCash = closeAddsToCash(account, inflows, filledInBuy !== null)
   const proceedsPLN = closeProceeds(holding, input)
 

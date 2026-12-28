@@ -256,6 +256,51 @@ describe('Close position — a rebuy after the close', () => {
   })
 })
 
+describe('Close position — Cash, for a stock sold out and bought again', () => {
+  const deposit = makeTransaction({ type: 'deposit', date: '2026-01-02', amountPLN: 5000, source: 'xtb_import' })
+  const cdr = (id: string, purchaseDate: string) => holding({ id, name: 'CD Projekt', ticker: 'CDR', quantity: 10, purchasePrice: 100, purchaseDate })
+  const buy = (fields: Partial<Transaction>) => makeTransaction({ type: 'buy', amountPLN: -1000, quantity: 10, ticker: 'CDR', source: 'xtb_import', ...fields })
+
+  // Entered by hand and closed: Vestly fills in a buy that never touched Cash.
+  const byHand = cdr('by-hand', '2026-01-05')
+  const { after: firstRound } = close(byHand, account('brokerage', [byHand]), [deposit], 1200, 0, '2026-02-01')
+  const again = cdr('again', '2026-02-10')
+  const acc = account('brokerage', [again])
+
+  it('adds the sale when these shares were paid from Cash, whatever paid for the earlier ones', () => {
+    const log = [...firstRound, buy({ date: '2026-02-10' })]
+    const { plan, after } = close(again, acc, log, 1500, 0)
+    expect(plan.addsToCash).toBe(true)
+    // 5 000 deposit − 1 000 buy = 4 000, + 1 500 sale.
+    expect(computeAccountCashBalance(log, TEST_ACCOUNT_ID)).toBe(4000)
+    expect(computeAccountCashBalance(after, TEST_ACCOUNT_ID)).toBe(5500)
+  })
+
+  it('does the same for the rest, after an import sold part of them', () => {
+    const partSold = makeTransaction({ type: 'sell', date: '2026-02-20', amountPLN: 600, quantity: 4, ticker: 'CDR', source: 'xtb_import' })
+    const log = [...firstRound, buy({ date: '2026-02-10' }), partSold]
+    const plan = planClose(again, acc, log, { date: '2026-03-10', saleAmountPLN: 900, feePLN: 0 }, NOW, [partSold])
+    expect(plan.sale.quantity).toBe(6)
+    expect(plan.addsToCash).toBe(true)
+  })
+
+  it('leaves Cash alone when these shares weren’t paid from it, though the earlier ones were', () => {
+    const sold = makeTransaction({ type: 'sell', date: '2026-02-01', amountPLN: 1200, quantity: 10, ticker: 'CDR', source: 'xtb_import' })
+    const log = [deposit, buy({ date: '2026-01-05' }), sold, buy({ date: '2026-02-10', source: 'emakler_import' })]
+    expect(close(again, acc, log, 1500, 0).plan.addsToCash).toBe(false)
+  })
+
+  it('leaves Cash alone when only some of these shares were paid from it, even after a partial sale', () => {
+    const log = [
+      ...firstRound,
+      buy({ date: '2026-02-10', source: 'emakler_import' }),
+      makeTransaction({ type: 'sell', date: '2026-02-15', amountPLN: 600, quantity: 5, ticker: 'CDR', source: 'emakler_import' }),
+      buy({ date: '2026-02-20', quantity: 5, amountPLN: -500 }),
+    ]
+    expect(close(again, acc, log, 1500, 0).plan.addsToCash).toBe(false)
+  })
+})
+
 describe('findSharedPositionHolding', () => {
   const a = holding({ id: 'a', name: 'Apple', ticker: 'AAPL', quantity: 1, purchasePrice: 1 })
   const b = holding({ id: 'b', name: 'Apple (2nd lot)', ticker: 'aapl', quantity: 1, purchasePrice: 1 })

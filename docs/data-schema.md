@@ -139,7 +139,8 @@ filledInBuy    = holding.quantity − units the log holds at the sale date
                  + units sold since purchaseDate that the log can't explain, at purchasePrice,
                  dated purchaseDate, affectsCash: false     // only when the log is short
 sale.affectsCash = account is not crypto ∧ no buy was filled in
-                 ∧ every buy/receive of the position up to the sale has affectsCash
+                 ∧ every buy/receive since the position last stood empty, up to the sale, has affectsCash
+                 // an earlier round, already sold out, doesn't count
 closedRow.profit = the sale's own entry in the position walk (walkSales) — the same number
                    it adds to realizedPnL; closedRow.% = profit / cost of the units it removed
 
