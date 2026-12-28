@@ -22,9 +22,10 @@ function getPriceAt(prices: HoldingPricePoint[], date: string): number | undefin
 
 /**
  * Straight line from the purchase price on the purchase date to the current
- * price on `end` — today for an open holding, the close date for a closed one
- * (whose current price is the last one known before it was sold), and the day its
- * series starts for crypto (whose current price is then the first in the series).
+ * price on `end` — the day its price series starts when it has one (the current
+ * price is then the first in the series), and otherwise today for an open
+ * holding, or the close date for a closed one (whose current price is the last
+ * one known before it was sold).
  */
 function getInterpolatedPrice(
   holding: { purchasePrice: number; currentPrice: number; purchaseDate: string },
@@ -60,10 +61,10 @@ export type PortfolioDayValue =
 /**
  * Compute the total portfolio value for a given date.
  * Uses cached market prices when available, falls back to linear interpolation per holding.
- * Crypto before its price series starts (CoinGecko only goes back a year) is a
- * straight line from its purchase price to the first price in the series, so
- * the day isn't a total without it. Crypto with no series yet (still loading)
- * is left out until it arrives.
+ * A holding before its price series starts (CoinGecko, for one, only goes back a
+ * year) is a straight line from its purchase price to the first price in the
+ * series, so the day isn't a total without it and the line has no jump there.
+ * Crypto with no series yet (still loading) is left out until it arrives.
  * A holding's units on the day come from `accountQuantitiesAtDate`: its rows,
  * counted once per position even when several lots share a ticker.
  * Closed holdings count on the days before their close date, the same way, except that
@@ -108,17 +109,18 @@ export function portfolioDayValue(
     let price = series ? getPriceAt(series, date) : undefined
     if (price !== undefined) {
       // A market price (or a bond's straight-line series): nothing to mark.
+    } else if (series && (!holding.closedAt || series[0].date < holding.closedAt)) {
+      // To where the real prices start, so the line meets them without a jump.
+      price = getInterpolatedPrice({ ...holding, currentPrice: series[0].pricePLN }, date, parseISO(series[0].date))
+      if (marketPriced) markEstimated(series[0].date)
     } else if (holding.closedAt) {
       price = getInterpolatedPrice(holding, date, parseISO(holding.closedAt))
       if (marketPriced) markEstimated(series?.[0].date)
     } else if (holding.category === 'crypto') {
-      // No series yet (still loading): left out until it arrives.
-      if (!series) return
-      price = getInterpolatedPrice({ ...holding, currentPrice: series[0].pricePLN }, date, parseISO(series[0].date))
-      markEstimated(series[0].date)
+      return // No series yet (still loading): left out until it arrives.
     } else {
       price = getInterpolatedPrice(holding, date, today)
-      if (marketPriced) markEstimated(series?.[0].date)
+      if (marketPriced) markEstimated(undefined)
     }
 
     total += price * qty

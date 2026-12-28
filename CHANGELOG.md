@@ -140,6 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Closing a position on a day before a stock split** — the sale was saved with today's share count, so its
   profit came out wrong. It's now saved with the shares you had on that day. To correct one you've already
   recorded, reopen the position and close it again.
+- **No false jump where a stock's prices start** — when price history starts later than your purchase, the
+  estimated part of the chart now leads to the first known price for stocks and ETFs too, not just crypto.
 
 ## [0.0.9] — 2026-12-24
 

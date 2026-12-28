@@ -112,6 +112,35 @@ describe('portfolioDayValue — crypto before its price history starts', () => {
   })
 })
 
+describe('portfolioDayValue — a stock whose price history starts after the purchase', () => {
+  // 10 shares bought 1 Jan at 100; prices start on 11 Apr (day 100) at 200, and today it's at 110.
+  const stock = makeHolding({
+    id: 'stock', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity: 10,
+    purchasePrice: 100, currentPrice: 110, purchaseDate: '2026-01-01',
+  })
+  const histories = new Map([['stock', [{ date: '2026-04-11', pricePLN: 200 }]]])
+
+  it('draws the line to the first known price, so nothing jumps where prices start', () => {
+    const open: Account = { ...account, holdings: [stock], closedHoldings: [] }
+    // Up 1 PLN a share each day: 199 the day before prices start, 150 halfway.
+    expect(portfolioDayValue('2026-04-10', [open], [], histories, TODAY))
+      .toEqual({ kind: 'value', value: 1990, estimated: true, pricedFrom: '2026-04-11' })
+    expect(valueAt('2026-04-11', [open], [], histories, TODAY)).toBe(2000)
+    expect(valueAt('2026-02-20', [open], [], histories, TODAY)).toBe(1500)
+  })
+
+  it('does the same for one sold since', () => {
+    const sold: Account = { ...account, holdings: [], closedHoldings: [{ ...stock, closedAt: '2026-05-01' }] }
+    expect(valueAt('2026-04-10', [sold], [], histories, TODAY)).toBe(1990)
+  })
+
+  it('goes to the close date when prices start only after the sale', () => {
+    const sold: Account = { ...account, holdings: [], closedHoldings: [{ ...stock, closedAt: '2026-04-01' }] }
+    // 45 of the 90 days to 1 Apr, from 100 to the last price before the sale, 110.
+    expect(valueAt('2026-02-15', [sold], [], histories, TODAY)).toBe(1050)
+  })
+})
+
 describe('portfolioDayValue — a crypto holding with no series yet', () => {
   it('is left out while its history loads, as before', () => {
     const coin = makeHolding({
