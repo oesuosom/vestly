@@ -273,8 +273,8 @@ export type OpenPosition = {
   averageCostPLN: number
   /** YYYY-MM-DD of the first buy or receive since the position last stood empty: when the units held were bought. */
   openedOn: string
-  /** How many buys and receives came in since then. */
-  inflows: number
+  /** The buys and receives since then, oldest first. */
+  inflows: Transaction[]
 }
 
 /**
@@ -282,30 +282,29 @@ export type OpenPosition = {
  * and the day of the first inflow since the position last stood empty (a
  * position sold out and bought again dates from the new buy). Null when
  * nothing is held. Takes the same input as {@link walkPosition}. Used to turn a
- * broker's trade history into a holding (XTB, eMakler).
+ * broker's trade history into a holding (XTB, eMakler), and to tell what paid
+ * for the units a close sells.
  */
 export function openPosition(
   transactions: Transaction[],
   tradeFees: TradeFees = NO_FEES,
   splits: readonly StockSplit[] = NO_SPLITS,
 ): OpenPosition | null {
-  const round: { openedBy: Transaction | null; inflows: number } = { openedBy: null, inflows: 0 }
+  let inflows: Transaction[] = []
   const { quantity, averageCostPLN } = walk(
     transactions,
     tradeFees,
     splits,
     undefined,
     () => {
-      round.openedBy = null
-      round.inflows = 0
+      inflows = []
     },
     (t) => {
-      round.openedBy ??= t
-      round.inflows++
+      inflows.push(t)
     },
   )
-  if (quantity === 0 || !round.openedBy) return null
-  return { quantity, averageCostPLN, openedOn: round.openedBy.date.slice(0, 10), inflows: round.inflows }
+  if (quantity === 0) return null
+  return { quantity, averageCostPLN, openedOn: transactionDay(inflows[0]), inflows }
 }
 
 function walk(

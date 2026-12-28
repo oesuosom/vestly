@@ -460,13 +460,14 @@ describe('walkClosingSales', () => {
 })
 
 describe('openPosition', () => {
-  it('gives the units held, their average cost, the first buy’s day and the buy count', () => {
+  it('gives the units held, their average cost, the first buy’s day and the buys', () => {
     const held = openPosition([
       tx('buy', '2026-01-05', 10, -1000),
       tx('buy', '2026-02-02', 10, -1500),
       tx('sell', '2026-02-03', 5, 900),
     ])
-    expect(held).toEqual({ quantity: 15, averageCostPLN: 125, openedOn: '2026-01-05', inflows: 2 })
+    expect(held).toMatchObject({ quantity: 15, averageCostPLN: 125, openedOn: '2026-01-05' })
+    expect(held!.inflows.map((t) => t.date)).toEqual(['2026-01-05', '2026-02-02'])
   })
 
   it('dates a position sold out and bought again from the new buy', () => {
@@ -475,7 +476,8 @@ describe('openPosition', () => {
       tx('sell', '2026-01-20', 10, 1200),
       tx('buy', '2026-02-02', 4, -600),
     ])
-    expect(held).toEqual({ quantity: 4, averageCostPLN: 150, openedOn: '2026-02-02', inflows: 1 })
+    expect(held).toMatchObject({ quantity: 4, averageCostPLN: 150, openedOn: '2026-02-02' })
+    expect(held!.inflows.map((t) => t.date)).toEqual(['2026-02-02'])
   })
 
   it('starts again after a sell-out earlier the same day', () => {
@@ -484,7 +486,8 @@ describe('openPosition', () => {
       tx('sell', '2026-02-02T10:00:00.000Z', 10, 1200),
       tx('buy', '2026-02-02T14:00:00.000Z', 4, -600),
     ])
-    expect(held).toMatchObject({ openedOn: '2026-02-02', inflows: 1 })
+    expect(held!.openedOn).toBe('2026-02-02')
+    expect(held!.inflows.map((t) => t.date)).toEqual(['2026-02-02T14:00:00.000Z'])
   })
 
   it('is null when nothing is held', () => {

@@ -399,7 +399,7 @@ function walkCost(walk: CostWalk, splits: readonly StockSplit[] = []): OrdersCos
     averageCostPLN: held.averageCostPLN,
     averageCostOriginal: heldOriginal.averageCostPLN,
     openedOn: held.openedOn,
-    buys: held.inflows,
+    buys: held.inflows.length,
   }
 }
 

@@ -51,7 +51,7 @@ describe('the position walk with a split', () => {
   })
 
   it('openPosition: what an import turns into a holding is 20 at 50, opened on the buy’s day', () => {
-    expect(openPosition([BUY], undefined, [SPLIT])).toEqual({ quantity: 20, averageCostPLN: 50, openedOn: '2026-01-02', inflows: 1 })
+    expect(openPosition([BUY], undefined, [SPLIT])).toEqual({ quantity: 20, averageCostPLN: 50, openedOn: '2026-01-02', inflows: [BUY] })
   })
 })
 
