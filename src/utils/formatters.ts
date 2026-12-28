@@ -42,11 +42,30 @@ export function formatPercent(value: number, showSign = false, decimals = 1): st
  * e.g. 1 234,5 or 0,00012345
  */
 export function formatQuantity(value: number, maxDecimals = 4): string {
-  const decimals = value < 0.001 ? 8 : maxDecimals
-  const [intPart, decPart] = value.toFixed(decimals).split('.')
+  return formatDecimals(value, value < 0.001 ? 8 : maxDecimals)
+}
+
+/** Polish separators and up to `decimals` places, without trailing zeros. */
+function formatDecimals(value: number, decimals: number): string {
+  const [intPart, decPart = ''] = value.toFixed(decimals).split('.')
   const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
   const trimmedDec = decPart.replace(/0+$/, '')
   return trimmedDec ? `${intFormatted},${trimmedDec}` : intFormatted
+}
+
+/**
+ * Format a quantity for a narrow table column: the bigger it is, the fewer
+ * decimals, so it stays on one line. Whole numbers under a million are exact.
+ * e.g. <0,00001 · 0,000123 · 123,4568 · 1 234,57 · 12 346 · 1,23M
+ */
+export function formatQuantityShort(value: number): string {
+  const size = Math.abs(value)
+  if (size > 0 && size < 0.00001) return '<0,00001'
+  if (size < 0.001) return formatDecimals(value, 6)
+  if (size < 1_000) return formatDecimals(value, 4)
+  if (size < 10_000) return formatDecimals(value, 2)
+  if (size < 999_999.5) return formatDecimals(value, 0) // from there on it rounds to a million
+  return `${formatDecimals(value / 1_000_000, size < 1_000_000_000 ? 2 : 0)}M`
 }
 
 /**

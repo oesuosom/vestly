@@ -14,7 +14,7 @@ import { StatCard } from '@/components/ui/StatCard'
 import { StatCardGroup } from '@/components/ui/StatCardGroup'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { formatDate, formatPLNDetail, formatQuantity, formatTooltipDate } from '@/utils/formatters'
+import { formatDate, formatPLNDetail, formatTooltipDate } from '@/utils/formatters'
 import { localDate } from '@/utils/today'
 import { toggled } from '@/utils/toggled'
 import { transactionDay } from '@/domain/transactionDay'
@@ -24,6 +24,7 @@ import type { Account, Holding, Transaction, TransactionType } from '@/types'
 import { holdingOnlyFrom } from '@/domain/holdingDeletion'
 import { holdingsCheckNote } from '@/features/import/holdingsCheckApply'
 import { isAdjustmentRow } from '@/importers/revolutStatementImport'
+import { Quantity } from '@/components/ui/Quantity'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { upsertSyntheticCashHolding } from '@/domain/holdings'
 import {
@@ -525,7 +526,7 @@ export function Activity() {
                       {accountNames[t.accountId] ?? t.accountId}
                     </td>
                     <td className="w-[120px] px-4 py-2 text-right text-sm tracking-tight text-foregroundMuted tabular-nums lining-nums" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-                      {t.quantity != null ? formatQuantity(t.quantity, 3) : <span className="opacity-50 dark:opacity-100">—</span>}
+                      {t.quantity != null ? <Quantity value={t.quantity} /> : <span className="opacity-50 dark:opacity-100">—</span>}
                     </td>
                     <td className="pl-4 pr-0 py-2 text-right whitespace-nowrap">
                       <span

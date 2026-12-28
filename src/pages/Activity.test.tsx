@@ -87,6 +87,20 @@ describe('Activity — ?account=', () => {
   })
 })
 
+describe('Activity — quantities', () => {
+  const transactions = portfolio.transactions
+  afterEach(() => { portfolio.transactions = transactions })
+
+  it('shows a small amount to four places, and a long one short with the exact one in a tooltip', () => {
+    const buy = (id: string, quantity: number): Transaction => ({ ...deposit(id, 'acc_a', -500), type: 'buy', instrument: 'Example Coin', quantity })
+    portfolio.transactions = [buy('b1', 0.0015), buy('b2', 12345.67891)]
+    renderAt('/activity')
+    expect(screen.getByText('0,0015')).toBeTruthy()
+    expect(screen.getByText('12 346')).toBeTruthy()
+    expect(screen.getByRole('tooltip').textContent).toBe('12 345,67891')
+  })
+})
+
 describe('Activity — summary cards', () => {
   const row = (id: string, type: Transaction['type'], amountPLN: number): Transaction => ({ ...deposit(id, 'acc_a', amountPLN), type })
   /** A card's number and unit, found from its label. */

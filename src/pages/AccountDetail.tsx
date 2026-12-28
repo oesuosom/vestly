@@ -21,7 +21,8 @@ import { ChartMessage, MissingHistoryPill, NoPriceHistory, PriceHistoryLoadFaile
 import { buildChartData, rangeFlows, emptyChartMessage, rangeChange, skippedHoldingIds } from '@/components/charts/chartData'
 import { getAccountReturn, getAccountValue, getHoldingValue, getTotalCostBasis, getTotalReturn } from '@/domain/calculations'
 import { describeTransactions, findAccountTransactions } from '@/domain/holdingDeletion'
-import { formatPLN, formatPercent, formatDate, formatQuantity } from '@/utils/formatters'
+import { Quantity } from '@/components/ui/Quantity'
+import { formatPLN, formatPercent, formatDate } from '@/utils/formatters'
 import { accountNameTaken, accountPath, findAccountBySlug } from '@/domain/accountSlugs'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -304,7 +305,7 @@ export function AccountDetail() {
           return (
             <div className="flex flex-col items-end gap-1">
               <p className="text-sm leading-none text-foregroundMuted tabular-nums" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-                {formatQuantity(info.getValue())}
+                <Quantity value={info.getValue()} />
               </p>
               <p className="text-xs leading-none text-accent">{h.category === 'stock' || h.category === 'etf' ? 'shares' : h.category === 'crypto' ? 'coins' : 'units'}</p>
             </div>
