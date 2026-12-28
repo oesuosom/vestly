@@ -108,7 +108,8 @@ export function affectsCash(t: Transaction): boolean {
 
 /**
  * The uninvested cash in an account, in PLN: the signed sum of `amountPLN`
- * over the account's transactions that move cash (see `affectsCash`).
+ * over the account's transactions that move cash (see `affectsCash`), to the
+ * grosz: adding fractions can leave a balance of 0 a hair below it.
  *
  * With `onOrBefore` (`yyyy-MM-dd`), only transactions dated that day or
  * earlier count — the balance the chart shows for that day.
@@ -118,14 +119,15 @@ export function computeAccountCashBalance(
   accountId: string,
   onOrBefore?: string,
 ): number {
-  return transactions
+  const sum = transactions
     .filter(
       (t) =>
         t.accountId === accountId &&
         affectsCash(t) &&
         (onOrBefore === undefined || t.date.slice(0, 10) <= onOrBefore),
     )
-    .reduce((sum, t) => sum + t.amountPLN, 0)
+    .reduce((total, t) => total + t.amountPLN, 0)
+  return Math.round(sum * 100) / 100 || 0 // never -0
 }
 
 function sumByType(transactions: Transaction[], type: TransactionType): number {
