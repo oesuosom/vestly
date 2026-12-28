@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
+import { saveAccounts, saveContributions, saveTransactions } from '@/storage/portfolioStore'
+import { makeAccount, makeDeposit, TEST_NOW } from '@/test/builders'
 
 vi.mock('@/context/SettingsContext', () => ({
   useSettings: () => ({
@@ -120,5 +122,30 @@ describe('SettingsDialog — Account page', () => {
     render(<SettingsDialog isOpen onClose={() => {}} />)
     expect(screen.getByRole('button', { name: 'Change photo' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remove photo' })).toBeTruthy()
+  })
+})
+
+describe('SettingsDialog — Contributions page', () => {
+  it('shows the current amounts and limits each time the dialog opens', () => {
+    const thisYear = `${new Date().getFullYear()}`
+    const deposit = (amountPLN: number) => makeDeposit({ date: `${thisYear}-01-01`, amountPLN })
+    const limit = (limitPLN: number) => saveContributions({ ike: [{ year: Number(thisYear), limit: limitPLN }], ikze: [], updatedAt: TEST_NOW })
+    const limitField = () => screen.getByLabelText<HTMLInputElement>('IKE limit (PLN)').value
+    localStorage.clear()
+    saveAccounts([makeAccount({ type: 'ike' })])
+    saveTransactions([deposit(5000)])
+    limit(20_000)
+
+    const { rerender } = render(<SettingsDialog isOpen page="contributions" onClose={() => {}} />)
+    expect(screen.getByText('5 000 /')).toBeTruthy()
+    expect(limitField()).toBe('20 000')
+
+    rerender(<SettingsDialog isOpen={false} onClose={() => {}} />)
+    saveTransactions([deposit(5000), deposit(7000)])
+    limit(25_000)
+    // Reopened on the last page viewed.
+    rerender(<SettingsDialog isOpen onClose={() => {}} />)
+    expect(screen.getByText('12 000 /')).toBeTruthy()
+    expect(limitField()).toBe('25 000')
   })
 })

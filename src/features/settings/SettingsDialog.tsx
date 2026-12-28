@@ -28,8 +28,10 @@ function SettingsContent({ isOpen, page, onClose }: SettingsDialogProps) {
   // Jump to the requested page each time the dialog opens — adjusted during
   // render (store-previous-value pattern) so the old page never paints.
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
+  const [timesOpened, setTimesOpened] = useState(0)
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen)
+    if (isOpen) setTimesOpened(timesOpened + 1)
     if (isOpen && page) setActivePage(page)
   }
 
@@ -79,7 +81,8 @@ function SettingsContent({ isOpen, page, onClose }: SettingsDialogProps) {
         <div className="flex-1 h-full p-[6px]">
           {activePage === 'account' && <AccountSettingsPage />}
           {activePage === 'general' && <GeneralSettingsPage />}
-          {activePage === 'contributions' && <ContributionsSettingsPage />}
+          {/* It reads storage once, when it mounts, and the dialog stays mounted while closed: the key makes it read again on each opening. */}
+          {activePage === 'contributions' && <ContributionsSettingsPage key={timesOpened} />}
           {activePage === 'portfolio' && <PortfolioSettingsPage />}
           {activePage === 'backup' && <DataManagementSettingsPage />}
           {activePage === 'market-data' && <MarketDataSettingsPage />}

@@ -111,6 +111,14 @@ describe('ContributionsSettingsPage — official limits (#232)', () => {
     expect(stored().ike).toEqual([])
   })
 
+  it('keeps a limit typed in another tab when a different one changes here', () => {
+    render(<ContributionsSettingsPage />)
+    store({ ike: [{ year: 2026, limit: 20000 }] }) // the other tab
+    type(field('IKZE'), '9000')
+    expect(stored()).toMatchObject({ ike: [{ year: 2026, limit: 20000 }], ikze: [{ year: 2026, limit: 9000 }] })
+    expect(field('IKE').value).toBe('20 000')
+  })
+
   it('does not save the official amount as your own', () => {
     render(<ContributionsSettingsPage />)
     type(field('IKZE'), '11304')
