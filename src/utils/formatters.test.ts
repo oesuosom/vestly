@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPLN, formatPLNDetail, formatMoneyDetail, formatPercent, formatDate, formatMonth } from './formatters'
+import { formatPLN, formatPLNDetail, formatMoneyDetail, formatPercent, formatQuantityShort, formatDate, formatMonth } from './formatters'
 
 describe('formatPLN', () => {
   it('formats a plain number with PLN suffix', () => {
@@ -77,6 +77,29 @@ describe('formatPercent', () => {
   it('rounds to one decimal place', () => {
     expect(formatPercent(7.36)).toBe('7,4%')  // rounds up
     expect(formatPercent(7.34)).toBe('7,3%')  // rounds down
+  })
+})
+
+describe('formatQuantityShort', () => {
+  it.each([
+    [0, '0'],
+    [0.0000042, '<0,00001'],
+    [0.00001, '0,00001'],
+    [0.00012345, '0,000123'],
+    [0.0015, '0,0015'],
+    [12.5, '12,5'],
+    [123.45678, '123,4568'],
+    [999.99999, '1 000'],
+    [1234.56789, '1 234,57'],
+    [12345.67891, '12 346'],
+    [123456, '123 456'],
+    [999999.4, '999 999'],
+    [999999.6, '1M'],
+    [1234567.8912, '1,23M'],
+    [1234567890, '1 235M'],
+    [-12345.6, '-12 346'],
+  ])('writes %d as %s', (value, text) => {
+    expect(formatQuantityShort(value)).toBe(text)
   })
 })
 

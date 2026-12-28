@@ -18,13 +18,14 @@ import { useFilterPanel, type FilterPanelState } from '@/hooks/useFilterPanel'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue } from '@/domain/calculations'
 import { colors } from '@/utils/tokens'
-import { formatPLN, formatPercent, formatQuantity } from '@/utils/formatters'
+import { formatPLN, formatPercent } from '@/utils/formatters'
 import { toggled } from '@/utils/toggled'
 import { AllocationDonut } from '@/components/charts/AllocationDonut'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
+import { Quantity } from '@/components/ui/Quantity'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
 import type { AssetCategory, Holding, Transaction } from '@/types'
@@ -100,7 +101,7 @@ function buildColumns(transactions: Transaction[]) {
           <span
             className="text-sm tracking-tight text-foregroundMuted tabular-nums lining-nums"
           >
-            {formatQuantity(qty)}
+            <Quantity value={qty} />
           </span>
         )
       },

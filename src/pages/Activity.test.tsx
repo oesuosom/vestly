@@ -91,10 +91,13 @@ describe('Activity — quantities', () => {
   const transactions = portfolio.transactions
   afterEach(() => { portfolio.transactions = transactions })
 
-  it('shows a small amount to four places, as the holding panel does', () => {
-    portfolio.transactions = [{ ...deposit('b1', 'acc_a', -500), type: 'buy', instrument: 'Example Coin', quantity: 0.0015 }]
+  it('shows a small amount to four places, and a long one short with the exact one in a tooltip', () => {
+    const buy = (id: string, quantity: number): Transaction => ({ ...deposit(id, 'acc_a', -500), type: 'buy', instrument: 'Example Coin', quantity })
+    portfolio.transactions = [buy('b1', 0.0015), buy('b2', 12345.67891)]
     renderAt('/activity')
     expect(screen.getByText('0,0015')).toBeTruthy()
+    expect(screen.getByText('12 346')).toBeTruthy()
+    expect(screen.getByRole('tooltip').textContent).toBe('12 345,67891')
   })
 })
 

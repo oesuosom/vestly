@@ -134,7 +134,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No warning about cash at exactly zero** — the Cash panel could show "−0,00 PLN" in red and say deposits
   were missing, when the amounts simply added up to nothing.
 - **Small crypto amounts are no longer rounded so roughly** — Portfolio and Activity showed 0,0015 as 0,002.
-  Both now show quantities to four decimal places, like the account page and the holding's panel.
+  Both now show up to four decimal places, like the account page and the holding's panel.
+- **Long quantities stay on one line** — in Portfolio, Activity and the account page, the bigger a quantity
+  is, the fewer decimals it shows, and millions are written like 1,23M. Hover over it for the exact number.
 
 ## [0.0.9] — 2026-12-24
 
