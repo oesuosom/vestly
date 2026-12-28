@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { isValid, parseISO } from 'date-fns'
+import { useNavigationType, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { DatePickerInput } from '@/components/ui/DatePickerInput'
 import type { DateRange } from '@/components/ui/DatePickerInput'
@@ -15,6 +16,7 @@ import { StatCardGroup } from '@/components/ui/StatCardGroup'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, formatPLNDetail, formatTooltipDate } from '@/utils/formatters'
+import { loadFilters, savedChoices, saveFilters } from '@/storage/filterStorage'
 import { localDate } from '@/utils/today'
 import { toggled } from '@/utils/toggled'
 import { transactionDay } from '@/domain/transactionDay'
@@ -64,6 +66,18 @@ const TYPE_GROUPS: { types: TransactionType[]; divider: boolean }[] = [
   { types: ['deposit', 'withdrawal', 'dividend', 'withholding_tax', 'interest', 'interest_tax', 'fee'], divider: true },
   { types: ['send', 'receive'], divider: false },
 ]
+
+const TYPES = TYPE_GROUPS.flatMap((g) => g.types)
+
+/** The date filter from its saved days (`YYYY-MM-DD`); none if they can't be read. */
+function savedRange(from: unknown, to: unknown): DateRange | undefined {
+  const day = (value: unknown) => {
+    const date = typeof value === 'string' ? parseISO(value) : undefined
+    return date && isValid(date) ? date : undefined
+  }
+  const start = day(from)
+  return start && { from: start, to: day(to) }
+}
 
 /** The name of the instrument a row is about. Dividends, taxes and fees keep it in the `related…` fields. */
 const instrumentName = (t: Transaction) => t.instrument ?? t.relatedInstrument
@@ -236,28 +250,6 @@ export function Activity() {
     message: '',
   })
 
-  // ── Filter state ──────────────────────
-  const [typeFilter, setTypeFilter] = useState<Set<TransactionType>>(new Set())
-  // `?account=<id>` presets the account filter (the Cash panel links here);
-  // an unknown ID is ignored. Changing or clearing the filter updates the
-  // parameter in place, so a reload doesn't bring back a cleared filter.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [accountFilter, setAccountFilterState] = useState<string>(() => {
-    const preset = searchParams.get('account')
-    return preset && accounts.some((a) => a.id === preset) ? preset : 'all'
-  })
-  const setAccountFilter = useCallback((value: string) => {
-    setAccountFilterState(value)
-    const wanted = value === 'all' ? null : value
-    if (searchParams.get('account') === wanted) return
-    const next = new URLSearchParams(searchParams)
-    if (wanted === null) next.delete('account')
-    else next.set('account', wanted)
-    setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
-  const [instrumentFilter, setInstrumentFilter] = useState<Set<string>>(new Set())
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined)
-
   // accountId → name
   const accountNames = useMemo(() => {
     const map: Record<string, string> = {}
@@ -272,6 +264,45 @@ export function Activity() {
 
   const instrumentKeyOf = useMemo(() => instrumentKeys(transactions), [transactions])
   const instrumentOptions = useMemo(() => [...new Set(instrumentKeyOf.values())].sort(), [instrumentKeyOf])
+
+  // ── Filter state ──────────────────────
+  // `?account=<id>` presets the account filter (the Cash panel links here);
+  // an unknown ID is ignored. Changing or clearing the filter updates the
+  // parameter in place, so a reload doesn't bring back a cleared filter.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigationType = useNavigationType()
+  // Starts from the filters last used in this tab. A link to an account shows
+  // all of its activity, so it replaces them; a refresh or Back (POP) at that
+  // same account keeps them.
+  const [initial] = useState((): Record<string, unknown> & { account: string } => {
+    const isAccount = (id: unknown) => accounts.some((a) => a.id === id)
+    const preset = searchParams.get('account')
+    const saved = loadFilters('activity')
+    if (preset && isAccount(preset) && (navigationType !== 'POP' || saved.account !== preset)) return { account: preset }
+    return { ...saved, account: isAccount(saved.account) ? String(saved.account) : 'all' }
+  })
+  const [accountFilter, setAccountFilterState] = useState<string>(initial.account)
+  const setAccountFilter = useCallback((value: string) => {
+    setAccountFilterState(value)
+    const wanted = value === 'all' ? null : value
+    if (searchParams.get('account') === wanted) return
+    const next = new URLSearchParams(searchParams)
+    if (wanted === null) next.delete('account')
+    else next.set('account', wanted)
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+  const [typeFilter, setTypeFilter] = useState(() => savedChoices(initial.types, TYPES))
+  const [instrumentFilter, setInstrumentFilter] = useState(() => savedChoices(initial.instruments, instrumentOptions))
+  const [dateRange, setDateRange] = useState(() => savedRange(initial.from, initial.to))
+  useEffect(() => {
+    saveFilters('activity', {
+      account: accountFilter,
+      types: [...typeFilter],
+      instruments: [...instrumentFilter],
+      from: dateRange?.from && localDate(dateRange.from),
+      to: dateRange?.to && localDate(dateRange.to),
+    })
+  }, [accountFilter, typeFilter, instrumentFilter, dateRange])
 
   // Holding lookup by ticker / name for HoldingIcon.
   // Name entries prefer holdings that have a ticker set, so a no-ticker duplicate

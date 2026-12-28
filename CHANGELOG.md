@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bonds of the same series, together** — when an account holds a series you bought more than once,
   a bond's Purchase History lists every purchase of it, marks the one you're looking at and adds up the
   series. Click another purchase to open it.
+- **Filters stay where you left them** — the filters on Portfolio and Activity, dates included, were
+  cleared when you refreshed or opened another page. They now last until you close the tab. "View all"
+  in the Cash panel still shows all of that account's activity.
 
 ### Changed
 

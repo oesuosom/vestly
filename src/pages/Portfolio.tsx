@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { FilterItem } from '@/components/ui/FilterItem'
 import { DropdownItem, DropdownMenuGroup } from '@/components/ui/Dropdown'
@@ -17,6 +17,7 @@ import { useSettings } from '@/context/SettingsContext'
 import { useFilterPanel, type FilterPanelState } from '@/hooks/useFilterPanel'
 import { ASSET_CATEGORY_LABELS, assetCategoryOptions } from '@/domain/assetCategories'
 import { getCategoryAllocation, getGroupDrift, getHoldingValue, getTotalReturn, getTotalValue } from '@/domain/calculations'
+import { loadFilters, savedChoices, saveFilters } from '@/storage/filterStorage'
 import { colors } from '@/utils/tokens'
 import { formatPLN, formatPercent } from '@/utils/formatters'
 import { toggled } from '@/utils/toggled'
@@ -292,10 +293,6 @@ export function Portfolio() {
     [groupDrift]
   )
 
-  const [accountFilter, setAccountFilter] = useState<string>('all')
-  const [categoryFilter, setCategoryFilter] = useState<Set<AssetCategory>>(new Set())
-  const [instrumentFilter, setInstrumentFilter] = useState<Set<string>>(new Set())
-
   // Filter panel
   const { panel, filterButtonRef, toggleFilter, openFilterAt, removeFilter } = useFilterPanel<FilterView>()
 
@@ -323,6 +320,15 @@ export function Portfolio() {
       .filter((h) => { if (seen.has(h.name)) return false; seen.add(h.name); return true })
       .map((h) => h.name)
   }, [flatHoldings])
+
+  // Filters, starting from the ones last used in this tab
+  const [saved] = useState(() => loadFilters('portfolio'))
+  const [accountFilter, setAccountFilter] = useState<string>(() => accounts.find((a) => a.id === saved.account)?.id ?? 'all')
+  const [categoryFilter, setCategoryFilter] = useState(() => savedChoices(saved.categories, CATEGORY_OPTIONS.map((o) => o.value)))
+  const [instrumentFilter, setInstrumentFilter] = useState(() => savedChoices(saved.instruments, instrumentOptions))
+  useEffect(() => {
+    saveFilters('portfolio', { account: accountFilter, categories: [...categoryFilter], instruments: [...instrumentFilter] })
+  }, [accountFilter, categoryFilter, instrumentFilter])
 
   // Apply filters, sorted by value descending
   const filteredHoldings = useMemo(() => {
