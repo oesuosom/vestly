@@ -64,6 +64,31 @@ const TYPE_GROUPS: { types: TransactionType[]; divider: boolean }[] = [
   { types: ['send', 'receive'], divider: false },
 ]
 
+/** The name of the instrument a row is about. Dividends, taxes and fees keep it in the `related…` fields. */
+const instrumentName = (t: Transaction) => t.instrument ?? t.relatedInstrument
+const instrumentTicker = (t: Transaction) => (t.ticker ?? t.relatedTicker)?.toUpperCase()
+
+/**
+ * What the Instrument filter lists each row under: its ticker, or else the
+ * ticker another row of the same name has, or else the name. Rows about no
+ * instrument (deposits, interest on cash) are absent.
+ */
+function instrumentKeys(transactions: Transaction[]): Map<string, string> {
+  const tickerOf = new Map<string, string>()
+  for (const t of transactions) {
+    const name = instrumentName(t)?.toLowerCase()
+    const ticker = instrumentTicker(t)
+    if (name && ticker && !tickerOf.has(name)) tickerOf.set(name, ticker)
+  }
+  const keys = new Map<string, string>()
+  for (const t of transactions) {
+    const name = instrumentName(t)
+    const key = instrumentTicker(t) ?? (name && (tickerOf.get(name.toLowerCase()) ?? name))
+    if (key) keys.set(t.id, key)
+  }
+  return keys
+}
+
 type ActivityFilterPanelProps = {
   panel: FilterPanelState<View>
   typeFilter: Set<TransactionType>
@@ -244,14 +269,8 @@ export function Activity() {
     ...accounts.map(acc => ({ value: acc.id, label: acc.name })),
   ], [accounts])
 
-  const instrumentOptions = useMemo(() => {
-    const seen = new Set<string>()
-    for (const t of transactions) {
-      const key = t.ticker?.toUpperCase() ?? t.instrument
-      if (key) seen.add(key)
-    }
-    return [...seen].sort()
-  }, [transactions])
+  const instrumentKeyOf = useMemo(() => instrumentKeys(transactions), [transactions])
+  const instrumentOptions = useMemo(() => [...new Set(instrumentKeyOf.values())].sort(), [instrumentKeyOf])
 
   // Holding lookup by ticker / name for HoldingIcon.
   // Name entries prefer holdings that have a ticker set, so a no-ticker duplicate
@@ -295,7 +314,7 @@ export function Activity() {
         if (typeFilter.size > 0 && !typeFilter.has(t.type)) return false
         if (accountFilter !== 'all' && t.accountId !== accountFilter) return false
         if (instrumentFilter.size > 0) {
-          const key = t.ticker?.toUpperCase() ?? t.instrument
+          const key = instrumentKeyOf.get(t.id)
           if (!key || !instrumentFilter.has(key)) return false
         }
         // By the stored day, both forms alike ("2026-02-10" and "2026-02-10T23:30:00.000Z").
@@ -304,7 +323,7 @@ export function Activity() {
         return true
       })
       .sort((a, b) => b.date.localeCompare(a.date))
-  }, [transactions, typeFilter, accountFilter, instrumentFilter, dateRange])
+  }, [transactions, typeFilter, accountFilter, instrumentFilter, instrumentKeyOf, dateRange])
 
   // ── Summary (reflects filtered rows) ──
   const summary = useMemo(() => {
@@ -462,10 +481,10 @@ export function Activity() {
               filteredRows.map(t => {
                 // The Revolut statement's 0 PLN rows that bring a coin in line read as what they are.
                 const meta = isAdjustmentRow(t) ? ADJUSTMENT_META : TYPE_META[t.type]
-                const instrument = t.instrument ?? t.relatedInstrument
+                const instrument = instrumentName(t)
                 const note = holdingsCheckNote(t)
-                const ticker = t.ticker ?? t.relatedTicker
-                const holding = (ticker && holdingByKey.get(ticker.toUpperCase()))
+                const ticker = instrumentTicker(t)
+                const holding = (ticker && holdingByKey.get(ticker))
                   ?? (instrument && holdingByKey.get(instrument.toLowerCase()))
                   ?? null
                 const amountColor =

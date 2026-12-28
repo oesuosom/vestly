@@ -136,6 +136,56 @@ describe('Activity — filter panel', () => {
   })
 })
 
+describe('Activity — instrument filter', () => {
+  const row = (id: string, type: Transaction['type'], amountPLN: number, fields: Partial<Transaction> = {}): Transaction =>
+    ({ ...deposit(id, 'acc_a', amountPLN), type, ...fields })
+  const agnc = { instrument: 'AGNC Investment', ticker: 'AGNC' }
+  const ofAgnc = { relatedInstrument: 'AGNC Investment', relatedTicker: 'AGNC' }
+  /** A card's number and unit, found from its label. */
+  const card = (label: string) => screen.getByText(label).parentElement!.nextElementSibling!.textContent
+  /** The instruments the filter lists, in order. */
+  const options = () => screen.getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)
+
+  const before = portfolio.transactions
+  afterEach(() => { portfolio.transactions = before })
+
+  function openInstruments(transactions: Transaction[]) {
+    portfolio.transactions = transactions
+    renderAt('/activity')
+    fireEvent.click(screen.getByRole('button', { name: 'Filter transactions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Instrument' }))
+  }
+
+  it("keeps the stock's dividends, taxes and fees, and leaves the rest out", () => {
+    openInstruments([
+      row('buy', 'buy', -1000, agnc),
+      row('dividend', 'dividend', 50, ofAgnc),
+      row('tax', 'withholding_tax', -7, ofAgnc),
+      row('fee', 'fee', -2, { ...ofAgnc, relatedTicker: 'agnc' }),
+      row('other', 'dividend', 300, { relatedInstrument: 'Example Corp', relatedTicker: 'EXMP' }),
+      row('deposit', 'deposit', 5000),
+    ])
+    expect(options()).toEqual(['AGNC', 'EXMP'])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'AGNC' }))
+    expect(card('Activities')).toBe('4')
+    expect(card('Dividends earned')).toBe('43PLN')
+    expect(card('Fees & Taxes')).toBe('9PLN')
+    expect(card('Invested')).toBe('1 000PLN')
+  })
+
+  it('files a row that has only the name under the ticker other rows of that name have', () => {
+    openInstruments([
+      row('fee', 'fee', -2, { relatedInstrument: 'AGNC Investment' }),
+      row('old buy', 'buy', -500, { instrument: 'AGNC investment' }),
+      row('buy', 'buy', -1000, agnc),
+      row('unknown', 'buy', -100, { instrument: 'Example Corp' }),
+    ])
+    expect(options()).toEqual(['AGNC', 'Example Corp'])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'AGNC' }))
+    expect(card('Activities')).toBe('3')
+  })
+})
+
 describe('Activity — filter panel without transactions', () => {
   it("doesn't open with F, as its button is disabled", () => {
     const before = portfolio.transactions

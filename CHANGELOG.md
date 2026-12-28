@@ -116,6 +116,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   closed it, a later sale of shares bought through XTB never reached Cash, which stayed too low by the
   whole amount. Only what paid for the shares you're selling counts now. For a sale already recorded,
   reopen the position and close it again.
+- **Filtering Activity by an instrument shows everything about it** — the filter left out its dividends,
+  taxes and fees, so "Dividends earned" said 0 PLN. They now stay in the list and in the cards above it.
 
 ## [0.0.9] — 2026-12-24
 
