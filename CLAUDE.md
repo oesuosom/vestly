@@ -10,8 +10,9 @@
 - **Check the app with `scripts/browser.mjs`.** `npm run shot -- /portfolio --theme light,dark` takes
   screenshots; import `browse` from it to click through a page. It starts the server, fills in
   made-up data and blocks price requests, so don't write a new setup script or `sleep` for the server.
-- **Run the full check in the background while reading.** Start `npm run check` as a background task
-  and carry on with the review. Don't edit files until it ends, or its result won't match the code.
+- **Run the full check in the background while reading.** When a review needs the full check, start
+  `npm run check` as a background task and carry on with the review. Don't edit files until it ends,
+  or its result won't match the code.
 - **Ask Figma for exact nodes.** Fetch nodes by ID and split big edits into small calls. In scripts,
   set `figma.skipInvisibleInstanceChildren = true`, and don't walk a whole page or use `findAll` on it.
 - **Don't wait on a stuck GitHub connection.** Give `git fetch` and `git pull` a 10-second limit, using
