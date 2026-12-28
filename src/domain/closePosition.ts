@@ -164,7 +164,8 @@ function closeAddsToCash(account: Account, inflows: Transaction[], filledInBuy: 
  * units left after them, on or after the last of them.
  *
  * `splits`: the stocks' splits. The holding's quantity is in today's share
- * count, so the walk counts older rows in it too (#124).
+ * count, so the walk counts older rows in it too (#124). The rows it adds are
+ * in the share count of their own day, as an import's are.
  */
 export function planClose(
   holding: Holding,
@@ -204,6 +205,7 @@ export function planClose(
   const inflows = openPosition(upToSale, tradeFees, stockSplits)?.inflows ?? []
   const addsToCash = closeAddsToCash(account, inflows, filledInBuy !== null)
   const proceedsPLN = closeProceeds(holding, input)
+  const soldQuantity = quantity / splitFactorAfter(stockSplits, input.date)
 
   const sale: Transaction = {
     id: uuidv4(),
@@ -217,8 +219,8 @@ export function planClose(
     instrument: holding.name,
     ticker: holding.ticker,
     exchange: holding.exchange,
-    quantity,
-    pricePerUnitPLN: quantity > 0 ? proceedsPLN / quantity : 0,
+    quantity: soldQuantity,
+    pricePerUnitPLN: soldQuantity > 0 ? proceedsPLN / soldQuantity : 0,
     ...(input.feePLN > 0 && { feePLN: input.feePLN }),
     relatedHoldingId: holding.id,
     externalId: saleExternalId(holding.id),

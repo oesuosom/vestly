@@ -137,6 +137,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Both now show up to four decimal places, like the account page and the holding's panel.
 - **Long quantities stay on one line** — in Portfolio, Activity and the account page, the bigger a quantity
   is, the fewer decimals it shows, and millions are written like 1,23M. Hover over it for the exact number.
+- **Closing a position on a day before a stock split** — the sale was saved with today's share count, so its
+  profit came out wrong. It's now saved with the shares you had on that day. To correct one you've already
+  recorded, reopen the position and close it again.
 
 ## [0.0.9] — 2026-12-24
 

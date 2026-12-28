@@ -108,6 +108,31 @@ describe('realized gains and Closed positions with a split', () => {
     // Walked again from the log, it still sells exactly what was held.
     expect(walkPosition(plan.transactions, undefined, [SPLIT])).toMatchObject({ quantity: 0, unexplainedQuantity: 0 })
   })
+
+  it.each([
+    ['imported', [BUY]],
+    ['entered by hand', []],
+  ])('Close position dated before the split saves the sale in the old share count (%s)', (_, log) => {
+    // The 20 held today were 10 on 5 Jan, the day before the split. Sold for 1,100 less a 10 fee.
+    const plan = planClose(holding(), account(), log, { date: '2026-01-05', saleAmountPLN: 1110, feePLN: 10 }, NOW, [], BOOK)
+    expect(plan.sale).toMatchObject({ quantity: 10, amountPLN: 1100, pricePerUnitPLN: 110 })
+    expect(plan.result).toMatchObject({ proceedsPLN: 1100, costPLN: 1000, profitPLN: 100 })
+    expect(walkPosition([...log, ...plan.transactions], undefined, [SPLIT])).toMatchObject({ quantity: 0, unexplainedQuantity: 0 })
+  })
+
+  it('Close position on the split’s own day sells today’s share count', () => {
+    const plan = planClose(holding(), account(), [BUY], { date: SPLIT.date, saleAmountPLN: 1100, feePLN: 0 }, NOW, [], BOOK)
+    expect(plan.sale.quantity).toBe(20)
+    expect(plan.result.profitPLN).toBe(100)
+  })
+
+  it('marking the rest as sold, after an upload’s sale, both before the split', () => {
+    // 4 of the 10 sold on 3 Jan for 440, the other 6 on 5 Jan for 660.
+    const part = row('sell', '2026-01-03T10:00:00.000Z', 4, 440)
+    const plan = planClose(holding(), account(), [BUY, part], { date: '2026-01-05', saleAmountPLN: 660, feePLN: 0 }, NOW, [part], BOOK)
+    expect(plan.sale.quantity).toBe(6)
+    expect(plan.result).toMatchObject({ costPLN: 600, profitPLN: 60 })
+  })
 })
 
 describe('buildSplitBook', () => {
