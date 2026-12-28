@@ -154,6 +154,8 @@ closedRow.profit = every sale since the position last opened, summed (walkClosin
 // Chart, closed holdings
 value(h, d) counts only while d < h.closedAt; without cached prices it is interpolated
 from purchasePrice at purchaseDate to currentPrice at closedAt (crypto included).
+// A holding whose cached prices start after its purchase, open or closed, is interpolated
+// to the first of them on the days before.
 // A position the log shows sold out that no holding stands for (a stock sold before the first
 // XTB import) counts the same way, from its cost to its sale price (domain/soldPositions.ts, not saved).
 
