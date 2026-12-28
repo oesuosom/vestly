@@ -59,7 +59,7 @@ function overlayRoots() {
 
 describe('HoldingSlidePanel', () => {
   it('leaves the panel reachable while open', () => {
-    render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={holding} isOpen onClose={() => {}} />)
     const { panel, backdrop } = overlayRoots()
     expect(panel.hasAttribute('inert')).toBe(false)
     expect(backdrop.hasAttribute('inert')).toBe(false)
@@ -67,15 +67,15 @@ describe('HoldingSlidePanel', () => {
 
   it('closes with the header button, found by its accessible name', () => {
     const onClose = vi.fn()
-    render(<HoldingSlidePanel holding={holding} isOpen onClose={onClose} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={holding} isOpen onClose={onClose} />)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the closed panel rendered but inert', () => {
-    const { rerender } = render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
+    const { rerender } = render(<HoldingSlidePanel onSelect={() => {}} holding={holding} isOpen onClose={() => {}} />)
     // The parent clears the holding and closes at the same time.
-    rerender(<HoldingSlidePanel holding={null} isOpen={false} onClose={() => {}} />)
+    rerender(<HoldingSlidePanel onSelect={() => {}} holding={null} isOpen={false} onClose={() => {}} />)
 
     const { panel, backdrop } = overlayRoots()
     expect(panel.hasAttribute('inert')).toBe(true)
@@ -93,7 +93,7 @@ function Row({ open, onClose = () => {} }: { open: boolean; onClose?: () => void
   return (
     <>
       <button>Test Holding row</button>
-      <HoldingSlidePanel holding={open ? holding : null} isOpen={open} onClose={onClose} />
+      <HoldingSlidePanel onSelect={() => {}} holding={open ? holding : null} isOpen={open} onClose={onClose} />
     </>
   )
 }
@@ -108,7 +108,7 @@ describe('HoldingSlidePanel — announced as a dialog, keeping keyboard focus (#
   }
 
   it('is a modal dialog named by the holding', () => {
-    render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={holding} isOpen onClose={() => {}} />)
     expect(screen.getByRole('dialog', { name: 'Test Holding' }).getAttribute('aria-modal')).toBe('true')
   })
 
@@ -164,7 +164,7 @@ describe('HoldingSlidePanel — a closed holding', () => {
   it('is read-only: what the sale realized, its transactions, and Reopen and Delete', () => {
     portfolio.accounts = [account([])]
     portfolio.transactions = log
-    render(<HoldingSlidePanel holding={closed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={closed} isOpen onClose={() => {}} />)
 
     expect(screen.getByText('10 Mar 2026')).toBeTruthy()
     expect(screen.getByText('After a 10,00 PLN fee')).toBeTruthy()
@@ -182,7 +182,7 @@ describe('HoldingSlidePanel — a closed holding', () => {
     const rebuy = { ...holding, id: 'h2', name: 'Test Holding (rebuy)', ticker: 'TST' }
     portfolio.accounts = [account([rebuy])]
     portfolio.transactions = log
-    render(<HoldingSlidePanel holding={closed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={closed} isOpen onClose={() => {}} />)
 
     expect(screen.getByText('Reopen is unavailable while Test Holding (rebuy) is open in this account.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Reopen' }) as HTMLButtonElement).disabled).toBe(true)
@@ -215,7 +215,7 @@ describe('HoldingSlidePanel — the Cash row', () => {
     }
     render(
       <MemoryRouter initialEntries={['/accounts/demo-broker']}>
-        <HoldingSlidePanel holding={cash} isOpen onClose={() => {}} />
+        <HoldingSlidePanel onSelect={() => {}} holding={cash} isOpen onClose={() => {}} />
         <Where />
       </MemoryRouter>,
     )
@@ -374,7 +374,7 @@ describe('HoldingSlidePanel — the Cash row', () => {
   })
 
   it('leaves a real holding its actions', () => {
-    render(<HoldingSlidePanel holding={holding} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={holding} isOpen onClose={() => {}} />)
     expect(actions()).toEqual(['Edit', 'Close Position', 'Delete'])
   })
 })
@@ -385,7 +385,7 @@ describe('HoldingSlidePanel — price provider off', () => {
 
   it('says the price isn’t updated and hides Refresh Price while Yahoo and EODHD are off, key or not', () => {
     settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: 'fake-eodhd' }
-    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={listed} isOpen onClose={() => {}} />)
     expect(screen.getByText('This price isn’t updated automatically')).toBeTruthy()
     expect(screen.getByText('Yahoo Finance and EODHD are off, so the current price is the last one you entered or imported.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Refresh Price' })).toBeNull()
@@ -393,33 +393,33 @@ describe('HoldingSlidePanel — price provider off', () => {
 
   it('shows Refresh Price and no warning with Yahoo on and EODHD off', () => {
     settings.exchangeRateProvider = { id: 'yahoo', enabled: true }
-    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={listed} isOpen onClose={() => {}} />)
     expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
     expect(screen.getByRole('button', { name: 'Refresh Price' })).toBeTruthy()
   })
 
   it('names CoinGecko for crypto', () => {
     settings.coinGeckoEnabled = false
-    render(<HoldingSlidePanel holding={coin} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={coin} isOpen onClose={() => {}} />)
     expect(screen.getByText('CoinGecko is off, so the current price is the last one you entered or imported.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Refresh Price' })).toBeNull()
   })
 
   it('shows Refresh Price and no warning while the provider is on', () => {
     settings.priceProvider = { id: 'eodhd', enabled: true, apiKey: 'fake-eodhd' }
-    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={listed} isOpen onClose={() => {}} />)
     expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
     expect(screen.getByRole('button', { name: 'Refresh Price' })).toBeTruthy()
   })
 
   it('crypto refreshes through CoinGecko even with EODHD off', () => {
-    render(<HoldingSlidePanel holding={coin} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={coin} isOpen onClose={() => {}} />)
     expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
     expect(screen.getByRole('button', { name: 'Refresh Price' })).toBeTruthy()
   })
 
   it('shows no warning for a holding nothing can price, like a bond', () => {
-    render(<HoldingSlidePanel holding={{ ...holding, category: 'bond' }} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={{ ...holding, category: 'bond' }} isOpen onClose={() => {}} />)
     expect(screen.queryByText('This price isn’t updated automatically')).toBeNull()
   })
 })
@@ -436,7 +436,7 @@ describe('HoldingSlidePanel — changing the ticker (#183)', () => {
     ]
     const fetchMock = vi.fn(async (_url: unknown) => Response.json({ close: 50 }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={listed} isOpen onClose={() => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByDisplayValue('AAA'), { target: { value: 'NEW' } })
@@ -460,7 +460,7 @@ describe('HoldingSlidePanel — Refresh Price', () => {
     ]
     const fetchMock = vi.fn(async (_url: unknown) => answer())
     vi.stubGlobal('fetch', fetchMock)
-    render(<HoldingSlidePanel holding={listed} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={() => {}} holding={listed} isOpen onClose={() => {}} />)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh Price' })) })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh Price' }).hasAttribute('disabled')).toBe(false))
     return fetchMock.mock.calls.map(([url]) => String(url))
@@ -484,22 +484,53 @@ describe('HoldingSlidePanel — Refresh Price', () => {
 })
 
 describe('HoldingSlidePanel — purchase history', () => {
-  /** The table's rows after its header, each as its cells' text. */
-  function purchases(h: Holding, transactions: Transaction[]) {
-    portfolio.accounts = [makeAccount({ holdings: [h] })]
+  const onSelect = vi.fn()
+
+  /** The table's rows after its header, each as its cells' text. `others` are in the same account. */
+  function purchases(h: Holding, transactions: Transaction[], others: Partial<Account> = {}) {
+    portfolio.accounts = [makeAccount({ ...others, holdings: [h, ...(others.holdings ?? [])] })]
     portfolio.transactions = transactions
-    render(<HoldingSlidePanel holding={h} isOpen onClose={() => {}} />)
+    render(<HoldingSlidePanel onSelect={onSelect} holding={h} isOpen onClose={() => {}} />)
     const table = screen.getByText('Purchase History').parentElement!.querySelector('table')!
     return [...table.querySelectorAll('tr')].slice(1)
       .map((tr) => [...tr.cells].map((c) => c.textContent!.replace(/\s/g, ' ')))
   }
 
-  it('lists only its own purchase for one of two bond lots of a series', () => {
-    const bond = { ticker: 'EDO0535', name: 'EDO0535', category: 'bond' as const, purchasePrice: 100 }
-    const small = makeHolding({ ...bond, quantity: 5, purchaseDate: '2025-05-10' })
-    const big = makeHolding({ ...bond, quantity: 20, purchaseDate: '2025-05-02' })
-    expect(purchases(small, [big, small].map(buildBondBuyTransaction)))
-      .toEqual([['10/05/2025', '5', '100,00 PLN', '500,00 PLN']])
+  describe('of a bond', () => {
+    const bond = (quantity: number, purchaseDate: string, fields: Partial<Holding> = {}) =>
+      makeHolding({ ticker: 'EDO0535', name: 'EDO0535', category: 'bond', purchasePrice: 100, quantity, purchaseDate, ...fields })
+    const small = bond(5, '2025-05-10')
+    const big = bond(20, '2025-05-02')
+
+    it('lists the open bonds of its series in the account, marks this one and totals the series', () => {
+      const others = [bond(7, '2025-06-03', { ticker: 'EDO0635', name: 'EDO0635' })]
+      const closed = bond(3, '2025-05-05', { closedAt: '2025-12-01' })
+      expect(purchases(small, [big, small, closed, ...others].map(buildBondBuyTransaction), {
+        holdings: [big, ...others], closedHoldings: [closed],
+      })).toEqual([
+        ['02/05/2025', '20', '100,00 PLN', '2 000,00 PLN'],
+        ['10/05/2025 · This one', '5', '100,00 PLN', '500,00 PLN'],
+        ['Series total', '25', '~100,00 PLN', '2 500,00 PLN'],
+      ])
+    })
+
+    it('opens another bond of the series with a click or the keyboard, and keeps focus in the panel', () => {
+      purchases(small, [big, small].map(buildBondBuyTransaction), { holdings: [big] })
+      const row = screen.getByRole('row', { name: 'EDO0535 bought 02/05/2025, open details' })
+      row.focus()
+      fireEvent.keyDown(row, { key: 'Enter' })
+      expect(onSelect).toHaveBeenLastCalledWith(big.id)
+      expect(document.activeElement).toBe(screen.getByRole('dialog'))
+      fireEvent.click(row)
+      expect(onSelect).toHaveBeenCalledTimes(2)
+
+      fireEvent.click(screen.getByText(/This one/))
+      expect(onSelect).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows just its purchase when it is the only one of its series', () => {
+      expect(purchases(small, [buildBondBuyTransaction(small)])).toEqual([['10/05/2025', '5', '100,00 PLN', '500,00 PLN']])
+    })
   })
 
   it('adds up the purchases above it in the Total row, also after a partial sale', () => {

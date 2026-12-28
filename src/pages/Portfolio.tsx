@@ -606,6 +606,7 @@ export function Portfolio() {
         holding={liveSelectedHolding}
         isOpen={liveSelectedHolding !== null}
         onClose={() => setSelectedHoldingId(null)}
+        onSelect={setSelectedHoldingId}
       />
     </div>
   )

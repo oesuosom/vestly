@@ -763,6 +763,7 @@ export function AccountDetail() {
         }
         isOpen={selectedHoldingId !== null}
         onClose={() => setSelectedHoldingId(null)}
+        onSelect={setSelectedHoldingId}
       />
     </div>
   )

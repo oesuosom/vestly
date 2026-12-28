@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Holding, Transaction } from '@/types'
+import type { Account, Holding, Transaction } from '@/types'
 import {
   getHoldingValue,
   getHoldingPnL,
@@ -38,10 +38,14 @@ type HoldingSlidePanelProps = {
   holding: Holding | null
   isOpen: boolean
   onClose: () => void
+  /** Show another holding instead: another bond of the same series, picked in Purchase History. */
+  onSelect: (holdingId: string) => void
 }
 
 type BuyLot = {
   id: string
+  /** The holding it bought. */
+  holdingId: string
   date: string
   quantity: number
   pricePerUnitPLN: number
@@ -49,27 +53,48 @@ type BuyLot = {
 }
 
 /**
+ * The holding and, for a bond, the account's other open bonds of its series:
+ * each purchase of a series is a holding of its own.
+ */
+function seriesOf(holding: Holding, account: Account | undefined): Holding[] {
+  const ticker = holding.ticker?.toUpperCase()
+  if (holding.category !== 'bond' || !ticker) return [holding]
+  const others = account?.holdings.filter(
+    (h) => h.id !== holding.id && h.category === 'bond' && h.ticker?.toUpperCase() === ticker,
+  )
+  return [holding, ...(others ?? [])]
+}
+
+/**
  * Build purchase lots for a holding, including ticker-less transactions resolved
  * via `resolveTransactionTicker` (covers ETFs imported before the static-lookup fix).
  *
- * Bond lots of a series share a ticker, so a lot's own buy goes by its link.
+ * Bond lots of a series share a ticker, so a bond's buy goes by its link: the
+ * buys of every bond in `series` are listed (see `seriesOf`).
  * Purchases before a stock split are counted in today's shares, as the
  * holding's quantity and average cost are.
  */
-function buildBuyLots(transactions: Transaction[], holding: Holding, book: SplitBook): BuyLot[] {
+function buildBuyLots(transactions: Transaction[], holding: Holding, series: Holding[], book: SplitBook): BuyLot[] {
   const ticker = holding.ticker?.toUpperCase()
   if (!ticker) return []
   const splits = splitsOf(book, holdingPositionKey(holding))
+  const seriesIds = new Set(series.map(h => h.id))
+  const boughtBy = (t: Transaction) => {
+    if (t.source === 'bond_holding') return t.relatedHoldingId && seriesIds.has(t.relatedHoldingId) ? t.relatedHoldingId : undefined
+    return resolveTransactionTicker(t) === ticker ? holding.id : undefined
+  }
   return transactions
-    .filter(t => t.type === 'buy' && t.accountId === holding.accountId
-      && (t.source === 'bond_holding' ? t.relatedHoldingId === holding.id : resolveTransactionTicker(t) === ticker))
-    .map(t => {
+    .filter(t => t.type === 'buy' && t.accountId === holding.accountId)
+    .flatMap(t => {
+      const holdingId = boughtBy(t)
+      if (!holdingId) return []
       const day = transactionDay(t)
       const factor = splitFactorAfter(splits, day)
       const qty = t.quantity ?? 0
       const total = Math.abs(t.amountPLN)
       return {
         id: t.id,
+        holdingId,
         date: day,
         quantity: qty * factor,
         pricePerUnitPLN: (t.pricePerUnitPLN ?? (qty > 0 ? total / qty : 0)) / factor,
@@ -245,7 +270,7 @@ function PriceNotUpdatedNote({ providers }: { providers: ProviderId[] }) {
   )
 }
 
-export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: HoldingSlidePanelProps) {
+export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose, onSelect }: HoldingSlidePanelProps) {
   const { accounts, transactions, splits, updateHolding, applyPrices, reopenPosition } = usePortfolio()
   const settings = useSettings()
   const [editOpen, setEditOpen] = useState(false)
@@ -305,12 +330,13 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   const dividendIncome     = getDividendIncomeForHolding(transactions, holding.id)
   const dividendRows       = buildDividendRows(transactions, holding.id)
   const priceIsPlaceholder = holding.currentPrice === holding.purchasePrice
-  const buyLots            = buildBuyLots(transactions, holding, splits)
+  const account            = accounts.find((a) => a.id === holding.accountId)
+  const series             = seriesOf(holding, account)
+  const buyLots            = buildBuyLots(transactions, holding, series, splits)
   const boughtUnits        = buyLots.reduce((s, l) => s + l.quantity, 0)
   const boughtPLN          = buyLots.reduce((s, l) => s + l.totalPLN, 0)
   const isClosed           = holding.closedAt !== undefined
   const isCash             = holding.isSynthetic === true && !isClosed
-  const account            = accounts.find((a) => a.id === holding.accountId)
   const priceProviders     = priceProvidersFor(holding)
   const priceProviderOn    = priceProviders.some((p) => isProviderOn(settings, p))
   // Reopen waits while a rebuy of the same ticker is open (one position per ticker).
@@ -358,6 +384,12 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
     } catch {
       setPriceStatus('error')
     }
+  }
+
+  function openOther(holdingId: string) {
+    onSelect(holdingId)
+    // The row that was picked becomes this holding's own, which isn't focusable.
+    panelRef.current?.focus()
   }
 
   // ── Colour helper for total return ────
@@ -520,26 +552,47 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
                     </tr>
                   </thead>
                   <tbody>
-                    {buyLots.map(lot => (
-                      <tr key={lot.id} className="border-t border-borderLight">
-                        <td className="px-3 py-2 text-foregroundMuted">{lot.date.split('-').reverse().join('/')}</td>
-                        <td className="px-3 py-2 text-right text-foreground">
-                          {formatQuantity(lot.quantity)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-foreground">
-                          {formatPLNDetail(lot.pricePerUnitPLN)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-foreground">
-                          {formatPLNDetail(lot.totalPLN)}
-                        </td>
-                      </tr>
-                    ))}
+                    {buyLots.map(lot => {
+                      const date = lot.date.split('-').reverse().join('/')
+                      const isOther = lot.holdingId !== holding.id
+                      return (
+                        <tr
+                          key={lot.id}
+                          className={`border-t border-borderLight ${isOther ? 'hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors cursor-pointer' : ''}`}
+                          {...(isOther && {
+                            tabIndex: 0,
+                            'aria-label': `${holding.name} bought ${date}, open details`,
+                            onClick: () => openOther(lot.holdingId),
+                            onKeyDown: (e: React.KeyboardEvent) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                openOther(lot.holdingId)
+                              }
+                            },
+                          })}
+                        >
+                          <td className="px-3 py-2 text-foregroundMuted">
+                            {date}
+                            {series.length > 1 && !isOther && <span className="text-accent"> · This one</span>}
+                          </td>
+                          <td className="px-3 py-2 text-right text-foreground">
+                            {formatQuantity(lot.quantity)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-foreground">
+                            {formatPLNDetail(lot.pricePerUnitPLN)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-foreground">
+                            {formatPLNDetail(lot.totalPLN)}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                   {buyLots.length > 1 && (
                     <tfoot>
                       <tr className="border-t border-borderLight bg-muted">
                         <td className="px-3 py-2 text-xs font-semibold text-accent">
-                          Total
+                          {series.length > 1 ? 'Series total' : 'Total'}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold text-foreground">
                           {formatQuantity(boughtUnits)}
