@@ -121,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Contribution Limits show the current numbers** — after an import, reopening Settings on that page still
   showed the old amounts paid in. It now reads them each time Settings opens. Changing a limit also no
   longer undoes one you changed in another tab.
+- **IKE and IKZE limits change with the year** — if Vestly stayed open over New Year, Contribution Limits
+  could show the new year's dates with last year's limit, and an account's AI insight could use that limit.
 
 ## [0.0.9] — 2026-12-24
 
