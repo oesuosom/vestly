@@ -72,8 +72,12 @@ beforeEach(() => {
     { date: '2026-01-06', close: 104, adjusted_close: 104 },
   ]
   vi.stubGlobal('fetch', fetchMock)
+  // The pauses between requests pass at once.
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  vi.setTimerTickMode('nextTimerAsync')
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
 })

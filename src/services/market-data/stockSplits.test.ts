@@ -103,8 +103,12 @@ beforeEach(() => {
   localStorage.clear()
   eodhdSplitsFail = false
   vi.stubGlobal('fetch', fetchMock)
+  // The pauses between requests pass at once.
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  vi.setTimerTickMode('nextTimerAsync')
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
 })
