@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   typed in stays, marked "Your limit", and "Use official" goes back. A new "Self-employed" switch uses
   the higher IKZE limit. If a limit can't be read with certainty, the page says so and you can type
   it in (#232).
+- **Bonds of the same series, together** — when an account holds a series you bought more than once,
+  a bond's Purchase History lists every purchase of it, marks the one you're looking at and adds up the
+  series. Click another purchase to open it.
 
 ### Changed
 
@@ -124,8 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **IKE and IKZE limits change with the year** — if Vestly stayed open over New Year, Contribution Limits
   could show the new year's dates with last year's limit, and an account's AI insight could use that limit.
 - **Purchase History adds up** — its Total row now adds up the purchases listed. After selling some, it showed
-  the units left next to the cost of everything bought. A bond lists only its own purchase, not those of
-  other bonds of the same series, and purchases before a stock split are counted in today's shares.
+  the units left next to the cost of everything bought. Purchases before a stock split are counted in
+  today's shares.
 
 ## [0.0.9] — 2026-12-24
 
