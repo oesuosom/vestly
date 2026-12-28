@@ -112,8 +112,12 @@ type DividendRow = {
   net: number
 }
 
+/**
+ * The holding's dividends, newest first, each with its tax. Nothing says which
+ * dividend a tax row belongs to, so a day's tax is split between that day's
+ * dividends by their size.
+ */
 function buildDividendRows(transactions: Transaction[], holdingId: string): DividendRow[] {
-  // Pair each dividend with its same-date withholding_tax row (by relatedHoldingId)
   const related = transactions.filter(t => t.relatedHoldingId === holdingId)
   const dividends = related.filter(t => t.type === 'dividend')
   const taxByDate = new Map<string, number>()
@@ -124,10 +128,25 @@ function buildDividendRows(transactions: Transaction[], holdingId: string): Divi
     }
   }
 
+  const grossByDate = new Map<string, number>()
+  for (const t of dividends) {
+    const day = t.date.slice(0, 10)
+    grossByDate.set(day, (grossByDate.get(day) ?? 0) + t.amountPLN)
+  }
+
+  const toGrosze = (amount: number) => Math.round(amount * 100) / 100
+  const grossSoFar = new Map<string, number>()
   return dividends
     .map(t => {
       const day = t.date.slice(0, 10)
-      const tax = taxByDate.get(day) ?? 0
+      const dayTax = taxByDate.get(day) ?? 0
+      const dayGross = grossByDate.get(day)!
+      const before = grossSoFar.get(day) ?? 0
+      const after = before + t.amountPLN
+      grossSoFar.set(day, after)
+      // Rounded as a running total, so the rows add up to the day's tax.
+      const taxUpTo = (gross: number) => toGrosze(dayGross !== 0 ? (dayTax * gross) / dayGross : 0)
+      const tax = toGrosze(taxUpTo(after) - taxUpTo(before))
       return { id: t.id, date: day, gross: t.amountPLN, tax, net: t.amountPLN + tax }
     })
     .sort((a, b) => b.date.localeCompare(a.date))
