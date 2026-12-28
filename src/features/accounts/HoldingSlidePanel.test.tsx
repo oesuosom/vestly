@@ -3,11 +3,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HoldingSlidePanel } from '@/features/accounts/HoldingSlidePanel'
+import { buildBondBuyTransaction } from '@/domain/transactions'
+import { NO_SPLITS, type SplitBook } from '@/domain/splits'
+import { makeAccount, makeBuy, makeHolding, makeSell } from '@/test/builders'
 import type { Account, Holding, Transaction } from '@/types'
 
 const portfolio = {
   accounts: [] as Account[],
   transactions: [] as Transaction[],
+  splits: NO_SPLITS as SplitBook,
   updateHolding: vi.fn(),
   deleteHolding: vi.fn(),
   applyPrices: vi.fn(),
@@ -30,6 +34,7 @@ afterEach(() => {
   settings.coinGeckoEnabled = true
   portfolio.accounts = []
   portfolio.transactions = []
+  portfolio.splits = NO_SPLITS
   vi.clearAllMocks()
 })
 
@@ -475,5 +480,49 @@ describe('HoldingSlidePanel — Refresh Price', () => {
     await refresh(answer)
     expect(portfolio.applyPrices).not.toHaveBeenCalled()
     expect(screen.getByText(/^Fetch failed/)).toBeTruthy()
+  })
+})
+
+describe('HoldingSlidePanel — purchase history', () => {
+  /** The table's rows after its header, each as its cells' text. */
+  function purchases(h: Holding, transactions: Transaction[]) {
+    portfolio.accounts = [makeAccount({ holdings: [h] })]
+    portfolio.transactions = transactions
+    render(<HoldingSlidePanel holding={h} isOpen onClose={() => {}} />)
+    const table = screen.getByText('Purchase History').parentElement!.querySelector('table')!
+    return [...table.querySelectorAll('tr')].slice(1)
+      .map((tr) => [...tr.cells].map((c) => c.textContent!.replace(/\s/g, ' ')))
+  }
+
+  it('lists only its own purchase for one of two bond lots of a series', () => {
+    const bond = { ticker: 'EDO0535', name: 'EDO0535', category: 'bond' as const, purchasePrice: 100 }
+    const small = makeHolding({ ...bond, quantity: 5, purchaseDate: '2025-05-10' })
+    const big = makeHolding({ ...bond, quantity: 20, purchaseDate: '2025-05-02' })
+    expect(purchases(small, [big, small].map(buildBondBuyTransaction)))
+      .toEqual([['10/05/2025', '5', '100,00 PLN', '500,00 PLN']])
+  })
+
+  it('adds up the purchases above it in the Total row, also after a partial sale', () => {
+    const stock = makeHolding({ ticker: 'EXMP', quantity: 15, purchasePrice: 150 })
+    const rows = purchases(stock, [
+      makeBuy({ ticker: 'EXMP', date: '2025-01-10', quantity: 10, amountPLN: -1000 }),
+      makeBuy({ ticker: 'EXMP', date: '2025-02-10', quantity: 10, amountPLN: -2000 }),
+      makeSell({ ticker: 'EXMP', date: '2025-03-10', quantity: 5, amountPLN: 900 }),
+    ])
+    expect(rows).toHaveLength(3)
+    expect(rows.at(-1)).toEqual(['Total', '20', '~150,00 PLN', '3 000,00 PLN'])
+  })
+
+  it("counts purchases before a split in today's shares", () => {
+    portfolio.splits = new Map([['EXMP', [{ date: '2025-06-01', ratio: 2 }]]])
+    const stock = makeHolding({ ticker: 'EXMP', quantity: 30, purchasePrice: 60 })
+    expect(purchases(stock, [
+      makeBuy({ ticker: 'EXMP', date: '2025-01-10', quantity: 10, amountPLN: -1000, pricePerUnitPLN: 100 }),
+      makeBuy({ ticker: 'EXMP', date: '2025-07-10', quantity: 10, amountPLN: -800, pricePerUnitPLN: 80 }),
+    ])).toEqual([
+      ['10/01/2025', '20', '50,00 PLN', '1 000,00 PLN'],
+      ['10/07/2025', '10', '80,00 PLN', '800,00 PLN'],
+      ['Total', '30', '~60,00 PLN', '1 800,00 PLN'],
+    ])
   })
 })
