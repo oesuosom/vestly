@@ -238,7 +238,7 @@ When an eMakler upload has both files and the order history sells a holding the 
 
 After every transaction import the account's cash balance is recomputed and written as a holding:
 
-- `computeAccountCashBalance` sums every `amountPLN` for the account — deposits, dividends and interest positive; buys, taxes and fees negative
+- `computeAccountCashBalance` sums every `amountPLN` for the account — deposits, dividends and interest positive; buys, taxes and fees negative — rounded to the grosz
 - `upsertSyntheticCashHolding` writes it under the stable id `cash_<accountId>`, so repeated imports update rather than duplicate
 - `isSynthetic: true` — never manually editable
 - `quantity: 1`, with `purchasePrice === currentPrice === balance`

@@ -368,6 +368,12 @@ describe('HoldingSlidePanel — the Cash row', () => {
     expect(screen.queryByText('Cash is below zero.')).toBeNull()
   })
 
+  it('is at zero, with no warning, when fractions add up to nothing', () => {
+    renderCash([tx({ type: 'deposit', amountPLN: 0.3 }), tx({ type: 'fee', amountPLN: -0.1 }), tx({ type: 'fee', amountPLN: -0.2 })])
+    expect(ledgerRows().at(-1)).toEqual(['Cash', '3', '0,00 PLN'])
+    expect(screen.queryByText('Cash is below zero.')).toBeNull()
+  })
+
   it('doesn’t warn for a positive balance', () => {
     renderCash(full)
     expect(screen.queryByText('Cash is below zero.')).toBeNull()

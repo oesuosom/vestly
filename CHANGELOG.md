@@ -131,6 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   today's shares.
 - **Two dividends on one day share that day's tax** — in Dividend History each showed all of it, so the
   rows added up to less than the total below them. The tax is now split by the size of each dividend.
+- **No warning about cash at exactly zero** — the Cash panel could show "−0,00 PLN" in red and say deposits
+  were missing, when the amounts simply added up to nothing.
 
 ## [0.0.9] — 2026-12-24
 

@@ -487,6 +487,15 @@ describe('computeAccountCashBalance', () => {
     expect(computeAccountCashBalance(txs, 'acc1', '2026-03-09')).toBe(1000)
     expect(computeAccountCashBalance(txs, 'acc1', '2026-03-10')).toBe(2490)
   })
+
+  it('is exact to the grosz, so an account that adds up to nothing is at 0, not just below', () => {
+    const balance = (...amounts: number[]) =>
+      computeAccountCashBalance(amounts.map((amountPLN) => makeTransaction({ type: amountPLN > 0 ? 'deposit' : 'fee', amountPLN })), 'acc1')
+    expect(balance(0.3, -0.1, -0.2)).toBe(0) // toBe tells 0 from -0, which prints as "-0,00"
+    expect(balance(100.1, -33.37, -33.36, -33.37)).toBe(0)
+    expect(balance(0.1, 0.2)).toBe(0.3)
+    expect(balance(0.3, -0.1, -0.21)).toBe(-0.01)
+  })
 })
 
 describe('getPositions — bond lots', () => {
