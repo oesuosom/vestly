@@ -17,14 +17,13 @@ import { formatDate, formatPercent, formatPLNDetail, formatQuantity } from '@/ut
 import { usePortfolio } from '@/context/PortfolioContext'
 import { useSettings } from '@/context/SettingsContext'
 import { fetchAllPrices } from '@/services/market-data/priceFetcher'
-import { describeOff, isProviderOn, isProviderSwitchedOn, type ProviderId } from '@/services/providers'
+import { describeOff, isProviderOn, isProviderSwitchedOn, priceProvidersFor, type ProviderId } from '@/services/providers'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { readCloseDuration } from '@/components/ui/panelTiming'
 import { HoldingForm, type HoldingFormValues } from './HoldingForm'
 import { holdingEditFromForm, holdingFormDefaults } from './holdingFormSubmit'
-import { hasListing } from '@/domain/exchanges'
 import { DeleteHoldingDialog } from './DeleteHoldingDialog'
 import { ClosePositionDialog } from './ClosePositionDialog'
 import { CashDetails } from './CashDetails'
@@ -261,15 +260,6 @@ function ClosedHoldingDetails({ holding }: { holding: Holding }) {
   )
 }
 
-/**
- * The providers that can refresh a holding's price: CoinGecko for crypto,
- * Yahoo Finance and then EODHD for the rest. Empty when nothing can.
- */
-function priceProvidersFor(holding: Pick<Holding, 'category' | 'ticker' | 'exchange'>): ProviderId[] {
-  if (holding.ticker && (holding.category === 'crypto' || holding.exchange === 'CC')) return ['coingecko']
-  return hasListing(holding) ? ['yahoo', 'eodhd'] : []
-}
-
 /** Shown in the stats stack while every provider for the holding's price is off. */
 function PriceNotUpdatedNote({ providers }: { providers: ProviderId[] }) {
   return (
@@ -367,15 +357,8 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose, onSel
     updateHolding(holding!.id, edit.patch)
     setEditOpen(false)
 
-    // Auto-refresh price when something can price it and the price is unknown (0),
-    // the ticker/exchange was just added or changed, or the price currency changed
-    // in a way a rescale can't follow.
-    const prevTicker    = holding!.ticker   ?? ''
-    const prevExchange  = holding!.exchange ?? ''
-    const tickerChanged = data.ticker !== prevTicker || data.exchange !== prevExchange
-    const providers     = priceProvidersFor(data)
-
-    if (providers.length > 0 && (data.currentPrice === 0 || tickerChanged || edit.needsPriceRefresh)) {
+    if (edit.needsPriceRefresh) {
+      const providers = priceProvidersFor(data)
       // Guard: the holding's price provider must be on. When it's off the panel
       // already says so, and nothing is requested.
       if (!providers.some((p) => isProviderOn(settings, p))) {

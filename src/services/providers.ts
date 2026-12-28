@@ -1,4 +1,5 @@
-import type { Settings } from '@/types'
+import type { Holding, Settings } from '@/types'
+import { hasListing } from '@/domain/exchanges'
 
 // ─────────────────────────────────────────
 // Provider switches
@@ -56,6 +57,15 @@ export function isProviderOn(settings: ProviderSettings, id: ProviderId): boolea
   if (id === 'anthropic') return !!settings.claudeApiKey
   if (id === 'eodhd') return !!settings.priceProvider.apiKey
   return true
+}
+
+/**
+ * The providers that can refresh a holding's price: CoinGecko for crypto,
+ * Yahoo Finance and then EODHD for the rest. Empty when nothing can.
+ */
+export function priceProvidersFor(holding: Pick<Holding, 'category' | 'ticker' | 'exchange'>): ProviderId[] {
+  if (holding.ticker && (holding.category === 'crypto' || holding.exchange === 'CC')) return ['coingecko']
+  return hasListing(holding) ? ['yahoo', 'eodhd'] : []
 }
 
 export class ProviderOffError extends Error {

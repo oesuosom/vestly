@@ -242,6 +242,54 @@ describe('AccountDetail — changing a holding’s price currency (#183)', () =>
   })
 })
 
+describe('AccountDetail — changing a holding’s ticker', () => {
+  const listed: Holding = { ...stock, ticker: 'AAA', exchange: 'PL' }
+  const fetchMock = vi.fn(async (_url: unknown) => Response.json({ close: 50 }))
+  const requests = () => fetchMock.mock.calls.map(([url]) => String(url))
+
+  function renderListed(enabled = true) {
+    settings.priceProvider = { id: 'eodhd', enabled, apiKey: 'fake-eodhd' }
+    portfolio.accounts = [{ ...account, holdings: [listed, { ...listed, id: 'h2', name: 'Other Corp', ticker: 'BBB' }] }]
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+  }
+  async function saveTicker(ticker: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Example Corp' }))
+    fireEvent.click(within(document.querySelector<HTMLElement>('[data-dropdown-popover]')!).getByText('Edit'))
+    fireEvent.change(screen.getByDisplayValue('AAA'), { target: { value: ticker } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+    expect(portfolio.updateHolding).toHaveBeenCalledWith('h1', expect.objectContaining({ ticker }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    portfolio.accounts = [account]
+    settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: '' }
+  })
+
+  it('asks for the new price of that holding only', async () => {
+    renderListed()
+    await saveTicker('NEW')
+    await waitFor(() => expect(portfolio.applyPrices).toHaveBeenCalled())
+    expect(requests()).toEqual([expect.stringContaining('/real-time/NEW.WAR')])
+    expect(portfolio.applyPrices.mock.calls).toEqual([[[expect.objectContaining({ holdingId: 'h1', price: 50 })]]])
+  })
+
+  it('asks for it while the account’s prices are still being refreshed', async () => {
+    renderListed()
+    fetchMock.mockImplementationOnce(() => new Promise(() => {}))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh prices' }))
+    await saveTicker('NEW')
+    await waitFor(() => expect(requests()).toContainEqual(expect.stringContaining('/real-time/NEW.WAR')))
+  })
+
+  it('asks for nothing while the price provider is off', async () => {
+    renderListed(false)
+    await saveTicker('NEW')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe('AccountDetail — total return', () => {
   afterEach(() => { Object.assign(portfolio, { accounts: [account], transactions: [] }) })
 

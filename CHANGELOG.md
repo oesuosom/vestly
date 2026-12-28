@@ -144,6 +144,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   estimated part of the chart now leads to the first known price for stocks and ETFs too, not just crypto.
 - **Closing one of two holdings with the same name** — when they had no ticker, the chart counted the sale
   against both, so the one you still have went missing. It now counts only against the one you closed.
+- **Changing a ticker on the account page gets the new price** — an edit from the table's menu kept the old
+  stock's price until the next refresh. It now asks for the new one right away, like the holding's panel.
 
 ## [0.0.9] — 2026-12-24
 

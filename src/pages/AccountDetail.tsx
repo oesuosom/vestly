@@ -397,18 +397,18 @@ export function AccountDetail() {
   })
 
   // ── Handlers ───────────────────────────
-  const refreshingRef = useRef(false)
+  const refreshesRunning = useRef(0)
 
   async function handleRefreshPrices(target = account) {
-    if (!target || refreshingRef.current) return
-    refreshingRef.current = true
+    if (!target) return
+    refreshesRunning.current += 1
     setIsRefreshing(true)
     try {
       const result = await fetchAllPrices([target], settings, { forceRefresh: true })
       if (result.updates) applyPrices(result.updates)
     } finally {
-      refreshingRef.current = false
-      setIsRefreshing(false)
+      refreshesRunning.current -= 1
+      if (refreshesRunning.current === 0) setIsRefreshing(false)
     }
   }
 
@@ -439,8 +439,7 @@ export function AccountDetail() {
     const edit = holdingEditFromForm(editingHolding, data)
     updateHolding(editingHolding.id, edit.patch)
     setEditingHolding(null)
-    // A currency change a rescale can't follow (e.g. USD → GBP): fetch its price again,
-    // and only its: the others' prices didn't change (#183).
+    // Only its price: the others' didn't change (#183).
     if (edit.needsPriceRefresh) {
       void handleRefreshPrices({ ...account, holdings: [{ ...editingHolding, ...edit.patch }] })
     }

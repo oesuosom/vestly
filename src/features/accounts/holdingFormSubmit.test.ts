@@ -58,6 +58,15 @@ describe('holdingEditFromForm', () => {
     expect(edit).toMatchObject({ patch: { currentPrice: 50 }, needsPriceRefresh: false })
   })
 
+  it('asks for a price that is still 0', () => {
+    expect(holdingEditFromForm({ ...before, currentPrice: 0 }, form({ currentPrice: 0 })).needsPriceRefresh).toBe(true)
+  })
+
+  it('a coin needs only a ticker', () => {
+    const coin: Holding = { ...before, category: 'crypto', ticker: 'BTC', exchange: undefined, currency: undefined, currencySource: undefined }
+    expect(holdingEditFromForm(coin, form({ category: 'crypto', ticker: 'ETH', exchange: '' })).needsPriceRefresh).toBe(true)
+  })
+
   describe('when the ticker or exchange is corrected', () => {
     const learned = { ...before, exchange: 'US', currency: 'USD', currencySource: 'yahoo' as const }
 
@@ -67,6 +76,14 @@ describe('holdingEditFromForm', () => {
       expect(holdingPriceCurrency({ ...learned, ...edit.patch })).toBe('PLN')
       const { currency, currencySource } = { ...learned, ...holdingEditFromForm(learned, form({ exchange: 'US', ticker: 'OTHR' })).patch }
       expect([currency, currencySource]).toEqual([undefined, undefined])
+    })
+
+    it('asks for the new price, also when the currency stays', () => {
+      expect(holdingEditFromForm(before, form({ ticker: 'OTHR' })).needsPriceRefresh).toBe(true)
+    })
+
+    it("asks for nothing when the new one can't be priced", () => {
+      expect(holdingEditFromForm(before, form({ ticker: '' })).needsPriceRefresh).toBe(false)
     })
 
     it("keeps the broker's: it's for what the person holds", () => {
