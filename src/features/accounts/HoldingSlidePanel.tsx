@@ -8,8 +8,10 @@ import {
   getDividendIncomeForHolding,
   resolveTransactionTicker,
 } from '@/domain/calculations'
-import { closedPositionResult, findSharedPositionHolding } from '@/domain/closePosition'
+import { closedPositionResult, findSharedPositionHolding, holdingPositionKey } from '@/domain/closePosition'
 import { findHoldingTransactions } from '@/domain/holdingDeletion'
+import { splitFactorAfter, splitsOf, type SplitBook } from '@/domain/splits'
+import { transactionDay } from '@/domain/transactionDay'
 import { TRANSACTION_TYPE_LABELS } from '@/domain/transactionTypes'
 import { formatDate, formatPercent, formatPLNDetail, formatQuantity } from '@/utils/formatters'
 import { usePortfolio } from '@/context/PortfolioContext'
@@ -49,19 +51,28 @@ type BuyLot = {
 /**
  * Build purchase lots for a holding, including ticker-less transactions resolved
  * via `resolveTransactionTicker` (covers ETFs imported before the static-lookup fix).
+ *
+ * Bond lots of a series share a ticker, so a lot's own buy goes by its link.
+ * Purchases before a stock split are counted in today's shares, as the
+ * holding's quantity and average cost are.
  */
-function buildBuyLots(transactions: Transaction[], ticker: string, accountId: string): BuyLot[] {
-  const tickerUpper = ticker.toUpperCase()
+function buildBuyLots(transactions: Transaction[], holding: Holding, book: SplitBook): BuyLot[] {
+  const ticker = holding.ticker?.toUpperCase()
+  if (!ticker) return []
+  const splits = splitsOf(book, holdingPositionKey(holding))
   return transactions
-    .filter(t => t.type === 'buy' && t.accountId === accountId && resolveTransactionTicker(t) === tickerUpper)
+    .filter(t => t.type === 'buy' && t.accountId === holding.accountId
+      && (t.source === 'bond_holding' ? t.relatedHoldingId === holding.id : resolveTransactionTicker(t) === ticker))
     .map(t => {
+      const day = transactionDay(t)
+      const factor = splitFactorAfter(splits, day)
       const qty = t.quantity ?? 0
       const total = Math.abs(t.amountPLN)
       return {
         id: t.id,
-        date: t.date.slice(0, 10),
-        quantity: qty,
-        pricePerUnitPLN: t.pricePerUnitPLN ?? (qty > 0 ? total / qty : 0),
+        date: day,
+        quantity: qty * factor,
+        pricePerUnitPLN: (t.pricePerUnitPLN ?? (qty > 0 ? total / qty : 0)) / factor,
         totalPLN: total,
       }
     })
@@ -235,7 +246,7 @@ function PriceNotUpdatedNote({ providers }: { providers: ProviderId[] }) {
 }
 
 export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: HoldingSlidePanelProps) {
-  const { accounts, transactions, updateHolding, applyPrices, reopenPosition } = usePortfolio()
+  const { accounts, transactions, splits, updateHolding, applyPrices, reopenPosition } = usePortfolio()
   const settings = useSettings()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -294,7 +305,9 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
   const dividendIncome     = getDividendIncomeForHolding(transactions, holding.id)
   const dividendRows       = buildDividendRows(transactions, holding.id)
   const priceIsPlaceholder = holding.currentPrice === holding.purchasePrice
-  const buyLots            = holding.ticker ? buildBuyLots(transactions, holding.ticker, holding.accountId) : []
+  const buyLots            = buildBuyLots(transactions, holding, splits)
+  const boughtUnits        = buyLots.reduce((s, l) => s + l.quantity, 0)
+  const boughtPLN          = buyLots.reduce((s, l) => s + l.totalPLN, 0)
   const isClosed           = holding.closedAt !== undefined
   const isCash             = holding.isSynthetic === true && !isClosed
   const account            = accounts.find((a) => a.id === holding.accountId)
@@ -529,13 +542,13 @@ export function HoldingSlidePanel({ holding: holdingProp, isOpen, onClose }: Hol
                           Total
                         </td>
                         <td className="px-3 py-2 text-right font-semibold text-foreground">
-                          {formatQuantity(holding.quantity)}
+                          {formatQuantity(boughtUnits)}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold text-accent">
-                          ~{formatPLNDetail(holding.purchasePrice)}
+                          ~{formatPLNDetail(boughtUnits > 0 ? boughtPLN / boughtUnits : 0)}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold text-foreground">
-                          {formatPLNDetail(buyLots.reduce((s, l) => s + l.totalPLN, 0))}
+                          {formatPLNDetail(boughtPLN)}
                         </td>
                       </tr>
                     </tfoot>
