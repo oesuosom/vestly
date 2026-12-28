@@ -11,29 +11,66 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The checks run side by side, each on a machine of its own, and `verify` sums them up.
 jobs:
-  verify:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint -- --concurrency auto
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      # A failure in one half doesn't hide the failures in the other.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - *checkout
+      - *node
+      - *install
+
+      - name: Unit tests
+        run: npx vitest run --shard=${{ matrix.shard }}/2
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *node
+      - *install
 
       # Dev tools are included: Vestly runs on the Vite dev server
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests
-        run: npx vitest run
-
       - name: Type-check and build
         run: npm run build
+
+  # The one check that main's ruleset requires. It runs even when a check above
+  # fails or is cancelled: skipped, it would count as passed.
+  verify:
+    if: always()
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
