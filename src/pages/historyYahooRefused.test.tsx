@@ -80,6 +80,8 @@ describe.each(Object.entries(pages))('%s: Yahoo refused the price history (#126)
     await flush()
 
     expect(screen.getByTestId('chart')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe("Przykład SA isn't in this chart: Yahoo Finance refused the request.")
+    // The account page's toast has a status line too, empty until it has something to say.
+    const said = screen.getAllByRole('status').map((s) => s.textContent).filter(Boolean)
+    expect(said).toEqual(["Przykład SA isn't in this chart: Yahoo Finance refused the request."])
   })
 })

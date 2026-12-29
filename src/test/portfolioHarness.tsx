@@ -1,6 +1,6 @@
 /** Shared setup for tests that run on a saved portfolio, inside the app's real providers. */
 import { render } from '@testing-library/react'
-import { useEffect, type ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
 import { SettingsProvider } from '@/context/SettingsContext'
 import { KEYS } from '@/storage/portfolioStore'
@@ -12,7 +12,8 @@ export let portfolio: ReturnType<typeof usePortfolio>
 
 function Spy() {
   const value = usePortfolio()
-  useEffect(() => { portfolio = value })
+  // In the same step as the screen: a plain effect can run after a test has seen the new screen.
+  useLayoutEffect(() => { portfolio = value })
   return null
 }
 
