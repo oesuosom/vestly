@@ -115,3 +115,26 @@ describe('MarketDataSettingsPage — saved price history', () => {
     expect(isHistoricalCacheFresh(loadHistoricalPricesCache())).toBe(false)
   })
 })
+
+describe('MarketDataSettingsPage — Update', () => {
+  const provider = settings.exchangeRateProvider
+  afterEach(() => { settings.exchangeRateProvider = provider })
+  const update = () => fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+
+  it('says so when every price failed, with Retry', async () => {
+    settings.exchangeRateProvider = { ...provider, id: 'yahoo', enabled: true }
+    accounts = [makeAccount({ holdings: [makeHolding({ ticker: 'AAA', exchange: 'PL' })] })]
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    render(<MarketDataSettingsPage />)
+    update()
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe("Couldn't update prices. Check your connection and API key."))
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
+  it('says why when nothing can be priced, without Retry', async () => {
+    render(<MarketDataSettingsPage />)
+    update()
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^No holdings with ticker and exchange set/))
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+})

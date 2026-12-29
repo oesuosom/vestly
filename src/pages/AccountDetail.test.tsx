@@ -290,6 +290,89 @@ describe('AccountDetail — changing a holding’s ticker', () => {
   })
 })
 
+describe('AccountDetail — prices that can’t be fetched', () => {
+  const listed: Holding = { ...stock, ticker: 'AAA', exchange: 'PL' }
+  const other: Holding = { ...listed, id: 'h2', name: 'Other Corp', ticker: 'BBB' }
+  const FAILED = "Couldn't update prices. Check your connection and API key."
+  const fetchMock = vi.fn(async (_url: unknown): Promise<Response> => Response.json({ close: 50 }))
+  const requests = () => fetchMock.mock.calls.map(([url]) => String(url))
+  const offline = async () => { throw new TypeError('Failed to fetch') }
+
+  function renderListed({ enabled = true, holdings = [listed, other] } = {}) {
+    settings.priceProvider = { id: 'eodhd', enabled, apiKey: 'fake-eodhd' }
+    portfolio.accounts = [{ ...account, holdings }]
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+  }
+  const refresh = () => fireEvent.click(screen.getByRole('button', { name: 'Refresh prices' }))
+  const said = (message: string) => waitFor(() => expect(screen.getByRole('status').textContent).toBe(message))
+  const isDone = () => waitFor(() => {
+    expect((screen.getByRole('button', { name: 'Refresh prices' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  afterEach(() => {
+    fetchMock.mockReset().mockImplementation(async () => Response.json({ close: 50 }))
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    portfolio.accounts = [account]
+    settings.priceProvider = { id: 'eodhd', enabled: false, apiKey: '' }
+  })
+
+  it('says so when every price failed, and Retry asks again', async () => {
+    fetchMock.mockImplementation(offline)
+    renderListed()
+    refresh()
+    await said(FAILED)
+    await isDone()
+
+    fetchMock.mockReset().mockImplementation(async () => Response.json({ close: 50 }))
+    portfolio.applyPrices.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(portfolio.applyPrices).toHaveBeenCalled())
+    expect(requests()).toHaveLength(2)
+    await said('')
+  })
+
+  it('says how many failed, and saves the others', async () => {
+    fetchMock.mockImplementation(async (url) => String(url).includes('BBB') ? offline() : Response.json({ close: 50 }))
+    renderListed()
+    refresh()
+    await said("Updated 1 of 2 prices. 1 couldn't be fetched.")
+    expect(portfolio.applyPrices.mock.calls).toEqual([[[expect.objectContaining({ holdingId: 'h1', price: 50 })]]])
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
+  it('says which providers are off, without Retry', async () => {
+    renderListed({ enabled: false })
+    refresh()
+    await said('Yahoo Finance and EODHD are off, so no prices were updated. Switch them on in Settings › Market Data.')
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says nothing when it worked', async () => {
+    renderListed()
+    refresh()
+    await waitFor(() => expect(portfolio.applyPrices).toHaveBeenCalled())
+    await isDone()
+    await said('')
+  })
+
+  it('says so after a ticker change, and Retry asks for that holding only', async () => {
+    fetchMock.mockImplementation(offline)
+    renderListed()
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Example Corp' }))
+    fireEvent.click(within(document.querySelector<HTMLElement>('[data-dropdown-popover]')!).getByText('Edit'))
+    fireEvent.change(screen.getByDisplayValue('AAA'), { target: { value: 'NEW' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+    await said(FAILED)
+
+    fetchMock.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(requests()).toEqual([expect.stringContaining('/real-time/NEW.WAR')]))
+  })
+})
+
 describe('AccountDetail — total return', () => {
   afterEach(() => { Object.assign(portfolio, { accounts: [account], transactions: [] }) })
 

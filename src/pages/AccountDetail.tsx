@@ -24,7 +24,7 @@ import { describeTransactions, findAccountTransactions } from '@/domain/holdingD
 import { Quantity } from '@/components/ui/Quantity'
 import { formatPLN, formatPercent, formatDate } from '@/utils/formatters'
 import { accountNameTaken, accountPath, findAccountBySlug } from '@/domain/accountSlugs'
-import { fetchAllPrices } from '@/services/market-data/priceFetcher'
+import { refreshPrices } from '@/services/market-data/refreshPrices'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -32,6 +32,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Badge } from '@/components/ui/Badge'
 import { HoldingIcon } from '@/components/ui/HoldingIcon'
 import { StatCard } from '@/components/ui/StatCard'
+import { Toast } from '@/components/ui/Toast'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { DATE_RANGES } from '@/types'
 import type { DateRange } from '@/types'
@@ -177,6 +178,8 @@ export function AccountDetail() {
   const [closingHolding, setClosingHolding] = useState<Holding | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  /** Prices that couldn't be updated. `retry` is absent when asking again can't help. */
+  const [priceFailure, setPriceFailure] = useState<{ message: string; retry?: () => void } | null>(null)
 
   // ── Derived data ───────────────────────
   const accountTransactions = useMemo(
@@ -403,13 +406,17 @@ export function AccountDetail() {
     if (!target) return
     refreshesRunning.current += 1
     setIsRefreshing(true)
-    try {
-      const result = await fetchAllPrices([target], settings, { forceRefresh: true })
-      if (result.updates) applyPrices(result.updates)
-    } finally {
-      refreshesRunning.current -= 1
-      if (refreshesRunning.current === 0) setIsRefreshing(false)
+    setPriceFailure(null)
+    const { updates, failure } = await refreshPrices([target], settings)
+    if (updates) applyPrices(updates)
+    if (failure) {
+      setPriceFailure({
+        message: failure.message,
+        retry: failure.canRetry ? () => void handleRefreshPrices(target) : undefined,
+      })
     }
+    refreshesRunning.current -= 1
+    if (refreshesRunning.current === 0) setIsRefreshing(false)
   }
 
   function handleEditAccount(data: { name: string; type: string; notes: string }) {
@@ -524,6 +531,15 @@ export function AccountDetail() {
             </div>
           </div>
         }
+      />
+
+      {/* Not the page's last child: its always-there screen-reader line would add a gap below the table. */}
+      <Toast
+        isOpen={priceFailure !== null}
+        // As in Settings: Toast calls onClose 200ms after Retry, which may have failed again by then.
+        onClose={() => setPriceFailure((f) => (f === priceFailure ? null : f))}
+        message={priceFailure?.message ?? ''}
+        action={priceFailure?.retry && { label: 'Retry', onClick: priceFailure.retry, variant: 'ghost' }}
       />
 
       {/* Two-card summary row */}

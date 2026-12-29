@@ -10,12 +10,9 @@ import { TEST_NOW } from './builders'
 /** The live portfolio of whatever `renderInProviders` last rendered. */
 export let portfolio: ReturnType<typeof usePortfolio>
 
-/**
- * A layout effect, so `portfolio` is current as soon as the page is: with a plain
- * effect a test that waited for some text could still read the portfolio from before it.
- */
 function Spy() {
   const value = usePortfolio()
+  // In the same step as the screen: a plain effect can run after a test has seen the new screen.
   useLayoutEffect(() => { portfolio = value })
   return null
 }

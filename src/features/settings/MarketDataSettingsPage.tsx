@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/Button'
 import { Toast } from '@/components/ui/Toast'
 import { useSettings } from '@/context/SettingsContext'
 import { usePortfolio } from '@/context/PortfolioContext'
-import { fetchAllPrices, forgetPriceMisses } from '@/services/market-data/priceFetcher'
+import { forgetPriceMisses } from '@/services/market-data/priceFetcher'
+import { refreshPrices } from '@/services/market-data/refreshPrices'
 import {
   expireHistoricalPricesCache,
   loadHistoricalPricesCache,
@@ -56,38 +57,10 @@ export function MarketDataSettingsPage() {
   async function handleUpdate() {
     setIsUpdating(true)
     setFailure(null)
-    try {
-      const result = await fetchAllPrices(accounts, settings, { forceRefresh: true })
-      if (result.updates) {
-        applyPrices(result.updates)
-        // Network and provider errors don't throw — they come back per ticker
-        // as `results[].error`, with that holding's price left unchanged.
-        const failed = result.results.filter((r) => r.error).length
-        const total = result.results.length
-        if (failed === total) {
-          setFailure({
-            message: "Couldn't update prices. Check your connection and API key.",
-            retry: handleUpdate,
-          })
-        } else if (failed > 0) {
-          setFailure({
-            message: `Updated ${total - failed} of ${total} prices. ${failed} couldn't be fetched.`,
-            retry: handleUpdate,
-          })
-        }
-      } else if (result.warnings.length > 0) {
-        // fetchAllPrices returns early with a warning instead of throwing when
-        // there's nothing it can fetch (unknown provider, no eligible holdings).
-        setFailure({ message: result.warnings[0] })
-      }
-    } catch {
-      setFailure({
-        message: "Couldn't update prices. Check your connection and API key.",
-        retry: handleUpdate,
-      })
-    } finally {
-      setIsUpdating(false)
-    }
+    const { updates, failure } = await refreshPrices(accounts, settings)
+    if (updates) applyPrices(updates)
+    if (failure) setFailure({ message: failure.message, retry: failure.canRetry ? handleUpdate : undefined })
+    setIsUpdating(false)
   }
 
   async function handleRebuild() {
