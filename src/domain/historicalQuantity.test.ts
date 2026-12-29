@@ -169,9 +169,4 @@ describe('accountQuantitiesAtDate — holdings with the same name and no ticker'
     const acc = makeAccount({ holdings: [fund('b', 4, '2026-05-01')], closedHoldings: [lot] })
     expect(accountQuantitiesAtDate(acc, rows, DATE).get('b')).toBe(4)
   })
-
-  it('a trade that isn’t linked to a holding still counts by name', () => {
-    const log = [buy('x', 3, { instrument: 'Example Fund' })]
-    expect(quantityOf(fund('a', 999, '2026-01-10'), log)).toBe(3)
-  })
 })

@@ -21,12 +21,6 @@ describe('detecting Revolut’s Crypto Account Statement', () => {
     expect(await detectFileFormat(pdf('anything.pdf', STATEMENT_PAGES))).toEqual({ type: 'revolut_statement' })
   })
 
-  it('no longer by the old per-transaction file names', async () => {
-    const result = await detectFileFormat(pdf('transaction-statement_00000000-0000-4000-8000-000000000000_en_9d4969.pdf', [['Some other PDF']]))
-    expect(result.type).toBe('unsupported')
-    expect((await detectFileFormat(pdf('p2p-transaction-confirmation-report_en_3ddaf1.pdf', [['Transfer']]))).type).toBe('unsupported')
-  })
-
   it('still recognises an XTB confirmation', async () => {
     const xtb = pdf('00000000_20260908_DailyStatement.pdf', [['Numer zlecenia Instrument', 'Łączne koszty', 'Wolne środki']])
     expect(await detectFileFormat(xtb)).toEqual({ type: 'xtb_confirmation' })

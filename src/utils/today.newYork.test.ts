@@ -13,7 +13,5 @@ vi.hoisted(() => {
 runMidnightCases({
   zone: 'America/New_York',
   now: '2026-11-25T02:00:00Z',
-  offsetMinutes: 300,
   localDate: '2026-11-24',
-  utcDate: '2026-11-25',
 })

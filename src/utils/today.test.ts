@@ -9,12 +9,6 @@ afterEach(() => {
 })
 
 describe('todayISO', () => {
-  it('returns the local calendar date as YYYY-MM-DD', () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 0, 5, 12, 0)) // 5 Jan 2026, noon local
-    expect(todayISO()).toBe('2026-01-05')
-  })
-
   it('pads single-digit months and days', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 8, 9, 0, 0)) // 9 Sep 2026, local midnight

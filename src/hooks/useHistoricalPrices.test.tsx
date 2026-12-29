@@ -130,7 +130,7 @@ describe('a holding with no price history to fetch', () => {
     askedSince()
     const listed = makeHolding({ ...bond, category: 'stock', ticker: 'BBB', exchange: 'PL' })
     ;(await open(settings, [makeAccount({ holdings: [stock('AAA'), listed] })])).unmount()
-    expect(askedSince()).toEqual(['splits BBB', 'eod BBB'].sort((a) => (a.startsWith('eod') ? -1 : 1)))
+    expect(askedSince()).toEqual(['eod BBB', 'splits BBB'])
   })
 })
 

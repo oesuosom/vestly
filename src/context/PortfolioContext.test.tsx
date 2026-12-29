@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { StrictMode, useEffect } from 'react'
+import { StrictMode, useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext'
 import { SettingsProvider, useSettings } from '@/context/SettingsContext'
@@ -18,14 +18,14 @@ let ctx: Ctx
 let settingsCtx: ReturnType<typeof useSettings>
 function Probe() {
   const value = usePortfolio()
-  useEffect(() => {
+  useLayoutEffect(() => {
     ctx = value
   })
   return <p>portfolio children</p>
 }
 function SettingsProbe() {
   const value = useSettings()
-  useEffect(() => {
+  useLayoutEffect(() => {
     settingsCtx = value
   })
   return null

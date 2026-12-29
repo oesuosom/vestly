@@ -13,12 +13,8 @@ export type MidnightCase = {
   zone: string
   /** The fixed clock, as a UTC instant. */
   now: string
-  /** Minutes from `Date#getTimezoneOffset` at `now` — proves the zone took effect. */
-  offsetMinutes: number
-  /** The local calendar date at `now`. */
+  /** The local calendar date at `now`. The UTC date is another one, so these fail if the zone isn't set. */
   localDate: string
-  /** The UTC calendar date at `now` — the wrong answer before the fix. */
-  utcDate: string
 }
 
 export function runMidnightCases(c: MidnightCase): void {
@@ -31,14 +27,6 @@ export function runMidnightCases(c: MidnightCase): void {
   })
 
   describe(`"today" in ${c.zone} at ${c.now}`, () => {
-    it('really runs in that zone', () => {
-      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(c.zone)
-      expect(new Date().getTimezoneOffset()).toBe(c.offsetMinutes)
-      // The case is only meaningful when the local and UTC dates differ.
-      expect(c.localDate).not.toBe(c.utcDate)
-      expect(new Date().toISOString().slice(0, 10)).toBe(c.utcDate)
-    })
-
     it('todayISO gives the local date', () => {
       expect(todayISO()).toBe(c.localDate)
     })

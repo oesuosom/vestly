@@ -1,11 +1,12 @@
 /**
  * Runs lint, types, build and tests side by side, then prints each result.
  *
- *   npm run check        everything, before a push
+ *   npm run check        everything, before a push; CI runs this too
  *   npm run check:quick  while working: no build, and only the tests that the
  *                        changes since main can affect
  */
 import { execFileSync, spawn } from 'node:child_process'
+import { stripVTControlCharacters } from 'node:util'
 
 const quick = process.argv.includes('--quick')
 
@@ -45,7 +46,7 @@ function run(name, command) {
 
 /** @param {string} output */
 function summary(output) {
-  const line = output.split('\n').find((l) => /^\s*Tests\s/.test(l))
+  const line = stripVTControlCharacters(output).split('\n').find((l) => /^\s*Tests\s/.test(l))
   return line ? ` — ${line.replace(/^\s*Tests\s+/, '').trim()}` : ''
 }
 

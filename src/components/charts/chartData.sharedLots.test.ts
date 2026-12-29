@@ -8,7 +8,8 @@ import { computeAccountCashBalance, getTotalValue } from '@/domain/calculations'
 // imported buys behind them. "Today" is fixed so the ranges don't depend on the real date.
 const TODAY = '2026-11-25'
 const now = `${TODAY}T12:00:00.000Z`
-const RANGES: DateRange[] = ['1M', '3M', '6M', '1Y', 'ALL']
+// 3M and 6M have a point a day too, like 1M and 1Y.
+const RANGES: DateRange[] = ['1M', '1Y', 'ALL']
 
 const lot = (id: string, quantity: number, purchaseDate: string, extra: Partial<Holding> = {}): Holding => ({
   id, accountId: 'a1', name: 'Demo Stock', ticker: 'DEMO', exchange: 'PL', category: 'stock', quantity,

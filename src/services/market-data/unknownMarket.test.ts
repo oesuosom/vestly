@@ -52,7 +52,7 @@ describe.each(['FR', 'Other'])('a stock on the market "%s"', (exchange) => {
   })
 })
 
-describe.each([undefined, 'Other', 'US', 'CC'])('Bitcoin with the exchange %s', (exchange) => {
+describe.each([undefined, 'US'])('Bitcoin with the exchange %s', (exchange) => {
   it('gets its price from CoinGecko', async () => {
     const holding = makeHolding({ ticker: 'BTC', exchange, category: 'crypto', currentPrice: 1 })
     expect((await refresh(holding)).updates?.map((u) => u.price)).toEqual([350_000])

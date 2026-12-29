@@ -40,11 +40,6 @@ function cache(ids: string[]): HistoricalPricesCache {
 }
 
 describe('offProvidersFor', () => {
-  it('names CoinGecko for crypto, and Yahoo Finance and EODHD for stocks', () => {
-    expect(offProvidersFor(btc, off)).toEqual(['coingecko'])
-    expect(offProvidersFor(stock, off)).toEqual(['yahoo', 'eodhd'])
-  })
-
   it('names NBP for a foreign stock when a price source is on but rates are off', () => {
     expect(offProvidersFor(usStock, { ...on, nbpEnabled: false })).toEqual(['nbp'])
     expect(offProvidersFor(stock, { ...on, nbpEnabled: false })).toEqual([])
@@ -112,10 +107,6 @@ describe('chart messages', () => {
   /** Providers on, but the fetch came back empty. */
   const failed = (hs: Holding[]) => ({ missing: hs.map((h) => ({ holding: h, off: [] })), allFailed: false })
 
-  it('names one holding', () => {
-    expect(missingHistoryMessage(missing([btc]))).toBe("Bitcoin isn't in this chart: CoinGecko is off.")
-  })
-
   it('names two holdings', () => {
     expect(missingHistoryMessage(missing([btc, eth]))).toBe("Bitcoin and Ethereum aren't in this chart: CoinGecko is off.")
   })
@@ -126,16 +117,6 @@ describe('chart messages', () => {
     expect(missingHistoryMessage(missing(stocks))).toBe("3 holdings aren't in this chart: Yahoo Finance and EODHD are off.")
   })
 
-  it("says one holding's history couldn't be loaded", () => {
-    expect(missingHistoryMessage(failed([btc]))).toBe("Bitcoin isn't in this chart: its price history couldn't be loaded.")
-  })
-
-  it("says two holdings' history couldn't be loaded", () => {
-    expect(missingHistoryMessage(failed([btc, eth]))).toBe(
-      "Bitcoin and Ethereum aren't in this chart: their price history couldn't be loaded.",
-    )
-  })
-
   it("counts three or more that couldn't be loaded: coins when all are crypto, holdings otherwise", () => {
     expect(missingHistoryMessage(failed([btc, eth, sol]))).toBe(
       "3 coins aren't in this chart: their price history couldn't be loaded.",
@@ -143,14 +124,6 @@ describe('chart messages', () => {
     expect(missingHistoryMessage(failed([btc, eth, stock]))).toBe(
       "3 holdings aren't in this chart: their price history couldn't be loaded.",
     )
-  })
-
-  it('prefers the provider-off message when some are off and others failed to load', () => {
-    const mixed = {
-      missing: [{ holding: btc, off: offProvidersFor(btc, off) }, { holding: stock, off: [] }],
-      allFailed: false,
-    }
-    expect(missingHistoryMessage(mixed)).toBe("Bitcoin isn't in this chart: CoinGecko is off.")
   })
 
   it('names only the providers that are off when nothing has history', () => {

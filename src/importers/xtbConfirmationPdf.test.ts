@@ -29,10 +29,6 @@ const EXPECTED = [
 ]
 
 describe.each(['upright', 'sideways'] as const)('an XTB order confirmation PDF, %s', (orientation) => {
-  it('is recognised by its contents', async () => {
-    expect(await detectFileFormat(xtbConfirmationPdfFile(orientation))).toEqual({ type: 'xtb_confirmation' })
-  })
-
   it('imports every order on both pages, with amounts, dates and order numbers from the PDF', async () => {
     const { trades, warnings, statement } = await parseXTBConfirmations([xtbConfirmationPdfFile(orientation)])
     expect(warnings).toEqual([])

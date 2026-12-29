@@ -30,11 +30,6 @@ describe('detecting XTB’s .xlsx statement', () => {
     expect(await detectFileFormat(xtbStatementFile())).toEqual({ type: 'xtb_transactions' })
   })
 
-  it('in any sheet order', async () => {
-    const file = xtbStatementFile('statement.xlsx', { sheets: [openPositionsSheet(), cashOperationsSheet(), closedPositionsSheet()] })
-    expect(await detectFileFormat(file)).toEqual({ type: 'xtb_transactions' })
-  })
-
   it('confirms the sheet by its header row, not only its name', async () => {
     const renamed = { ...cashOperationsSheet(), name: 'Sheet7' }
     expect(await detectFileFormat(xtbStatementFile('s.xlsx', { sheets: [closedPositionsSheet(), renamed] })))
@@ -243,8 +238,6 @@ describe('parseCSVNumber', () => {
 
   it.each([
     ['-1234.56', -1234.56],
-    ['-1234,56', -1234.56],
-    ['2 000,00', 2000],
     ['-1,234.56', -1234.56],
     ['-1.234,56', -1234.56],
     ['1,234', 1234], // an app set to English

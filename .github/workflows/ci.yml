@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # main's ruleset requires this job by name. It's one job on purpose: a second
+  # machine takes longer to start and install than the checks it would take over.
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -20,20 +22,28 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+
+      # The installed packages themselves, so most runs skip `npm ci`
+      - id: packages
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: packages-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: npm ci
+
+      # Files that haven't changed since the last run aren't linted again
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-${{ github.sha }}
+          restore-keys: eslint-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-
 
       # Dev tools are included: Vestly runs on the Vite dev server
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests
-        run: npx vitest run
-
-      - name: Type-check and build
-        run: npm run build
+      - name: Lint, type-check, build and unit tests
+        run: npm run check

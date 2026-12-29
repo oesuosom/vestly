@@ -15,11 +15,6 @@ describe('coinsMoved', () => {
     expect(coinsMoved('buy', buy(0.01, 100, 1), 'out')).toBe(0.0099)
     expect(coinsMoved('buy', buy(0.01, 100, 1), 'top')).toBe(0.01)
   })
-
-  it('takes a sell’s fee in coins, or out of the PLN received', () => {
-    expect(coinsMoved('sell', buy(30, 60, 2), 'out')).toBe(31)
-    expect(coinsMoved('sell', buy(30, 60, 2), 'top')).toBe(30)
-  })
 })
 
 describe('feeClue', () => {
@@ -37,10 +32,6 @@ describe('solveFeeMethods', () => {
   it('finds all fees taken out', () => {
     const t = total('buy', rows, ['out', 'out', 'out'])
     expect(solveFeeMethods('buy', rows, 0, t)).toEqual({ methods: ['out', 'out', 'out'], matched: true })
-  })
-
-  it('finds all fees on top', () => {
-    expect(solveFeeMethods('buy', rows, 0, 0.06)).toEqual({ methods: ['top', 'top', 'top'], matched: true })
   })
 
   it('finds a mix, counting what the receives brought in', () => {

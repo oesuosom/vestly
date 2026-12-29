@@ -53,8 +53,12 @@ beforeEach(() => {
   eodhdTrouble = {}
   reported = { 'PLX.WA': 'PLN', 'LON.L': 'GBp' }
   vi.stubGlobal('fetch', fetchMock)
+  // The pauses between requests pass at once.
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  vi.setTimerTickMode('nextTimerAsync')
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   fetchMock.mockClear()
 })

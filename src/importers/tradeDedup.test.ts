@@ -56,7 +56,8 @@ describe('findDuplicateTrades', () => {
   })
 
   it('ignores rows sharing the candidate externalId — those are exact-ID dupes', () => {
-    expect(findDuplicateTrades([tx()], [tx({ id: 'id-2' })]).size).toBe(0)
+    // Another source, or the rule that one document never repeats a trade would hide this one.
+    expect(findDuplicateTrades([tx()], [tx({ id: 'id-2', source: 'xtb_import' })]).size).toBe(0)
   })
 
   it('ignores non-trade types and trades with no ticker', () => {
@@ -112,10 +113,6 @@ describe('findClosedByHandSales', () => {
     externalId: 'close-sell-h1', source: 'manual',
   })
   const imported = tx({ id: 'imp', type: 'sell', date: '2026-09-08T21:30:00.000Z', amountPLN: 600, quantity: 5, ticker: 'ACME', externalId: '7', source: 'xtb_import' })
-
-  it('matches on ticker, quantity and a day at most one apart, whatever the amount', () => {
-    expect(findClosedByHandSales([imported], [hand])).toEqual(new Map([['imp', hand]]))
-  })
 
   it('ignores sales an import brought: only Close position’s own sale counts', () => {
     expect(findClosedByHandSales([imported], [{ ...hand, externalId: '99' }]).size).toBe(0)

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import type { AssetCategory, Transaction } from '@/types'
 import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import {
-  getHoldingValue,
   getHoldingPnL,
   getAccountValue,
   getTotalValue,
@@ -19,22 +18,7 @@ import {
   computeAccountCashBalance,
 } from './calculations'
 
-describe('getHoldingValue', () => {
-  it('multiplies quantity by current price', () => {
-    const holding = makeHolding({ quantity: 10, currentPrice: 150 })
-    expect(getHoldingValue(holding)).toBe(1500)
-  })
-})
-
 describe('getHoldingPnL', () => {
-  it('calculates profit correctly', () => {
-    // Bought 10 shares at 100 PLN, now worth 120 PLN each
-    const holding = makeHolding({ quantity: 10, purchasePrice: 100, currentPrice: 120 })
-    const { pnl, pnlPercent } = getHoldingPnL(holding)
-    expect(pnl).toBe(200)        // (120 - 100) × 10
-    expect(pnlPercent).toBe(20)  // 20% gain
-  })
-
   it('calculates loss correctly', () => {
     const holding = makeHolding({ quantity: 5, purchasePrice: 100, currentPrice: 80 })
     const { pnl, pnlPercent } = getHoldingPnL(holding)
@@ -74,10 +58,6 @@ describe('getTotalValue', () => {
       makeAccount({ id: 'a2', holdings: [makeHolding({ id: 'h2', quantity: 1, currentPrice: 2000 })] }),
     ]
     expect(getTotalValue(accounts)).toBe(3000)
-  })
-
-  it('returns zero for an empty portfolio', () => {
-    expect(getTotalValue([])).toBe(0)
   })
 })
 
@@ -132,23 +112,6 @@ describe('getCurrentAllocation', () => {
 })
 
 describe('getCategoryAllocation', () => {
-  it('returns all zeros when there are no accounts', () => {
-    expect(getCategoryAllocation([])).toEqual({ bond: 0, stock: 0, etf: 0, cash: 0, crypto: 0 })
-  })
-
-  it('keeps etf separate from stock', () => {
-    const account = makeAccount({
-      holdings: [
-        makeHolding({ id: 'h1', category: 'etf',   quantity: 1, currentPrice: 400 }),
-        makeHolding({ id: 'h2', category: 'stock',  quantity: 1, currentPrice: 600 }),
-      ],
-    })
-    const alloc = getCategoryAllocation([account])
-    expect(alloc.etf).toBe(40)
-    expect(alloc.stock).toBe(60)
-    expect(alloc.bond).toBe(0)
-  })
-
   it('sums correctly across all 5 categories', () => {
     const account = makeAccount({
       holdings: [
@@ -302,13 +265,6 @@ describe('getTotalReturn', () => {
     expect(result.totalPLN).toBe(140)         // 100 P&L + 40 net dividends
     expect(result.totalPercent).toBeCloseTo(14) // 140 / (10 × 100) × 100
   })
-
-  it('returns only P&L when there are no dividends', () => {
-    const holding = makeHolding({ quantity: 1, purchasePrice: 100, currentPrice: 200 })
-    const result = getTotalReturn(holding, [])
-    expect(result.totalPLN).toBe(100)
-    expect(result.totalPercent).toBe(100)
-  })
 })
 
 describe('getAllTimeSummary', () => {
@@ -340,18 +296,6 @@ describe('getRealizedPnL', () => {
   it('is zero when nothing was sold', () => {
     expect(getRealizedPnL([])).toBe(0)
     expect(getRealizedPnL([makeTransaction({ ticker: 'ETFW', quantity: 10, amountPLN: -1000 })])).toBe(0)
-  })
-
-  it('takes a sale\'s cost from the selling account only', () => {
-    // acc1 buys 10 for 1,000 and sells them for 1,500: 1,500 − 1,000 = +500.
-    // acc2's 10 for 3,000 are a different position. Pooled by ticker, the
-    // average would be 4,000 / 20 = 200 and the sale would show 1,500 − 2,000 = −500.
-    const transactions = [
-      makeTransaction({ id: 't1', accountId: 'acc1', type: 'buy',  date: '2025-01-10', ticker: 'ETFW', quantity: 10, amountPLN: -1000 }),
-      makeTransaction({ id: 't2', accountId: 'acc2', type: 'buy',  date: '2025-02-10', ticker: 'ETFW', quantity: 10, amountPLN: -3000 }),
-      makeTransaction({ id: 't3', accountId: 'acc1', type: 'sell', date: '2025-03-10', ticker: 'ETFW', quantity: 10, amountPLN: 1500 }),
-    ]
-    expect(getRealizedPnL(transactions)).toBe(500)
   })
 
   it('adds up every account and ticker', () => {

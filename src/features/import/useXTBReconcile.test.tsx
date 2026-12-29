@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeAccount, makeHolding, makeTransaction } from '@/test/builders'
 import { portfolio, renderInProviders, seedStore } from '@/test/portfolioHarness'
@@ -42,7 +42,7 @@ const onFinish = vi.fn()
 
 function Harness() {
   const value = useXTBReconcile({ accountId: 'xtb', onFinish })
-  useEffect(() => { reconcile = value })
+  useLayoutEffect(() => { reconcile = value })
   return value.render()
 }
 

@@ -6,7 +6,7 @@ import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 afterEach(cleanup)
 
-function Harness({ open, children }: { open: boolean; children?: ReactNode }) {
+function Harness({ open, keepMounted, children }: { open: boolean; keepMounted?: boolean; children?: ReactNode }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   useFocusTrap(containerRef, open, { returnFocusTo: triggerRef })
@@ -14,7 +14,7 @@ function Harness({ open, children }: { open: boolean; children?: ReactNode }) {
     <>
       <button ref={triggerRef}>Trigger</button>
       <button>Outside</button>
-      {open && (
+      {(open || keepMounted) && (
         <div ref={containerRef} data-testid="trap">
           {children ?? (
             <>
@@ -121,7 +121,7 @@ describe('useFocusTrap', () => {
   })
 
   it('does nothing while inactive', () => {
-    render(<Harness open={false} />)
+    render(<Harness open={false} keepMounted />)
     el('Outside').focus()
     expect(tab()).toBe(false)
     expect(document.activeElement).toBe(el('Outside'))
