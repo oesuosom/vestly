@@ -303,6 +303,7 @@ export function Overview() {
       {isProviderOn(settings, 'anthropic') && (
         <div className="mx-auto max-w-[896px] w-full">
           <PortfolioInsightCard
+            isEmpty={insight.isEmpty}
             summary={insight.summary}
             isLoading={insight.isLoading}
             error={insight.error}

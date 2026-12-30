@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ChartMessage } from '@/components/charts/HistoryNotices'
 import { Button } from '@/components/ui/Button'
 import { InsightRefreshing, InsightSkeleton } from '@/components/ui/InsightSkeleton'
 import { parseAccountInsightMarkup } from '@/services/claude'
@@ -13,6 +14,8 @@ export type AiAvailability = 'off' | 'no-key' | 'on'
 
 type AccountInsightPanelProps = {
   availability: AiAvailability
+  /** The account is worth nothing, so there is nothing to write about. */
+  isEmpty: boolean
   summary: string | null
   isLoading: boolean
   error: string | null
@@ -71,6 +74,7 @@ function AccountInsightSkeleton() {
 /** The text area of the account page's insight card, in each of its states. */
 export function AccountInsightPanel({
   availability,
+  isEmpty,
   summary,
   isLoading,
   error,
@@ -96,6 +100,18 @@ export function AccountInsightPanel({
       >
         Anthropic is switched on, but there’s no API key yet. The key stays in this browser and is only sent to Anthropic.
       </Message>
+    )
+  }
+
+  // Before the text: an insight about holdings that are gone doesn't stay.
+  if (isEmpty) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <ChartMessage
+          title="No insights yet"
+          body="A short summary will appear here once this account has holdings or cash."
+        />
+      </div>
     )
   }
 

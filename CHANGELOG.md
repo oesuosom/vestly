@@ -75,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Overview's AI insight matches the period you picked** — switching periods while Claude was writing
   could leave another period's text next to the new numbers. It now shows as loading until the right one
   is ready.
+- **The AI insight is no longer blank when there's nothing to write about** — with AI on, an empty account
+  showed an empty box, and Overview a card with only its title. Both now say when a summary will appear.
+  An insight also no longer stays after you remove the last holding it was about.
 - **Filter on Activity opens on the full list of filters** — after you edited a filter from its chip, the
   Filter button kept opening that filter's list.
 - **A holdings file without purchase dates can be imported** — leaving Purchase Date as "None" is

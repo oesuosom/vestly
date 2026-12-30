@@ -2,7 +2,10 @@ import { Button } from '@/components/ui/Button'
 import { noHistoryMessage } from '@/domain/historyCoverage'
 import type { ProviderId } from '@/services/providers'
 
-/** Centred title, explanation and an optional action: takes the history chart's (and range picker's) place. */
+/**
+ * Centred title, explanation and an optional action: takes the place of the
+ * history chart (and range picker), or of an account's AI insight.
+ */
 export function ChartMessage({ title, body, actionLabel, onAction }: {
   title: string
   body: string

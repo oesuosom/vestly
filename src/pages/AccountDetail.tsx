@@ -609,6 +609,7 @@ export function AccountDetail() {
           <div className="flex-1 p-6 overflow-y-auto min-h-0">
             <AccountInsightPanel
               availability={aiAvailability}
+              isEmpty={insight.isEmpty}
               summary={insight.summary}
               isLoading={insight.isLoading}
               error={insight.error}
