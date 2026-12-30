@@ -20,8 +20,8 @@ type FormatSpec = {
   /** Holding-type badge above the account-step title. */
   badge: { label: string; variant: BadgeVariant }
   /**
-   * Account types this format suits, used to pre-filter the account picker.
-   * Empty means "no suggestion" — every account is offered.
+   * Account types this format suits: the account picker lists these first and
+   * picks one of them. Empty means "no suggestion".
    */
   accounts: AccountType[]
   /** True when the format produces transactions, false when it produces holdings. */

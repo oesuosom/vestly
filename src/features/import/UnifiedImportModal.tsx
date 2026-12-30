@@ -33,7 +33,7 @@ import { XTBConfirmationFlow } from './XTBConfirmationFlow'
 import { FORMAT_SPECS, type BadgeVariant } from './importFormats'
 import { RevolutStatementFlow } from './RevolutStatementFlow'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import type { Account, AccountType } from '@/types'
+import type { AccountType } from '@/types'
 import { Cross, Clipboard, FolderOpenedBold } from '@/generated/icons'
 import { ImportScrollBody } from './ImportScrollBody'
 import { IMPORT_CARD } from './importLayout'
@@ -100,9 +100,10 @@ export function UnifiedImportModal({
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
   const [detecting, setDetecting] = useState(false)
 
-  // Account selection: the account picked in the dropdown, or '' before one is.
-  // Continue stores the account shown there, so it can't change during the import.
-  const [selectedAccountId, setSelectedAccountId] = useState('')
+  // Account selection: the account picked in the dropdown, or null before one is,
+  // with the account types suggested when it was picked. Continue stores the
+  // account shown there, so it can't change during the import.
+  const [picked, setPicked] = useState<{ accountId: string; suggestedFor: string } | null>(null)
 
   // CSV data prepared for CSVImportFlow (populated when advancing from account step)
   const [csvHeaders, setCsvHeaders] = useState<string[]>([])
@@ -128,38 +129,49 @@ export function UnifiedImportModal({
     return FORMAT_SPECS[primaryFormatType].accounts
   }, [primaryFormatType])
 
+  /** The suggestion as text, to tell whether another file changed it. */
+  const suggestedFor = suggestedAccountTypes.join()
+
+  /** Accounts of a suggested type, or every account when there are none. */
+  const fittingAccounts = useMemo(() => {
+    const fitting = accounts.filter((a) => suggestedAccountTypes.includes(a.type))
+    return fitting.length > 0 ? fitting : accounts
+  }, [accounts, suggestedAccountTypes])
+
   /**
-   * Accounts filtered to suggested types (or all if no suggestion), and always
-   * the account the window was opened from: its type may not be suggested and
-   * still be right, e.g. an XTB file for an IKE or IKZE at XTB.
+   * Every account, the fitting ones first. The rest are offered too: a type that
+   * isn't suggested can still be right, e.g. an XTB file for an IKE or IKZE at XTB.
    */
-  const accountOptions: DropdownOption[] = useMemo(() => {
-    const fits = (a: Account) => suggestedAccountTypes.includes(a.type)
-
-    // If suggestion yields no accounts, show all
-    const list = accounts.some(fits)
-      ? accounts.filter((a) => fits(a) || a.id === preselectedAccountId)
-      : accounts
-
-    return list.map((a) => ({
+  const accountOptions: DropdownOption[] = useMemo(
+    () => [...fittingAccounts, ...accounts.filter((a) => !fittingAccounts.includes(a))].map((a) => ({
       value: a.id,
       label: `${a.name} (${ACCOUNT_TYPE_LABELS[a.type]})`,
-    }))
-  }, [accounts, suggestedAccountTypes, preselectedAccountId])
+    })),
+    [accounts, fittingAccounts],
+  )
+
+  /**
+   * The picked account, unless a different kind of file has replaced the one it
+   * was picked for and it doesn't fit the new one.
+   */
+  const keptAccountId =
+    picked && (picked.suggestedFor === suggestedFor || fittingAccounts.some((a) => a.id === picked.accountId))
+      ? picked.accountId
+      : undefined
 
   /**
    * The account the dropdown shows and the import goes into. Always one of
    * `accountOptions`: the one picked, else the one the window was opened from,
-   * else the first suggested.
+   * else the first that fits.
    */
   const targetAccountId =
-    [selectedAccountId, preselectedAccountId].find((id) => accountOptions.some((o) => o.value === id)) ??
+    [keptAccountId, preselectedAccountId].find((id) => accountOptions.some((o) => o.value === id)) ??
     accountOptions[0]?.value ??
     ''
 
   const selectedAccount = useMemo(
-    () => accounts.find((a) => a.id === selectedAccountId),
-    [accounts, selectedAccountId],
+    () => accounts.find((a) => a.id === picked?.accountId),
+    [accounts, picked],
   )
 
   const hasUnsupported = uploadedFiles.some((uf) => uf.format.type === 'unsupported')
@@ -172,12 +184,16 @@ export function UnifiedImportModal({
 
   // ─── Helpers ───────────────────────────
 
+  function pickAccount(accountId: string) {
+    setPicked({ accountId, suggestedFor })
+  }
+
   function reset() {
     setStep('upload')
     setDragOver(false)
     setUploadedFiles([])
     setDetecting(false)
-    setSelectedAccountId('')
+    setPicked(null)
     setCsvHeaders([])
     setCsvRows([])
     setFlowDone(false)
@@ -226,7 +242,7 @@ export function UnifiedImportModal({
 
   async function handleContinueToFlow() {
     if (!targetAccountId || !primaryFormat) return
-    setSelectedAccountId(targetAccountId)
+    pickAccount(targetAccountId)
 
     // For CSV-based formats, pre-parse the CSV text
     const csvFormats: DetectedFormatType[] = ['pko_ike', 'unknown_csv']
@@ -352,7 +368,7 @@ export function UnifiedImportModal({
                 </label>
                 <Dropdown
                   value={targetAccountId}
-                  onChange={setSelectedAccountId}
+                  onChange={pickAccount}
                   options={accountOptions}
                 />
               </div>
