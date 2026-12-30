@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChartMessage } from '@/components/charts/HistoryNotices'
-import { Button } from '@/components/ui/Button'
 import { InsightRefreshing, InsightSkeleton, type InsightSkeletonLine } from '@/components/ui/InsightSkeleton'
 import { parseAccountInsightMarkup } from '@/services/claude'
-import { Synchronize } from '@/generated/icons'
 
 function InsightText({ text }: { text: string }) {
   const parts = parseAccountInsightMarkup(text)
@@ -27,12 +25,12 @@ function InsightText({ text }: { text: string }) {
 }
 
 /** Title, explanation and actions — the layout shared by the off, no-key and error states. */
-export function InsightMessage({ title, children, actions }: { title: string; children: ReactNode; actions: ReactNode }) {
+export function InsightMessage({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-4">
       <p className="text-base font-medium leading-normal tracking-[-0.4px] text-foreground">{title}</p>
       <p className="text-sm leading-normal tracking-[-0.35px] text-foregroundMuted">{children}</p>
-      <div className="flex items-start gap-2">{actions}</div>
+      {actions && <div className="flex items-start gap-2">{actions}</div>}
     </div>
   )
 }
@@ -46,8 +44,8 @@ type InsightContentProps = {
   error: string | null
   /** The bars shown while the first insight is generated, sized to the card. */
   skeletonLines: InsightSkeletonLine[]
-  onOpenSettings: () => void
-  onRetry: () => void
+  /** Buttons under the error message, for a card without a header to hold them. */
+  errorActions?: ReactNode
 }
 
 /** An AI insight in each of its states, for the Overview and account cards while AI is on. */
@@ -58,8 +56,7 @@ export function InsightContent({
   isLoading,
   error,
   skeletonLines,
-  onOpenSettings,
-  onRetry,
+  errorActions,
 }: InsightContentProps) {
   // Before the text: an insight about holdings that are gone doesn't stay.
   if (isEmpty) {
@@ -98,22 +95,7 @@ export function InsightContent({
 
   if (error) {
     return (
-      <InsightMessage
-        title="Couldn’t generate an insight"
-        actions={
-          <>
-            <Button variant="secondary" onClick={onOpenSettings}>Open AI settings</Button>
-            <Button
-              variant="secondary"
-              icon={Synchronize}
-              iconPosition="only"
-              aria-label="Try again"
-              title="Try again"
-              onClick={onRetry}
-            />
-          </>
-        }
-      >
+      <InsightMessage title="Couldn’t generate an insight" actions={errorActions}>
         {error}
       </InsightMessage>
     )

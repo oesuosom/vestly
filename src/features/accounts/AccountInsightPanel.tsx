@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button'
 import { InsightContent, InsightMessage } from '@/components/ui/InsightContent'
 import type { InsightSkeletonLine } from '@/components/ui/InsightSkeleton'
+import { Synchronize } from '@/generated/icons'
 
 /**
  * - `off`: Anthropic is switched off (whether or not a key is saved)
@@ -28,7 +29,7 @@ const SKELETON_LINES: InsightSkeletonLine[] = [
 ]
 
 /** The text area of the account page's insight card, in each of its states. */
-export function AccountInsightPanel({ availability, onOpenSettings, ...insight }: AccountInsightPanelProps) {
+export function AccountInsightPanel({ availability, onOpenSettings, onRetry, ...insight }: AccountInsightPanelProps) {
   if (availability === 'off') {
     return (
       <InsightMessage
@@ -56,7 +57,19 @@ export function AccountInsightPanel({ availability, onOpenSettings, ...insight }
       {...insight}
       emptyText="A short summary will appear here once this account has holdings or cash."
       skeletonLines={SKELETON_LINES}
-      onOpenSettings={onOpenSettings}
+      errorActions={
+        <>
+          <Button variant="secondary" onClick={onOpenSettings}>Open AI settings</Button>
+          <Button
+            variant="secondary"
+            icon={Synchronize}
+            iconPosition="only"
+            aria-label="Try again"
+            title="Try again"
+            onClick={onRetry}
+          />
+        </>
+      }
     />
   )
 }

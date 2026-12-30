@@ -27,11 +27,12 @@ function formatTimestamp(iso: string): string {
     d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Overview's AI insight: its label and refresh button, then the text, in one card. */
+/** Overview's AI insight: its label and buttons, then the text, in one card. */
 export function PortfolioInsightCard({ cachedAt, onRegenerate, onOpenSettings, ...insight }: PortfolioInsightCardProps) {
   const { isEmpty, summary, isLoading, error } = insight
-  // The error message has its own Try again.
-  const canRegenerate = !isEmpty && (summary !== null || isLoading || error === null)
+  // No text to show, only the reason there is none.
+  const failed = !isEmpty && !summary && !isLoading && error !== null
+  const regenerateLabel = failed ? 'Try again' : 'Regenerate insight'
 
   return (
     <section className="bg-surface border border-borderLight rounded-xl p-6 flex flex-col gap-4">
@@ -41,16 +42,19 @@ export function PortfolioInsightCard({ cachedAt, onRegenerate, onOpenSettings, .
           {cachedAt && summary && !isEmpty && !isLoading && (
             <span className="text-xs text-accent">Generated {formatTimestamp(cachedAt)}</span>
           )}
-          {/* Negative margins: the icon lines up with the card's padding, and the button doesn't make the row taller. */}
-          {canRegenerate && (
+          {/* Negative margins: the icon lines up with the card's padding, and the buttons don't make the row taller. */}
+          {failed && (
+            <Button variant="secondary" onClick={onOpenSettings} className="-my-2">Open AI settings</Button>
+          )}
+          {!isEmpty && (
             <Button
               variant="ghost"
               icon={Synchronize}
               iconPosition="only"
               onClick={onRegenerate}
               disabled={isLoading}
-              aria-label="Regenerate insight"
-              title="Regenerate insight"
+              aria-label={regenerateLabel}
+              title={regenerateLabel}
               className={`-my-2 -mr-2 ${isLoading ? '[&_svg]:animate-spin' : ''}`}
             />
           )}
@@ -60,8 +64,6 @@ export function PortfolioInsightCard({ cachedAt, onRegenerate, onOpenSettings, .
         {...insight}
         emptyText="A short summary will appear here once your portfolio has holdings or cash."
         skeletonLines={SKELETON_LINES}
-        onOpenSettings={onOpenSettings}
-        onRetry={onRegenerate}
       />
     </section>
   )
