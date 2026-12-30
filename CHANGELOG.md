@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import previews and tax labels match** — the XTB previews now look like the Revolut one, and the
   tax on a dividend is called "Dividend tax" in the Cash panel too, as in the holding panel.
+- **Allocation follows the account filter** — with Portfolio filtered to one account, the allocation
+  card still showed the whole portfolio. It now shows that account's total and split, adding up to
+  100%. Targets and the rebalancing warning are for the whole portfolio, so they show under All
+  Accounts only.
 
 ### Fixed
 

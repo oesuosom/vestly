@@ -266,33 +266,6 @@ export function Portfolio() {
   const { accounts, transactions } = usePortfolio()
   const settings = useSettings()
 
-  const categoryAllocation = useMemo(() => getCategoryAllocation(accounts), [accounts])
-  const totalPortfolioValue = useMemo(() => getTotalValue(accounts), [accounts])
-  const [showAsPercent, setShowAsPercent] = useState(false)
-
-  const groupDrift = useMemo(
-    () => getGroupDrift(settings.allocationGroups, categoryAllocation),
-    [settings.allocationGroups, categoryAllocation]
-  )
-
-  const driftItems = useMemo(
-    () => groupDrift
-      .filter((d) => Math.abs(d.drift) > settings.rebalancingThreshold)
-      .map((d) => ({ label: d.group.name, drift: d.drift })),
-    [groupDrift, settings.rebalancingThreshold]
-  )
-
-  const donutGroups = useMemo(
-    () => groupDrift
-      .filter(({ current }) => current > 0)
-      .map(({ group, current }) => ({
-        name: group.name,
-        value: current,
-        color: GROUP_COLORS[group.id] ?? FALLBACK_GROUP_COLOR,
-      })),
-    [groupDrift]
-  )
-
   // Filter panel
   const { panel, filterButtonRef, toggleFilter, openFilterAt, removeFilter } = useFilterPanel<FilterView>()
 
@@ -330,6 +303,40 @@ export function Portfolio() {
     saveFilters('portfolio', { account: accountFilter, categories: [...categoryFilter], instruments: [...instrumentFilter] })
   }, [accountFilter, categoryFilter, instrumentFilter])
 
+  // Allocation of the accounts shown. Targets are for the whole portfolio, so one
+  // account on its own isn't compared with them.
+  const hasAccountFilter = accountFilter !== 'all'
+  const shownAccounts = useMemo(
+    () => (accountFilter === 'all' ? accounts : accounts.filter((a) => a.id === accountFilter)),
+    [accounts, accountFilter]
+  )
+  const categoryAllocation = useMemo(() => getCategoryAllocation(shownAccounts), [shownAccounts])
+  const shownValue = useMemo(() => getTotalValue(shownAccounts), [shownAccounts])
+  const [showAsPercent, setShowAsPercent] = useState(false)
+
+  const groupDrift = useMemo(
+    () => getGroupDrift(settings.allocationGroups, categoryAllocation),
+    [settings.allocationGroups, categoryAllocation]
+  )
+
+  const driftItems = useMemo(
+    () => (hasAccountFilter ? [] : groupDrift)
+      .filter((d) => Math.abs(d.drift) > settings.rebalancingThreshold)
+      .map((d) => ({ label: d.group.name, drift: d.drift })),
+    [groupDrift, hasAccountFilter, settings.rebalancingThreshold]
+  )
+
+  const donutGroups = useMemo(
+    () => groupDrift
+      .filter(({ current }) => current > 0)
+      .map(({ group, current }) => ({
+        name: group.name,
+        value: current,
+        color: GROUP_COLORS[group.id] ?? FALLBACK_GROUP_COLOR,
+      })),
+    [groupDrift]
+  )
+
   // Apply filters, sorted by value descending
   const filteredHoldings = useMemo(() => {
     return flatHoldings
@@ -366,7 +373,6 @@ export function Portfolio() {
     ? accounts.flatMap((a) => a.holdings).find((h) => h.id === selectedHoldingId) ?? null
     : null
 
-  const hasAccountFilter = accountFilter !== 'all'
   const hasCategoryFilter = categoryFilter.size > 0
   const hasInstrumentFilter = instrumentFilter.size > 0
 
@@ -490,7 +496,7 @@ export function Portfolio() {
                 <AllocationDonut
                   groups={donutGroups}
                   size={160}
-                  totalValue={totalPortfolioValue}
+                  totalValue={shownValue}
                   showAsPercent={showAsPercent}
                 />
               </div>
@@ -525,12 +531,16 @@ export function Portfolio() {
                           <td className="px-4 text-sm text-foreground text-right" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
                             {formatPercent(current)}
                           </td>
-                          <td className="px-4 text-sm text-accent text-right" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-                            {formatPercent(group.target)}
-                          </td>
-                          <td className={`px-4 text-sm text-right ${driftClass}`} style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
-                            {formatPercent(drift, drift !== 0)}
-                          </td>
+                          {!hasAccountFilter && (
+                            <>
+                              <td className="px-4 text-sm text-accent text-right" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
+                                {formatPercent(group.target)}
+                              </td>
+                              <td className={`px-4 text-sm text-right ${driftClass}`} style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
+                                {formatPercent(drift, drift !== 0)}
+                              </td>
+                            </>
+                          )}
                         </tr>
                       )
                     })}

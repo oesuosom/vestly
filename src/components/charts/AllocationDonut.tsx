@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import 'slot-text/style.css'
 import { SlotText } from 'slot-text/react'
+import { formatPLNNumber } from '@/utils/formatters'
 
 export type DonutGroup = {
   name: string
-  /** Share of the portfolio as a percentage (0–100) — not a PLN amount. */
+  /** Share of `totalValue` as a percentage (0–100) — not a PLN amount. */
   value: number
   color: string
 }
@@ -153,9 +154,7 @@ export function AllocationDonut({ groups, size = 180, totalValue = 0, showAsPerc
             text={
               showAsPercent
                 ? `${(active ? active.value : 100).toLocaleString('pl-PL', { maximumFractionDigits: 1 })}%`
-                : (active ? (active.value / 100) * totalValue : totalValue).toLocaleString('pl-PL', {
-                    maximumFractionDigits: 0,
-                  })
+                : formatPLNNumber(active ? (active.value / 100) * totalValue : totalValue)
             }
             options={{ skipUnchanged: false }}
           />
