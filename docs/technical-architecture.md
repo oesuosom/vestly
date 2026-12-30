@@ -57,7 +57,7 @@ Defined in [`src/app/App.tsx`](../src/app/App.tsx).
 | Path | Page | Notes |
 |---|---|---|
 | `/` | `Overview` | Total wealth, area chart, allocation, account cards, AI insight card |
-| `/portfolio` | `Portfolio` | Holdings across all accounts; allocation groups and drift |
+| `/portfolio` | `Portfolio` | Holdings across all accounts; allocation groups and drift. Filtered to one account, the allocation is that account's own, without targets and drift |
 | `/activity` | `Activity` | Transaction log with filters and summary bar |
 | `/accounts/:accountSlug` | `AccountDetail` | Per-account holdings, chart, per-account AI insight |
 | `/dev` | `DevShowcase` | Component showcase, dev builds only |

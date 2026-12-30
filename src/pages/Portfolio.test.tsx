@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Portfolio } from '@/pages/Portfolio'
@@ -13,8 +13,9 @@ const account: Account = {
     purchasePrice: 100, currentPrice: 100, purchaseDate: '2026-01-02', createdAt: now, updatedAt: now,
   }],
 }
+let accounts = [account]
 vi.mock('@/context/PortfolioContext', () => ({
-  usePortfolio: () => ({ accounts: [account], transactions: [], updateHolding: vi.fn(), deleteHolding: vi.fn() }),
+  usePortfolio: () => ({ accounts, transactions: [], updateHolding: vi.fn(), deleteHolding: vi.fn() }),
 }))
 let settings: Settings = DEFAULT_SETTINGS
 vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
@@ -22,6 +23,7 @@ vi.mock('@/context/SettingsContext', () => ({ useSettings: () => settings }))
 afterEach(() => {
   cleanup()
   sessionStorage.clear()
+  accounts = [account]
   settings = DEFAULT_SETTINGS
 })
 
@@ -64,6 +66,40 @@ describe('Portfolio — rebalancing alert', () => {
   it('stays away when the difference is exactly the threshold', () => {
     renderWithTarget(95)
     expect(screen.queryByText(/consider rebalancing/)).toBeNull()
+  })
+})
+
+describe('Portfolio — allocation of one account', () => {
+  const rows = () => within(screen.getAllByRole('table')[0]).getAllByRole('row')
+    .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+
+  it('adds up to 100% of that account, without targets or the rebalancing alert, until the filter is removed', () => {
+    const [holding] = account.holdings
+    accounts = [account, {
+      ...account, id: 'a2', name: 'Demo Crypto', type: 'crypto',
+      holdings: [{ ...holding, id: 'h2', accountId: 'a2', name: 'Example Coin', category: 'crypto', quantity: 30 }],
+    }]
+    settings = {
+      ...DEFAULT_SETTINGS,
+      rebalancingThreshold: 5,
+      allocationGroups: [
+        { id: 'equity', name: 'Stocks', categories: ['stock'], target: 60 },
+        { id: 'crypto', name: 'Coins', categories: ['crypto'], target: 40 },
+      ],
+    }
+    const whole = [['Stocks', '25,0%', '60,0%', '-35,0%'], ['Coins', '75,0%', '40,0%', '+35,0%']]
+    render(<MemoryRouter><Portfolio /></MemoryRouter>)
+    expect(rows()).toEqual(whole)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter holdings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Demo Crypto' }))
+    expect(rows()).toEqual([['Stocks', '0,0%'], ['Coins', '100,0%']])
+    expect(screen.queryByText(/consider rebalancing/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Account filter' }))
+    expect(rows()).toEqual(whole)
+    expect(screen.getByText(/consider rebalancing/)).toBeTruthy()
   })
 })
 
