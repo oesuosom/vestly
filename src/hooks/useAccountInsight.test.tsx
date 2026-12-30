@@ -137,7 +137,7 @@ describe('useAccountInsight — the insight matches the page (#222)', () => {
     await settle()
 
     expect(askedTotals()).toEqual([10_000])
-    expect(result.current).toMatchObject({ summary: null, isLoading: false })
+    expect(result.current).toMatchObject({ isEmpty: true, summary: null, isLoading: false })
   })
 })
 

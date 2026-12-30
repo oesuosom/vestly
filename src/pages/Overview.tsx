@@ -298,16 +298,18 @@ export function Overview() {
         </div>
       </div>
 
-      {/* Portfolio Insight */}
+      {/* Portfolio insight */}
       {/* Hidden unless AI is on with a key: nothing is sent to Anthropic otherwise. */}
       {isProviderOn(settings, 'anthropic') && (
         <div className="mx-auto max-w-[896px] w-full">
           <PortfolioInsightCard
+            isEmpty={insight.isEmpty}
             summary={insight.summary}
             isLoading={insight.isLoading}
             error={insight.error}
             cachedAt={insight.cachedAt}
             onRegenerate={insight.regenerate}
+            onOpenSettings={() => openSettings('ai-providers')}
           />
         </div>
       )}

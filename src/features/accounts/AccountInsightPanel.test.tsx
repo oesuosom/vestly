@@ -10,6 +10,7 @@ function renderPanel(props: Partial<Parameters<typeof AccountInsightPanel>[0]> &
   const onRetry = vi.fn()
   render(
     <AccountInsightPanel
+      isEmpty={false}
       summary={null}
       isLoading={false}
       error={null}
@@ -38,6 +39,19 @@ describe('AccountInsightPanel', () => {
     expect(screen.getByText(/The key stays in this browser and is only sent to Anthropic\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add API key' }))
     expect(onOpenSettings).toHaveBeenCalledOnce()
+  })
+
+  it('nothing in the account: says when an insight will appear, instead of text about what was there', () => {
+    renderPanel({ availability: 'on', isEmpty: true, summary: 'An older insight.' })
+    expect(screen.getByText('No insights yet')).toBeTruthy()
+    expect(screen.getByText('A short summary will appear here once this account has holdings or cash.')).toBeTruthy()
+    expect(screen.queryByText('An older insight.')).toBeNull()
+  })
+
+  it('nothing in the account and AI off: AI off comes first', () => {
+    renderPanel({ availability: 'off', isEmpty: true })
+    expect(screen.getByText('AI insights are off')).toBeTruthy()
+    expect(screen.queryByText('No insights yet')).toBeNull()
   })
 
   it('loading: four sweeping skeleton bars, no caption (#113)', () => {

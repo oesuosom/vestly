@@ -24,6 +24,8 @@ type InsightSource<N> = {
 }
 
 export type UseInsightResult = {
+  /** There is nothing to write about, so Claude isn't asked and older text no longer applies. */
+  isEmpty: boolean
   summary: string | null
   isLoading: boolean
   error: string | null
@@ -162,5 +164,5 @@ export function useInsight<N>(settings: ProviderSettings, source: InsightSource<
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiOn, settings.claudeApiKey, changeKey, ready, forceRefresh, askAgain])
 
-  return { summary, isLoading, error, cachedAt, regenerate }
+  return { isEmpty: numbers === null, summary, isLoading, error, cachedAt, regenerate }
 }
