@@ -67,15 +67,27 @@ describe('AI insights and the Anthropic switch', () => {
   it('Overview: the insight card is hidden and nothing is sent while AI is off', async () => {
     render(overviewPage())
     await flush()
-    expect(screen.queryByText('Portfolio Insight')).toBeNull()
+    expect(screen.queryByText('Portfolio insight')).toBeNull()
     expect(anthropicCalls()).toEqual([])
+  })
+
+  it('Overview: AI on with a key asks once, and an error is explained as on the account page', async () => {
+    settings = { ...settings, anthropicEnabled: true }
+    render(overviewPage())
+    // The price refresh on load ends first; only then does the wait before asking start.
+    await flush()
+    await flush()
+    expect(screen.getByText('Portfolio insight')).toBeTruthy()
+    expect(anthropicCalls()).toHaveLength(1)
+    expect(screen.getByText('Couldn’t generate an insight')).toBeTruthy()
+    expect(screen.getByText(/invalid API key \(401\)/)).toBeTruthy()
   })
 
   it('Overview: the insight card is hidden while AI is on without a key', async () => {
     settings = { ...settings, anthropicEnabled: true, claudeApiKey: '' }
     render(overviewPage())
     await flush()
-    expect(screen.queryByText('Portfolio Insight')).toBeNull()
+    expect(screen.queryByText('Portfolio insight')).toBeNull()
     expect(anthropicCalls()).toEqual([])
   })
 })

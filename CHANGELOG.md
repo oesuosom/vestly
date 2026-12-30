@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   card still showed the whole portfolio. It now shows that account's total and split, adding up to
   100%, and dims the groups it doesn't hold. Targets and the rebalancing warning are for the whole
   portfolio, so they show under All Accounts only.
+- **Overview's AI insight looks like the rest of the app** — it has a plain heading like Accounts, the
+  same card and larger text as the insight on an account's page, and explains an error the same way,
+  with buttons to try again and to open the AI settings.
 
 ### Fixed
 
