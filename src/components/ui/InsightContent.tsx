@@ -28,8 +28,10 @@ function InsightText({ text }: { text: string }) {
 export function InsightMessage({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <p className="text-base font-medium leading-normal tracking-[-0.4px] text-foreground">{title}</p>
-      <p className="text-sm leading-normal tracking-[-0.35px] text-foregroundMuted">{children}</p>
+      <div className="flex flex-col gap-1">
+        <p className="text-base font-medium leading-normal tracking-[-0.4px] text-foreground">{title}</p>
+        <p className="text-sm leading-normal tracking-[-0.35px] text-foregroundMuted">{children}</p>
+      </div>
       {actions && <div className="flex items-start gap-2">{actions}</div>}
     </div>
   )
