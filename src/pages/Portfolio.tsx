@@ -515,9 +515,12 @@ export function Portfolio() {
                           : drift === 0
                           ? 'text-accent'
                           : 'text-foreground'
+                      // A group the chosen account doesn't hold. Under All Accounts an
+                      // empty group stays as it is: it's one to build up to its target.
+                      const dimmed = hasAccountFilter && current === 0 ? 'opacity-50' : ''
                       return (
                         <tr key={group.id} className="border-b border-borderLight h-14">
-                          <td className="px-4">
+                          <td className={`px-4 ${dimmed}`}>
                             <div className="flex items-center gap-2">
                               <div
                                 className="w-1 h-2.5 rounded-[2px] shrink-0"
@@ -528,7 +531,7 @@ export function Portfolio() {
                               </span>
                             </div>
                           </td>
-                          <td className="px-4 text-sm text-foreground text-right" style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
+                          <td className={`px-4 text-sm text-foreground text-right ${dimmed}`} style={{ fontFeatureSettings: "'lnum' 1, 'tnum' 1" }}>
                             {formatPercent(current)}
                           </td>
                           {!hasAccountFilter && (
