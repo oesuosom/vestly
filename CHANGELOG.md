@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Import into any account** — once an account fitted the file, the import window hid the others, so
+  an XTB file for an IKE at XTB could only be imported from that IKE's own page. Every account is now
+  listed: the ones that fit come first, and one of them is still suggested.
 - **Import previews and tax labels match** — the XTB previews now look like the Revolut one, and the
   tax on a dividend is called "Dividend tax" in the Cash panel too, as in the holding panel.
 

@@ -225,7 +225,7 @@ describe('import window: choosing files', () => {
 })
 
 describe('import window: choosing the account', () => {
-  it('suggests the accounts that fit the file, picks the first, and lets you choose another', async () => {
+  it('lists the accounts that fit the file first, picks the first, and lets you choose any other', async () => {
     renderWindow()
     await choose(xtbCSV())
     fireEvent.click(continueButton())
@@ -238,12 +238,28 @@ describe('import window: choosing the account', () => {
     fireEvent.click(accountTrigger())
     const panel = document.body.lastElementChild as HTMLElement
     expect(within(panel).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['Example Broker (Brokerage)', 'Second Broker (Brokerage)'])
+      .toEqual(['Example Broker (Brokerage)', 'Second Broker (Brokerage)', 'Example IKZE (IKZE)', 'Example Crypto (Crypto)'])
     fireEvent.click(option('Second Broker (Brokerage)'))
     expect(accountTrigger().textContent).toBe('Second Broker (Brokerage)')
   })
 
-  it('picks the only account that fits', async () => {
+  it('imports into an account whose type doesn’t fit the file when you choose it, and keeps it after Back', async () => {
+    renderWindow()
+    await choose(xtbCSV())
+    fireEvent.click(continueButton())
+    fireEvent.click(accountTrigger())
+    fireEvent.click(option('Example IKZE (IKZE)'))
+
+    fireEvent.click(button('Back'))
+    fireEvent.click(continueButton())
+    expect(accountTrigger().textContent).toBe('Example IKZE (IKZE)')
+
+    fireEvent.click(continueButton())
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 2 transactions' }))
+    await waitFor(() => expect(portfolio.transactions.map((t) => t.accountId)).toEqual(['ikze', 'ikze']))
+  })
+
+  it('picks the account that fits, wherever it is in your accounts', async () => {
     renderWindow()
     await choose(eMaklerPortfolio())
     fireEvent.click(continueButton())
@@ -271,15 +287,13 @@ describe('import window: choosing the account', () => {
     expect(accountTrigger().textContent).toBe('Second Broker (Brokerage)')
   })
 
-  it('opened from an account whose type doesn’t fit the file, lists it, shows it and imports into it (#173)', async () => {
+  it('opened from an account whose type doesn’t fit the file, shows it and imports into it (#173)', async () => {
     // XTB offers IKZE accounts too, so the page's account may be the right one.
     renderWindow({ preselectedAccountId: 'ikze' })
     await choose(xtbCSV())
     fireEvent.click(continueButton())
 
     expect(accountTrigger().textContent).toBe('Example IKZE (IKZE)')
-    expect(accountChoices()).toEqual(['Example Broker (Brokerage)', 'Second Broker (Brokerage)', 'Example IKZE (IKZE)'])
-
     fireEvent.click(continueButton())
     fireEvent.click(await screen.findByRole('button', { name: 'Import 2 transactions' }))
     await waitFor(() => expect(portfolio.transactions.map((t) => t.accountId)).toEqual(['ikze', 'ikze']))
@@ -390,7 +404,7 @@ describe('import window: Back and Close', () => {
     fireEvent.click(continueButton())
 
     expect(accountTrigger().textContent).toBe('Example Crypto (Crypto)')
-    expect(accountChoices()).toEqual(['Example Crypto (Crypto)', 'Second Crypto (Crypto)'])
+    expect(accountChoices().slice(0, 2)).toEqual(['Example Crypto (Crypto)', 'Second Crypto (Crypto)'])
 
     fireEvent.click(continueButton())
     // The Revolut steps name the account they import into.
